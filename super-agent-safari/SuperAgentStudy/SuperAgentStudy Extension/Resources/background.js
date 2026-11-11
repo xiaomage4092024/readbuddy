@@ -8,9 +8,15 @@ function extractArticle() {
   var lines = [];
   var seenImg = {};
 
+  // 图注 / 交互提示语（不是正文内容，跳过，避免当假段落显示）
+  function isHint(t) {
+    return /^(左右滑动查看|左右滑动查看更多|请左右滑动|左右滑动|滑动查看|上下滑动查看|上下滑动|点击查看|点击查看大图|查看大图|点击图片|点击放大|长按识别|长按识别二维码|扫码|扫码查看|扫码识别)$/.test(t);
+  }
+
   function push(t, isHead) {
     t = (t || "").replace(/\s+/g, " ").trim();
     if (!t) return;
+    if (isHint(t)) return;
     lines.push(isHead ? "# " + t : t);
   }
 
@@ -84,36 +90,64 @@ function openStudy() {
   chrome.tabs.create({ url: chrome.runtime.getURL("study.html") });
 }
 
+// 把抓取结果带入研读台；空结果/失败都直接打开研读台
+function handleArticle(a) {
+  if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
+    chrome.storage.local.set({ pendingArticle: a }, openStudy);
+  } else {
+    openStudy();
+  }
+}
+
 // 点击扩展图标：先抓正文，再打开研读台
 chrome.action.onClicked.addListener(function (tab) {
   if (!tab || tab.id == null) { openStudy(); return; }
-  // 受保护页面（chrome://、chrome-extension://、商店等）无法注入脚本，直接打开研读台
+  // 受保护页面（chrome://、file://、扩展页等）无法注入脚本，直接打开研读台
   var u = (tab.url || "") || "";
   if (!/^https?:\/\//.test(u)) { openStudy(); return; }
-  chrome.scripting.executeScript(
-    { target: { tabId: tab.id }, func: extractArticle },
-    function (results) {
-      // 注入失败（受保护页面/无权限）→ 静默降级，直接打开研读台
-      if (chrome.runtime.lastError) { openStudy(); return; }
-      var a = results && results[0] && results[0].result;
-      if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
-        chrome.storage.local.set({ pendingArticle: a }, function () { openStudy(); });
-      } else {
-        openStudy();
+
+  // 优先用 Promise 形式（Chrome MV3 标准写法），用 .catch 兜底注入失败，
+  // 不产生「Unchecked runtime.lastError」报错
+  var p = null;
+  try {
+    p = chrome.scripting.executeScript({ target: { tabId: tab.id }, func: extractArticle });
+  } catch (e) {
+    openStudy(); return;
+  }
+  if (p && typeof p.then === "function") {
+    p.then(function (results) {
+      handleArticle(results && results[0] && results[0].result);
+    }).catch(function () {
+      // 注入失败（如 Chrome 应用商店等受保护 https 页面）→ 静默降级
+      openStudy();
+    });
+  } else {
+    // 回退：callback 形式（旧版 Safari），显式读取 lastError 避免 Unchecked 报错
+    chrome.scripting.executeScript(
+      { target: { tabId: tab.id }, func: extractArticle },
+      function (results) {
+        var err = chrome.runtime.lastError; // 读取即消费
+        if (err) { openStudy(); return; }
+        handleArticle(results && results[0] && results[0].result);
       }
-    }
-  );
+    );
+  }
 });
 
 // 右键菜单：把选中文字送入研读台采集箱
 chrome.runtime.onInstalled.addListener(function () {
   try {
     chrome.contextMenus.removeAll(function () {
-      chrome.contextMenus.create({
-        id: "send-to-study",
-        title: "送入「研读台」标注",
-        contexts: ["selection"]
-      });
+      var e1 = chrome.runtime.lastError; // 消费
+      try {
+        chrome.contextMenus.create({
+          id: "send-to-study",
+          title: "送入「研读台」标注",
+          contexts: ["selection"]
+        }, function () {
+          var e2 = chrome.runtime.lastError; // 消费（重复 id 等）
+        });
+      } catch (e) {}
     });
   } catch (e) {}
 });

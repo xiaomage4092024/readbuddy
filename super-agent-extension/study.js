@@ -1607,16 +1607,33 @@
       + '<h1>' + esc(curDoc.title) + '</h1>'
       + '<p>' + esc(curDoc.sub) + '　｜　' + secs.length + ' 节　｜　约 ' + words + ' 字</p>'
       + '<div class="lead">已按段落切分，可以划线、批注、回查、导出。右侧<b>没有逐段分析</b>——这篇我没读过，不假装有。</div></div>';
+    var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
     secs.forEach(function(s, i){
       html += '<section class="art" id="L' + (i + 1) + '"><h2><span class="sn">' + pad2(i + 1) + '</span>' + esc(s.title) + '</h2>';
-      s.paras.forEach(function(p, j){
-        var m = p.match(/^\[\[IMG\|(https?:[^\]]+)\]\]$/);
+      var j = 0;
+      while (j < s.paras.length) {
+        var p = s.paras[j];
+        var m = p.match(IMG_RE);
         if (m) {
-          html += '<figure class="figimg"><img src="' + esc(m[1]) + '" referrerpolicy="no-referrer" loading="lazy" alt="原文配图"><figcaption>原文配图</figcaption></figure>';
+          // 收集连续图片：多张 → 左右滑动轮播；单张 → 居中显示
+          var imgs = [];
+          while (j < s.paras.length && (m = s.paras[j].match(IMG_RE))) {
+            imgs.push(m[1]);
+            j++;
+          }
+          if (imgs.length > 1) {
+            html += '<figure class="gal"><div class="galbar"><span>← 左右滑动查看 →</span></div>'
+              + '<div class="galscroll">'
+              + imgs.map(function(src, k){ return '<img src="' + esc(src) + '" referrerpolicy="no-referrer" loading="lazy" alt="配图 ' + (k + 1) + '">'; }).join("")
+              + '</div><figcaption>原文配图 · ' + imgs.length + ' 张</figcaption></figure>';
+          } else {
+            html += '<figure class="figimg"><img src="' + esc(imgs[0]) + '" referrerpolicy="no-referrer" loading="lazy" alt="原文配图"><figcaption>原文配图</figcaption></figure>';
+          }
         } else {
           html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
+          j++;
         }
-      });
+      }
       html += '</section>';
     });
     $(".reader").innerHTML = html;
@@ -1891,7 +1908,20 @@
         temperature: 0.4
       })
     }).then(function(r){
-      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 160)); });
+      if (!r.ok) {
+        return r.text().then(function(t){
+          var msg = "HTTP " + r.status;
+          try {
+            var j = JSON.parse(t);
+            var m = j && j.error && j.error.message;
+            if (m) msg += "：" + m;
+          } catch (e2) { msg += "：" + t.slice(0, 140); }
+          if (r.status === 401) msg += "｜提示：这个 API Key 无效，请到平台控制台检查或重新生成";
+          else if (r.status === 402) msg += "｜提示：账户余额可能不足，请充值后再试";
+          else if (r.status === 429) msg += "｜提示：请求太频繁或额度超限，稍后再试";
+          throw new Error(msg);
+        });
+      }
       return r.json();
     }).then(function(j){
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";

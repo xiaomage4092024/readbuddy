@@ -52,6 +52,7 @@
     </div>
     <div class="sbfoot">
       <button id="wsExport" title="导出 / 下载（⌘E）">⇩ 导出</button>
+      <button id="aiSetBtn" title="AI 分析设置（选模型 / 登录方式）">⚙ AI</button>
       <button id="helpBtn" title="使用说明与快捷键">说明</button>
     </div>
     <div class="helpbox" id="helpBox">
@@ -1209,25 +1210,40 @@
 <input type="file" id="fileIn" accept=".md,.markdown,.txt,.html,.htm,text/plain,text/markdown,text/html" style="display:none">
 
 <div class="modal" id="aiModal">
-  <div class="mbox" style="width:min(520px,100%)">
+  <div class="mbox" style="width:min(540px,100%)">
     <div class="mhead">
       <h3>AI 分析设置</h3>
-      <p>选一个模型，录入你的 API Key，就地生成逐段分析</p>
+      <p>选模型 + 选登录方式，之后可随时从这里修改</p>
       <span class="x" data-close="aiModal">×</span>
     </div>
     <div class="mbody">
       <div class="nlabel">模型提供商</div>
       <div class="aiprov" id="aiProv"></div>
-      <div class="nlabel">API Key</div>
-      <input class="ninput" id="aiKey" type="password" placeholder="sk-…（只保存在本地浏览器，不上传）" autocomplete="off">
       <div class="nlabel">模型名（可改）</div>
       <input class="ninput" id="aiModel" placeholder="如 deepseek-chat" autocomplete="off">
-      <div class="nrow">
-        <button class="btn pri" id="aiSave">保存并生成分析</button>
-        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">Key 仅存本地</span>
+
+      <div class="nlabel" style="margin-top:14px">登录方式</div>
+      <div class="aitabs" id="aiTabs">
+        <button type="button" class="on" data-tab="key">API Key</button>
+        <button type="button" data-tab="login">账号登录</button>
       </div>
-      <div class="fnote" style="margin-top:12px">
-        各提供商 API 地址已内置；API Key 只在你的浏览器本地，用于直接调用所选大模型，不经过任何第三方服务器。支持改模型名。
+
+      <div id="aiKeyPane">
+        <div class="nlabel">API Key</div>
+        <input class="ninput" id="aiKey" type="password" placeholder="sk-…（只保存在本地浏览器，不上传）" autocomplete="off">
+        <div class="fnote" style="margin-top:6px">Key 只存本地浏览器，直接调用所选大模型，不经过任何第三方服务器。</div>
+      </div>
+
+      <div id="aiLoginPane" style="display:none">
+        <div class="aiauth-note">
+          账号登录需要所选提供商支持 OAuth 授权。目前 DeepSeek / OpenAI / 智谱 / 通义 / Kimi 的 API 访问均以 <b>API Key</b> 为主，暂未对第三方扩展开放账号授权；「账号登录」会在后续按需接入。现在请先用 <b>API Key</b>（各平台控制台免费创建，几块钱就能用很久）。
+        </div>
+      </div>
+
+      <div class="nrow" style="margin-top:14px">
+        <button class="btn pri" id="aiSave">保存并生成分析</button>
+        <button class="btn" id="aiSaveOnly">仅保存</button>
+        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">Key 仅存本地</span>
       </div>
     </div>
   </div>

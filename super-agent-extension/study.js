@@ -1856,6 +1856,10 @@
     if (c.apiKey) $("#aiKey").value = c.apiKey;
     if (c.model) $("#aiModel").value = c.model;
     renderAiProv();
+    // 默认切回「API Key」登录方式
+    $$("#aiTabs button").forEach(function(x){ x.classList.toggle("on", x.dataset.tab === "key"); });
+    $("#aiKeyPane").style.display = "";
+    $("#aiLoginPane").style.display = "none";
     openModal("aiModal");
   }
 
@@ -1871,6 +1875,13 @@
 
   function runAiAnalysis(){
     var c = aiCfg() || {};
+    // 若当前在「账号登录」页，提示先切回 API Key
+    var loginPane = $("#aiLoginPane");
+    if (loginPane && loginPane.style.display !== "none") {
+      toast("账号登录暂未开放，请切到「API Key」");
+      $$("#aiTabs button").forEach(function(x){ if (x.dataset.tab === "key") x.click(); });
+      return;
+    }
     var onBtn = $("#aiProv .aipbtn.on");
     var provId = onBtn ? onBtn.dataset.p : (c.provider || "");
     var key = ($("#aiKey").value || "").trim() || c.apiKey || "";
@@ -1890,10 +1901,18 @@
       + '<div class="ah">AI 分析中…</div>'
       + '<div class="ab"><p>正在调用 ' + esc(prov.name) + ' / ' + esc(model) + '，请稍候。</p></div></div></div>';
 
-    var sys = "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请输出「逐段分析」，用 Markdown 返回：\n"
-      + "1. 先给一句全文主旨概括\n"
-      + "2. 然后按章节，每章给出：核心观点、关键细节、值得注意的地方；若原文有图表/流程，用文字描述其结构\n"
-      + "3. 语言精炼，不空话，不编造原文没有的内容";
+    var sys = "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请做「逐段深度分析」，严格按下面的 Markdown 格式返回：\n"
+      + "## 全文主旨\n"
+      + "用 1-2 句概括全文最核心的观点。\n\n"
+      + "然后每个章节都用这个结构：\n"
+      + "## <章节名>\n"
+      + "**核心观点**：这一章在讲什么、作者的立场与判断。\n"
+      + "**关键细节**：\n"
+      + "- 要点一\n"
+      + "- 要点二\n"
+      + "**重点提示**：读者最该注意、最容易忽略、或最有启发性的一点。\n"
+      + "**图示**：若本章确有流程/层次/对比/因果，用箭头链写，例如「A → B → C」；没有就跳过这一行。\n\n"
+      + "要求：精炼、口语化但不空话；只基于原文不编造；每个章节都要有「核心观点」和「重点提示」；标签用加粗的「**核心观点**」「**关键细节**」「**重点提示**」「**图示**」这样的形式。";
 
     fetch(prov.base + "/chat/completions", {
       method: "POST",
@@ -1936,25 +1955,80 @@
     });
   }
 
-  function mdToHtml(md){
-    var html = "", inUl = false;
-    String(md).split("\n").forEach(function(ln){
-      var t = ln.replace(/\s+$/, "");
-      if (/^###\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h4>" + esc(t.slice(4)) + "</h4>"; }
-      else if (/^##\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h3>" + esc(t.slice(3)) + "</h3>"; }
-      else if (/^#\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h3>" + esc(t.slice(2)) + "</h3>"; }
-      else if (/^\s*[-*]\s+/.test(t)) { if (!inUl){html+="<ul>";inUl=true;} html += "<li>" + esc(t.replace(/^\s*[-*]\s+/, "")) + "</li>"; }
-      else if (t.trim()) { if (inUl){html+="</ul>";inUl=false;} html += "<p>" + esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</p>"; }
-      else if (inUl) { html += "</ul>"; inUl = false; }
-    });
-    if (inUl) html += "</ul>";
+  function inlineRich(s){
+    return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+  }
+
+  // 把「A → B → C」箭头链渲染成横向流程节点
+  function renderFlow(txt){
+    var parts = String(txt).split(/\s*(?:→|⟶|⇒|->|=>)\s*/).map(function(x){ return x.replace(/\s+/g, " ").trim(); }).filter(function(x){ return x; });
+    if (parts.length < 2) return '<p>' + inlineRich(txt) + '</p>';
+    var nodes = parts.map(function(p, k){
+      return '<span class="fnode">' + inlineRich(p) + '</span>'
+        + (k < parts.length - 1 ? '<span class="farr">→</span>' : '');
+    }).join("");
+    return '<div class="flowrow">' + nodes + '</div>';
+  }
+
+  // 富文本渲染：标签（核心观点/关键细节/重点提示/图示）→ 彩色卡片 + 图示流程
+  function mdRich(md){
+    var lines = String(md).split("\n");
+    var html = "", i = 0;
+    var TAG = [["核心观点", "core"], ["关键细节", "detail"], ["重点提示", "key"], ["图示", "flow"], ["值得注意", "key"], ["结论", "core"], ["注意", "key"]];
+    function tagOf(t){
+      for (var k = 0; k < TAG.length; k++) if (t.indexOf(TAG[k][0]) === 0) return TAG[k];
+      return null;
+    }
+    while (i < lines.length) {
+      var t = lines[i].trim();
+      if (!t) { i++; continue; }
+      var m;
+      if ((m = t.match(/^###\s+(.+)$/))) { html += '<h4 class="aih4">' + esc(m[1]) + '</h4>'; i++; continue; }
+      if ((m = t.match(/^##\s+(.+)$/))) { html += '<h3 class="aih3">' + esc(m[1]) + '</h3>'; i++; continue; }
+      if ((m = t.match(/^#\s+(.+)$/))) { html += '<h3 class="aih3">' + esc(m[1]) + '</h3>'; i++; continue; }
+      var mt = t.match(/^\*\*(.+?)\*\*[：:]\s*(.*)$/);
+      if (mt) {
+        var lab = tagOf(mt[1]);
+        if (lab) {
+          var name = lab[0], kind = lab[1], body = mt[2];
+          var items = [];
+          if (body) items.push(body);
+          i++;
+          while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i].trim())) {
+            items.push(lines[i].trim().replace(/^\s*[-*•]\s+/, ""));
+            i++;
+          }
+          if (kind === "flow") {
+            html += '<div class="aibox flow"><span class="aitag">' + esc(name) + '</span>' + renderFlow(items.join(" ")) + '</div>';
+          } else if (kind === "detail" && items.length > 1) {
+            html += '<div class="aibox detail"><span class="aitag">' + esc(name) + '</span><ul class="ailist">'
+              + items.map(function(x){ return '<li>' + inlineRich(x) + '</li>'; }).join("") + '</ul></div>';
+          } else {
+            html += '<div class="aibox ' + kind + '"><span class="aitag">' + esc(name) + '</span><p>' + inlineRich(items.join("")) + '</p></div>';
+          }
+          continue;
+        }
+        html += '<p>' + inlineRich(t) + '</p>'; i++; continue;
+      }
+      if (/^\s*[-*•]\s+/.test(t)) {
+        html += '<ul class="ailist">';
+        while (i < lines.length && /^\s*[-*•]\s+/.test(lines[i].trim())) {
+          html += '<li>' + inlineRich(lines[i].trim().replace(/^\s*[-*•]\s+/, "")) + '</li>';
+          i++;
+        }
+        html += '</ul>';
+        continue;
+      }
+      html += '<p>' + inlineRich(t) + '</p>';
+      i++;
+    }
     return html;
   }
 
   function renderAiResult(md){
     cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
       + '<div class="ah">AI 逐段分析</div>'
-      + '<div class="ab">' + mdToHtml(md) + '</div>'
+      + '<div class="ab">' + mdRich(md) + '</div>'
       + '<div class="ab" style="margin-top:12px"><button class="genana">重新生成</button></div>'
       + '</div></div>';
     toast("分析已生成");
@@ -1967,6 +2041,33 @@
     var c = aiCfg();
     if (c && c.apiKey && c.provider) runAiAnalysis();
     else openAiSettings();
+  });
+
+  // AI 设置弹窗：登录方式切换（API Key / 账号登录）
+  var aiTabs = $("#aiTabs");
+  if (aiTabs) $$("button", aiTabs).forEach(function(b){
+    b.addEventListener("click", function(){
+      $$("button", aiTabs).forEach(function(x){ x.classList.remove("on"); });
+      b.classList.add("on");
+      var isKey = b.dataset.tab === "key";
+      $("#aiKeyPane").style.display = isKey ? "" : "none";
+      $("#aiLoginPane").style.display = isKey ? "none" : "";
+    });
+  });
+
+  // 侧栏固定入口：随时打开 AI 设置
+  $("#aiSetBtn").addEventListener("click", function(){ openAiSettings(); });
+
+  // 仅保存配置（不生成分析）
+  $("#aiSaveOnly").addEventListener("click", function(){
+    var c = aiCfg() || {};
+    var onBtn = $("#aiProv .aipbtn.on");
+    var provId = onBtn ? onBtn.dataset.p : (c.provider || "");
+    var key = ($("#aiKey").value || "").trim() || c.apiKey || "";
+    var model = ($("#aiModel").value || "").trim() || c.model || "";
+    aiSaveCfg({ provider: provId, apiKey: key, model: model });
+    closeModal("aiModal");
+    toast("AI 设置已保存");
   });
 
   $("#aiSave").addEventListener("click", runAiAnalysis);

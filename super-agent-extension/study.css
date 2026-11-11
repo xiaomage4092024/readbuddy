@@ -550,3 +550,30 @@
   .acard .ab li{margin:3px 0;font-size:12px;line-height:1.7;color:var(--ink2)}
   .acard .ab p{margin:6px 0;font-size:12.5px;line-height:1.75;color:var(--ink2)}
 
+  /* ---------------- AI 富分析：彩色卡片 + 图示流程 ---------------- */
+  .acard .ab .aih3{font-size:13px;margin:16px 0 8px;color:var(--ink);font-weight:750;line-height:1.5;padding-left:8px;border-left:3px solid var(--accent)}
+  .acard .ab .aih4{font-size:12px;margin:12px 0 5px;color:var(--ink2);font-weight:650;line-height:1.5}
+  .aibox{margin:9px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--line2);background:#fff}
+  .aibox .aitag{display:inline-flex;align-items:center;font-size:10px;font-weight:700;letter-spacing:.06em;padding:1px 8px;border-radius:99px;margin-bottom:6px}
+  .aibox p{margin:0;font-size:12.5px;line-height:1.75;color:var(--ink2)}
+  .aibox .ailist{margin:4px 0 0;padding-left:17px}
+  .aibox .ailist li{margin:3px 0;font-size:12px;line-height:1.7;color:var(--ink2)}
+  .aibox.core{background:var(--accent-w);border-color:var(--accent-b)}
+  .aibox.core .aitag{background:var(--accent);color:#fff}
+  .aibox.detail .aitag{background:var(--teal-w);color:var(--teal);border:1px solid var(--teal-b)}
+  .aibox.key{background:var(--amber-w);border-color:var(--amber-b)}
+  .aibox.key .aitag{background:var(--amber);color:#fff}
+  .aibox.key p{color:#5c4321}
+  .aibox.flow{background:var(--teal-w);border-color:var(--teal-b)}
+  .aibox.flow .aitag{background:var(--teal);color:#fff}
+  .flowrow{display:flex;align-items:center;flex-wrap:wrap;gap:4px 0;margin-top:2px}
+  .fnode{display:inline-block;background:#fff;border:1px solid var(--teal-b);color:var(--ink);border-radius:7px;padding:3px 8px;font-size:11.5px;font-weight:600;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  .farr{color:var(--teal);font-weight:700;margin:0 5px;font-size:12px}
+  .acard .ab code{font-family:ui-monospace,Menlo,monospace;font-size:11px;background:#f0ece2;border:1px solid var(--line2);border-radius:4px;padding:0 4px}
+
+  /* ---------------- AI 设置弹窗：登录方式分页 ---------------- */
+  .aitabs{display:flex;gap:4px;background:#f0ece3;border-radius:9px;padding:3px;margin-bottom:12px}
+  .aitabs button{flex:1;font-size:12px;padding:6px 0;border:0;border-radius:7px;background:transparent;color:var(--ink3);cursor:pointer;font-family:inherit;transition:.14s}
+  .aitabs button.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:0 1px 3px rgba(23,25,29,.08)}
+  .aiauth-note{font-size:11px;line-height:1.65;color:var(--ink3);background:#fff;border:1px dashed var(--line2);border-radius:8px;padding:9px 11px;margin-top:10px}
+

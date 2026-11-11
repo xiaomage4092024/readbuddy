@@ -87,21 +87,22 @@ function openStudy() {
 // 点击扩展图标：先抓正文，再打开研读台
 chrome.action.onClicked.addListener(function (tab) {
   if (!tab || tab.id == null) { openStudy(); return; }
-  try {
-    chrome.scripting.executeScript(
-      { target: { tabId: tab.id }, func: extractArticle },
-      function (results) {
-        var a = results && results[0] && results[0].result;
-        if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
-          chrome.storage.local.set({ pendingArticle: a }, function () { openStudy(); });
-        } else {
-          openStudy();
-        }
+  // 受保护页面（chrome://、chrome-extension://、商店等）无法注入脚本，直接打开研读台
+  var u = (tab.url || "") || "";
+  if (!/^https?:\/\//.test(u)) { openStudy(); return; }
+  chrome.scripting.executeScript(
+    { target: { tabId: tab.id }, func: extractArticle },
+    function (results) {
+      // 注入失败（受保护页面/无权限）→ 静默降级，直接打开研读台
+      if (chrome.runtime.lastError) { openStudy(); return; }
+      var a = results && results[0] && results[0].result;
+      if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
+        chrome.storage.local.set({ pendingArticle: a }, function () { openStudy(); });
+      } else {
+        openStudy();
       }
-    );
-  } catch (e) {
-    openStudy();
-  }
+    }
+  );
 });
 
 // 右键菜单：把选中文字送入研读台采集箱

@@ -1801,24 +1801,145 @@
     }
   }
 
-  // 右侧占位卡里的「生成 AI 分析」按钮
+  /* ============================================================
+     AI 分析（自带大模型 · 选模型 + API Key）
+     ============================================================ */
+  var AI_PROVIDERS = [
+    { id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com/v1", model: "deepseek-chat" },
+    { id: "openai", name: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+    { id: "zhipu", name: "智谱 GLM", base: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash" },
+    { id: "qwen", name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-turbo" },
+    { id: "moonshot", name: "Kimi", base: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" }
+  ];
+  var AICFG = "sa2_ai_cfg_v1";
+  function aiCfg(){ return jload(AICFG, null); }
+  function aiSaveCfg(c){ jsave(AICFG, c); }
+
+  function renderAiProv(){
+    var c = aiCfg() || {};
+    var host = $("#aiProv");
+    host.innerHTML = AI_PROVIDERS.map(function(p){
+      return '<button class="aipbtn' + (c.provider === p.id ? " on" : "") + '" data-p="' + p.id + '">' + esc(p.name) + '</button>';
+    }).join("");
+    $$(".aipbtn", host).forEach(function(b){
+      b.addEventListener("click", function(){
+        $$(".aipbtn", host).forEach(function(x){ x.classList.remove("on"); });
+        b.classList.add("on");
+        var p = AI_PROVIDERS.filter(function(x){ return x.id === b.dataset.p; })[0];
+        var m = $("#aiModel");
+        var prev = aiCfg() || {};
+        var prevDef = (AI_PROVIDERS.filter(function(x){ return x.id === prev.provider; })[0] || {}).model;
+        if (!m.value || m.value === prevDef || !prev.provider) m.value = p.model;
+      });
+    });
+  }
+
+  function openAiSettings(){
+    var c = aiCfg() || {};
+    if (c.apiKey) $("#aiKey").value = c.apiKey;
+    if (c.model) $("#aiModel").value = c.model;
+    renderAiProv();
+    openModal("aiModal");
+  }
+
+  function buildArticleText(){
+    var d = grab();
+    var out = [];
+    d.secs.forEach(function(s){
+      out.push("## " + s.title);
+      s.paras.forEach(function(p){ out.push(p.text); });
+    });
+    return out.join("\n\n");
+  }
+
+  function runAiAnalysis(){
+    var c = aiCfg() || {};
+    var onBtn = $("#aiProv .aipbtn.on");
+    var provId = onBtn ? onBtn.dataset.p : (c.provider || "");
+    var key = ($("#aiKey").value || "").trim() || c.apiKey || "";
+    var model = ($("#aiModel").value || "").trim() || c.model || "";
+    var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
+    if (!prov) { toast("先选一个模型提供商"); openAiSettings(); return; }
+    if (!key) { toast("填一下 API Key"); openAiSettings(); setTimeout(function(){ $("#aiKey").focus(); }, 60); return; }
+    if (!model) { toast("填一下模型名"); openAiSettings(); setTimeout(function(){ $("#aiModel").focus(); }, 60); return; }
+
+    aiSaveCfg({ provider: provId, apiKey: key, model: model });
+    closeModal("aiModal");
+
+    var text = buildArticleText();
+    var title = curDoc.title || "";
+
+    cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
+      + '<div class="ah">AI 分析中…</div>'
+      + '<div class="ab"><p>正在调用 ' + esc(prov.name) + ' / ' + esc(model) + '，请稍候。</p></div></div></div>';
+
+    var sys = "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请输出「逐段分析」，用 Markdown 返回：\n"
+      + "1. 先给一句全文主旨概括\n"
+      + "2. 然后按章节，每章给出：核心观点、关键细节、值得注意的地方；若原文有图表/流程，用文字描述其结构\n"
+      + "3. 语言精炼，不空话，不编造原文没有的内容";
+
+    fetch(prov.base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({
+        model: model,
+        messages: [
+          { role: "system", content: sys },
+          { role: "user", content: "文章标题：《" + title + "》\n\n" + text.slice(0, 60000) }
+        ],
+        stream: false,
+        temperature: 0.4
+      })
+    }).then(function(r){
+      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 160)); });
+      return r.json();
+    }).then(function(j){
+      var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+      if (!content) throw new Error("模型返回为空");
+      renderAiResult(content);
+    }).catch(function(e){
+      cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
+        + '<div class="ah">分析失败</div>'
+        + '<div class="ab"><p>' + esc(String(e.message || e)) + '</p>'
+        + '<button class="genana">重新生成</button></div></div></div>';
+      toast("调用失败，检查 Key 与网络");
+    });
+  }
+
+  function mdToHtml(md){
+    var html = "", inUl = false;
+    String(md).split("\n").forEach(function(ln){
+      var t = ln.replace(/\s+$/, "");
+      if (/^###\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h4>" + esc(t.slice(4)) + "</h4>"; }
+      else if (/^##\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h3>" + esc(t.slice(3)) + "</h3>"; }
+      else if (/^#\s+/.test(t)) { if (inUl){html+="</ul>";inUl=false;} html += "<h3>" + esc(t.slice(2)) + "</h3>"; }
+      else if (/^\s*[-*]\s+/.test(t)) { if (!inUl){html+="<ul>";inUl=true;} html += "<li>" + esc(t.replace(/^\s*[-*]\s+/, "")) + "</li>"; }
+      else if (t.trim()) { if (inUl){html+="</ul>";inUl=false;} html += "<p>" + esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>") + "</p>"; }
+      else if (inUl) { html += "</ul>"; inUl = false; }
+    });
+    if (inUl) html += "</ul>";
+    return html;
+  }
+
+  function renderAiResult(md){
+    cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
+      + '<div class="ah">AI 逐段分析</div>'
+      + '<div class="ab">' + mdToHtml(md) + '</div>'
+      + '<div class="ab" style="margin-top:12px"><button class="genana">重新生成</button></div>'
+      + '</div></div>';
+    toast("分析已生成");
+  }
+
+  // 「生成 AI 分析」按钮：已配置则直接生成，否则先打开设置
   document.addEventListener("click", function(ev){
     var g = ev.target.closest && ev.target.closest(".genana");
     if (!g) return;
-    var d = grab();
-    var title = d.title || curDoc.title || "";
-    var url = curDoc.url || "";
-    var body = d.secs.map(function(s){
-      return "## " + s.title + "\n\n" + s.paras.map(function(p){ return p.text; }).join("\n\n");
-    }).join("\n\n");
-    var txt = "用研读台读这篇文章《" + title + "》" + (url ? "：" + url : "") + "\n\n"
-      + "请生成三栏研读台页面：左目录 / 中原文全文 / 右逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n\n"
-      + "以下是文章全文：\n\n" + body;
-    copyText(txt, null);
-    var old = g.textContent;
-    g.textContent = "已复制正文，去 WorkBuddy 粘贴";
-    setTimeout(function(){ g.textContent = old; }, 3000);
+    var c = aiCfg();
+    if (c && c.apiKey && c.provider) runAiAnalysis();
+    else openAiSettings();
   });
+
+  $("#aiSave").addEventListener("click", runAiAnalysis);
 
   /* ============================================================
      导出 / 下载

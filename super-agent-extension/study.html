@@ -1208,6 +1208,31 @@
 
 <input type="file" id="fileIn" accept=".md,.markdown,.txt,.html,.htm,text/plain,text/markdown,text/html" style="display:none">
 
+<div class="modal" id="aiModal">
+  <div class="mbox" style="width:min(520px,100%)">
+    <div class="mhead">
+      <h3>AI 分析设置</h3>
+      <p>选一个模型，录入你的 API Key，就地生成逐段分析</p>
+      <span class="x" data-close="aiModal">×</span>
+    </div>
+    <div class="mbody">
+      <div class="nlabel">模型提供商</div>
+      <div class="aiprov" id="aiProv"></div>
+      <div class="nlabel">API Key</div>
+      <input class="ninput" id="aiKey" type="password" placeholder="sk-…（只保存在本地浏览器，不上传）" autocomplete="off">
+      <div class="nlabel">模型名（可改）</div>
+      <input class="ninput" id="aiModel" placeholder="如 deepseek-chat" autocomplete="off">
+      <div class="nrow">
+        <button class="btn pri" id="aiSave">保存并生成分析</button>
+        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">Key 仅存本地</span>
+      </div>
+      <div class="fnote" style="margin-top:12px">
+        各提供商 API 地址已内置；API Key 只在你的浏览器本地，用于直接调用所选大模型，不经过任何第三方服务器。支持改模型名。
+      </div>
+    </div>
+  </div>
+</div>
+
 <script src="study.js"></script>
 </body>
 </html>

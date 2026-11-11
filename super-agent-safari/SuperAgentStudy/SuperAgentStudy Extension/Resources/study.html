@@ -1177,22 +1177,30 @@
 <div class="modal" id="newModal">
   <div class="mbox" style="width:min(640px,100%)">
     <div class="mhead">
-      <h3>新建一篇</h3>
-      <p>粘贴正文就能就地开读</p>
+      <h3>新建研读台</h3>
+      <p>粘正文立即开读，放链接我来生成</p>
       <span class="x" data-close="newModal">×</span>
     </div>
     <div class="mbody">
-      <div class="nlabel">标题</div>
+      <div class="nlabel">标题（可选）</div>
       <input class="ninput" id="newTitle" placeholder="例如：Attention Is All You Need">
       <div class="nlabel">正文，或一个链接</div>
-      <textarea class="ntext" id="newText" placeholder="粘贴全文：自动按段落切分、生成目录，立刻能划线批注、回查、导出。&#10;&#10;只放一个链接也行——那样我不会假装能读，会给你一段指令，你发给我，我来生成带图示的研读台。"></textarea>
+      <textarea class="ntext" id="newText" placeholder="粘贴文章全文 → 立即能划线、批注、回查、导出。&#10;&#10;或者只放一个链接 → 我帮你生成带 AI 逐段分析的精读台。"></textarea>
+
+      <div class="linkzone" id="linkZone">
+        <b>这是一个链接。</b>本地研读台不联网抓网页。带 AI 逐段分析 + 图示的精读台，需要 WorkBuddy 读一遍才能生成——点下面按钮，会复制好一段话，你切到 WorkBuddy 对话框粘贴发送就行。
+      </div>
+
+      <div class="donezone" id="doneZone">
+        ✅ 已复制。切到 <b>WorkBuddy 对话框</b>，粘贴发送，我读完就帮你生成精读台并导回。
+      </div>
+
       <div class="nrow">
         <button class="btn pri" id="newGo">开始读</button>
-        <button class="btn" id="newCopy">复制成「帮我生成」指令</button>
-        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">纯本地，不上传</span>
+        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">纯本地 · 不上传</span>
       </div>
       <div class="fnote" style="margin-top:12px">
-        以 <b># / ## / ###</b> 开头的行会变成章节（进左侧目录），其余非空行按段落切。没有标题就归到「正文」一节。
+        以 <b># / ## / ###</b> 开头的行会变成章节（进左侧目录），其余非空行按段落切。
       </div>
     </div>
   </div>

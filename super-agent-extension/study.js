@@ -1666,7 +1666,7 @@
     });
   });
 
-  $("#wsNew").addEventListener("click", function(){ openModal("newModal"); setTimeout(function(){ $("#newTitle").focus(); }, 60); });
+  $("#wsNew").addEventListener("click", function(){ openModal("newModal"); syncNewMode(); setTimeout(function(){ $("#newTitle").focus(); }, 60); });
   $("#wsExport").addEventListener("click", function(){ openExport(); });
   $("#wsQ").addEventListener("input", wsRender);
   $("#wsQ").addEventListener("keydown", function(ev){
@@ -1737,30 +1737,48 @@
     fr.readAsText(f);
   });
 
+  function linkOf(body){
+    var m = body.match(/https?:\/\/\S+/);
+    return m ? m[0] : "";
+  }
+  function isOnlyLink(body){
+    return /^\s*https?:\/\/\S+\s*$/.test(body);
+  }
+  function syncNewMode(){
+    var body = $("#newText").value.trim();
+    var link = isOnlyLink(body);
+    $("#newGo").textContent = link ? "生成研读台" : "开始读";
+    $("#linkZone").style.display = link ? "block" : "none";
+    $("#doneZone").style.display = "none";
+  }
+  $("#newText").addEventListener("input", syncNewMode);
+
   $("#newGo").addEventListener("click", function(){
     var t = $("#newTitle").value.trim(), body = $("#newText").value.trim();
-    if (!body) { toast(t ? "还差正文：粘一段就能读" : "标题或正文至少给一个"); return; }
-    if (/^https?:\/\/\S+$/.test(body)) { toast("这是链接：点「复制成指令」发我，我来生成"); return; }
+    if (!body) { toast("把正文或链接粘进来就能开始"); return; }
+    if (isOnlyLink(body)) {
+      var link = linkOf(body);
+      var txt = "用研读台读这篇文章" + (t ? "《" + t + "》" : "") + "：" + link + "\n"
+        + "请生成三栏研读台页面：左目录 / 中原文全文 / 右你的逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n"
+        + "生成后把页面导入资料库。";
+      copyText(txt, null);
+      $("#linkZone").style.display = "none";
+      $("#doneZone").style.display = "block";
+      $("#newGo").textContent = "已复制，去 WorkBuddy 粘贴";
+      return;
+    }
     var id = "local-" + Date.now().toString(36);
     var name = t || ("未命名 · " + fmtDate(Date.now()));
     saveLocal(id, name, body);
     $("#newTitle").value = ""; $("#newText").value = "";
+    syncNewMode();
     closeModal("newModal");
     openText(id, name, body, null);
     toast("开始读吧，划线就能批注");
   });
 
-  $("#newCopy").addEventListener("click", function(){
-    var t = $("#newTitle").value.trim(), body = $("#newText").value.trim();
-    var link = (body.match(/https?:\/\/\S+/) || [""])[0];
-    var txt = "用研读台读这篇" + (t ? "：《" + t + "》" : "") + (link ? " " + link : "") + "。\n"
-      + "要三栏：左目录 / 中原文全文 / 右你的逐段分析与图示；划线能批注、能回查以前标注；读完后能把我的标注汇总成图文摘要。\n"
-      + "然后把页面导入资料库，和原文放同一个空间。";
-    copyText(txt, "指令已复制，直接粘给我就行");
-  });
-
   function copyText(txt, okMsg){
-    function ok(){ toast(okMsg || "已复制"); }
+    function ok(){ if (okMsg !== null) toast(okMsg || "已复制"); }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(txt).then(ok, function(){ fallback(); });
     } else fallback();

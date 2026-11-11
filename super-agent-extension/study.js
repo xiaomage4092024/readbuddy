@@ -1822,15 +1822,22 @@
      AI 分析（自带大模型 · 选模型 + API Key）
      ============================================================ */
   var AI_PROVIDERS = [
-    { id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com/v1", model: "deepseek-chat" },
-    { id: "openai", name: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-4o-mini" },
-    { id: "zhipu", name: "智谱 GLM", base: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash" },
-    { id: "qwen", name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-turbo" },
-    { id: "moonshot", name: "Kimi", base: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k" }
+    { id: "deepseek", name: "DeepSeek", base: "https://api.deepseek.com/v1", model: "deepseek-v4-pro", models: ["deepseek-v4-pro", "deepseek-flash"] },
+    { id: "openai", name: "OpenAI", base: "https://api.openai.com/v1", model: "gpt-4o-mini", models: ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "o3-mini"] },
+    { id: "zhipu", name: "智谱 GLM", base: "https://open.bigmodel.cn/api/paas/v4", model: "glm-4-flash", models: ["glm-4-flash", "glm-4-plus", "glm-4-air"] },
+    { id: "qwen", name: "通义千问", base: "https://dashscope.aliyuncs.com/compatible-mode/v1", model: "qwen-turbo", models: ["qwen-turbo", "qwen-plus", "qwen-max"] },
+    { id: "moonshot", name: "Kimi", base: "https://api.moonshot.cn/v1", model: "moonshot-v1-8k", models: ["moonshot-v1-8k", "moonshot-v1-32k", "moonshot-v1-128k"] }
   ];
   var AICFG = "sa2_ai_cfg_v1";
   function aiCfg(){ return jload(AICFG, null); }
   function aiSaveCfg(c){ jsave(AICFG, c); }
+  function provOf(id){ return AI_PROVIDERS.filter(function(p){ return p.id === id; })[0]; }
+  // 旧模型名 → 新默认值（DeepSeek 已把 deepseek-chat/deepseek 改为 deepseek-v4-pro / deepseek-flash）
+  function fixModel(provId, model){
+    var p = provOf(provId);
+    if (p && provId === "deepseek" && (model === "deepseek" || model === "deepseek-chat")) return p.model;
+    return model;
+  }
 
   function renderAiProv(){
     var c = aiCfg() || {};
@@ -1844,17 +1851,32 @@
         b.classList.add("on");
         var p = AI_PROVIDERS.filter(function(x){ return x.id === b.dataset.p; })[0];
         var m = $("#aiModel");
-        var prev = aiCfg() || {};
-        var prevDef = (AI_PROVIDERS.filter(function(x){ return x.id === prev.provider; })[0] || {}).model;
-        if (!m.value || m.value === prevDef || !prev.provider) m.value = p.model;
+        var cur = (m.value || "").trim();
+        // 当前值若是空、或是任一提供商的默认值（用户没手动改过）→ 跟随新提供商默认值
+        var isDefault = !cur || AI_PROVIDERS.some(function(x){ return x.model === cur; });
+        if (isDefault) m.value = p.model;
+        fillModelList(p.id);
       });
     });
+    fillModelList(c.provider || "deepseek");
+  }
+
+  // 用当前提供商的候选模型填充 datalist
+  function fillModelList(provId){
+    var p = provOf(provId);
+    var dl = $("#aiModelList");
+    if (!dl) return;
+    dl.innerHTML = (p && p.models ? p.models : []).map(function(md){
+      return '<option value="' + esc(md) + '">' + esc(md) + '</option>';
+    }).join("");
   }
 
   function openAiSettings(){
     var c = aiCfg() || {};
     if (c.apiKey) $("#aiKey").value = c.apiKey;
-    if (c.model) $("#aiModel").value = c.model;
+    // 修正旧模型名（如 deepseek-chat / deepseek → 新默认值）
+    var model = fixModel(c.provider || "", c.model || "");
+    if (model) $("#aiModel").value = model;
     renderAiProv();
     // 默认切回「API Key」登录方式
     $$("#aiTabs button").forEach(function(x){ x.classList.toggle("on", x.dataset.tab === "key"); });
@@ -1885,7 +1907,7 @@
     var onBtn = $("#aiProv .aipbtn.on");
     var provId = onBtn ? onBtn.dataset.p : (c.provider || "");
     var key = ($("#aiKey").value || "").trim() || c.apiKey || "";
-    var model = ($("#aiModel").value || "").trim() || c.model || "";
+    var model = fixModel(provId, ($("#aiModel").value || "").trim() || c.model || "");
     var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
     if (!prov) { toast("先选一个模型提供商"); openAiSettings(); return; }
     if (!key) { toast("填一下 API Key"); openAiSettings(); setTimeout(function(){ $("#aiKey").focus(); }, 60); return; }

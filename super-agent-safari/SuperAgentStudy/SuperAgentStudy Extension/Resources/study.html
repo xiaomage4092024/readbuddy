@@ -1222,8 +1222,9 @@
     <div class="mbody">
       <div class="nlabel">模型提供商</div>
       <div class="aiprov" id="aiProv"></div>
-      <div class="nlabel">模型名（可改）</div>
-      <input class="ninput" id="aiModel" placeholder="如 deepseek-chat" autocomplete="off">
+      <div class="nlabel">模型名（下拉可选，也可手输）</div>
+      <input class="ninput" id="aiModel" placeholder="点击选择或输入模型名" autocomplete="off" list="aiModelList">
+      <datalist id="aiModelList"></datalist>
 
       <div class="nlabel" style="margin-top:14px">登录方式</div>
       <div class="aitabs" id="aiTabs">

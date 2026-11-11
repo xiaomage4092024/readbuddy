@@ -1798,14 +1798,18 @@
   document.addEventListener("click", function(ev){
     var g = ev.target.closest && ev.target.closest(".genana");
     if (!g) return;
-    var url = g.dataset.url || "";
-    var title = curDoc.title || "";
-    var txt = "用研读台读这篇文章《" + title + "》" + (url ? "：" + url : "") + "\n"
-      + "请生成三栏研读台页面：左目录 / 中原文全文 / 右你的逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n"
-      + "生成后把页面导入资料库。";
+    var d = grab();
+    var title = d.title || curDoc.title || "";
+    var url = curDoc.url || "";
+    var body = d.secs.map(function(s){
+      return "## " + s.title + "\n\n" + s.paras.map(function(p){ return p.text; }).join("\n\n");
+    }).join("\n\n");
+    var txt = "用研读台读这篇文章《" + title + "》" + (url ? "：" + url : "") + "\n\n"
+      + "请生成三栏研读台页面：左目录 / 中原文全文 / 右逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n\n"
+      + "以下是文章全文：\n\n" + body;
     copyText(txt, null);
     var old = g.textContent;
-    g.textContent = "已复制，去 WorkBuddy 粘贴";
+    g.textContent = "已复制正文，去 WorkBuddy 粘贴";
     setTimeout(function(){ g.textContent = old; }, 3000);
   });
 

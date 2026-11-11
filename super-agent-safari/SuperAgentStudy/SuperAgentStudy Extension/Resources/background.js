@@ -13,6 +13,14 @@ function extractArticle() {
     lines.push(isHead ? "# " + t : t);
   }
 
+  // 识别「小标题」：序号开头 / 加粗短句 / 极短无结尾标点
+  function looksLikeHead(t, tag, isStrong) {
+    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) return true;
+    if (isStrong && t.length <= 40) return true;
+    if (tag === "p" && t.length <= 16 && !/[。；，！？]$/.test(t)) return true;
+    return false;
+  }
+
   // 1) 微信公众号正文（#js_content）
   var js = document.querySelector("#js_content");
   if (js) {
@@ -21,7 +29,8 @@ function extractArticle() {
       var b = blocks[i], tag = b.tagName.toLowerCase();
       var t = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) continue;
-      push(t, tag.charAt(0) === "h");
+      var isStrong = !!(b.querySelector && b.querySelector("strong, b"));
+      push(t, tag.charAt(0) === "h" || looksLikeHead(t, tag, isStrong));
     }
     out.text = lines.join("\n\n");
     return out;
@@ -35,7 +44,8 @@ function extractArticle() {
       var q = ps[j], tag2 = q.tagName.toLowerCase();
       var t2 = (q.innerText || q.textContent || "").replace(/\s+/g, " ").trim();
       if (!t2 || (tag2 === "p" && t2.length < 20)) continue;
-      push(t2, tag2.charAt(0) === "h");
+      var strong2 = !!(q.querySelector && q.querySelector("strong, b"));
+      push(t2, tag2.charAt(0) === "h" || looksLikeHead(t2, tag2, strong2));
     }
     if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
     lines = [];

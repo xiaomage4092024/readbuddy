@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "Super-agent 研读台",
+  "version": "1.0.0",
+  "description": "边读边标注的深度研读工作台：原文逐段对照、划线批注、跨篇回查、关键词索引，支持导出 Word / Markdown / Excel / XMind / PNG。",
+  "author": "研读台",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "打开 Super-agent 研读台",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "storage",
+    "activeTab",
+    "contextMenus"
+  ],
+  "host_permissions": []
+}

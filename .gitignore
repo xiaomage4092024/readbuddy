@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+
+# WorkBuddy 项目数据（不进用户仓库）
+.workbuddy/
+
+# Xcode 构建产物与用户数据
+**/xcuserdata/
+**/build/
+**/DerivedData/
+*.xcarchive
+*.ipa
+*.dSYM

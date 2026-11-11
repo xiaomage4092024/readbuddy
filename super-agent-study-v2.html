@@ -1,0 +1,1860 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Super-agent 研读台：三栏精读 · 原文 + 逐段分析</title>
+<style>
+  :root{
+    --paper:#f7f5f0; --card:#fff; --ink:#17191d; --ink2:#4a4f57; --ink3:#8b9099;
+    --line:#e7e2d8; --line2:#d8d2c5;
+    --accent:#3d5afe; --accent-w:#f2f5ff; --accent-b:#c7d0ff;
+    --teal:#0e7c6b; --teal-w:#f1f8f5; --teal-b:#bcd8d1;
+    --amber:#b4690e; --amber-w:#fdf7ee; --amber-b:#e8d6ba;
+    --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
+    --shadow:0 1px 2px rgba(23,25,29,.05), 0 12px 34px -22px rgba(23,25,29,.35);
+    --meas:35em;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;background:var(--paper);color:var(--ink);font-size:16px;line-height:1.6;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font-family:inherit}
+
+  /* ---------------- topbar ---------------- */
+  .topbar{
+    position:sticky;top:0;z-index:60;height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;
+    background:rgba(247,245,240,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);
+  }
+  .mark{width:25px;height:25px;border-radius:8px;flex:0 0 auto;background:linear-gradient(140deg,#3d5afe,#7b5bff 58%,#0e7c6b);box-shadow:0 4px 10px -4px rgba(61,90,254,.7)}
+  .brand b{font-size:14px;letter-spacing:.2px;display:block;line-height:1.3}
+  .brand span{font-size:11px;color:var(--ink3);display:block;line-height:1.3}
+  .spacer{flex:1}
+  .chip{
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--ink2);
+    border:1px solid var(--line2);background:#fff;border-radius:99px;padding:5px 11px;cursor:pointer;transition:.15s;
+  }
+  .chip:hover{border-color:var(--ink3)}
+  .chip .dot{width:6px;height:6px;border-radius:99px;background:var(--accent);transition:.2s}
+  .chip.off .dot{background:var(--line2)}
+  .chip .cnt{font-size:10.5px;background:var(--accent-w);color:var(--accent);border-radius:99px;padding:1px 5px;font-variant-numeric:tabular-nums}
+  .mob{display:none}
+
+  /* ---------------- layout ---------------- */
+  .shell{display:grid;grid-template-columns:200px minmax(0,1fr) 438px;max-width:1660px;margin:0 auto;align-items:start}
+  /* left nav */
+  .side{position:sticky;top:56px;height:calc(100vh - 56px);overflow:auto;padding:18px 12px 60px;border-right:1px solid var(--line)}
+  .side h5{margin:0 0 8px;padding-left:10px;font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--ink3);font-weight:700}
+  .nav{display:flex;flex-direction:column;gap:1px}
+  .nav a{display:flex;gap:8px;align-items:baseline;padding:6px 10px;border-radius:8px;font-size:13px;color:var(--ink2);line-height:1.45}
+  .nav a .n{font-size:10px;color:var(--ink3);font-variant-numeric:tabular-nums;flex:0 0 15px}
+  .nav a:hover{background:#efeae1;color:var(--ink)}
+  .nav a.on{background:#fff;color:var(--ink);font-weight:650;box-shadow:var(--shadow)}
+  .nav a.on .n{color:var(--accent)}
+  .nav .sub{padding-left:33px;font-size:12px;color:var(--ink3);margin:-2px 0 4px}
+  .side .tip{margin:16px 6px 0;padding:10px 11px;border-radius:10px;background:#fff;border:1px solid var(--line);font-size:11.5px;line-height:1.75;color:var(--ink2)}
+  .side .tip b{display:block;color:var(--ink);font-size:11.5px;margin-bottom:3px}
+  .side .tip kbd{font-family:ui-monospace,Menlo,monospace;font-size:10px;background:#f2eee6;border:1px solid var(--line2);border-bottom-width:2px;border-radius:4px;padding:0 4px}
+
+  /* center reader */
+  .reader{padding:26px 26px 140px;min-width:0}
+  .doc-head{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px 34px 24px;box-shadow:var(--shadow);margin-bottom:16px}
+  .doc-head .kick{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--amber);font-weight:700;display:flex;align-items:center;gap:8px}
+  .doc-head .kick::before{content:"";width:16px;height:1.5px;background:var(--amber)}
+  .doc-head h1{font-size:26px;line-height:1.34;margin:10px 0 8px;letter-spacing:-.015em;font-weight:800}
+  .doc-head p{margin:0;font-size:13px;color:var(--ink3);line-height:1.75}
+  .doc-head .lead{margin-top:12px;font-size:13.5px;color:var(--ink2);background:var(--amber-w);border:1px solid var(--amber-b);border-radius:9px;padding:9px 12px;line-height:1.7}
+
+  .art{background:#fff;border:1px solid var(--line);border-radius:16px;padding:30px 36px 40px;box-shadow:var(--shadow);margin-bottom:16px}
+  .art h2{font-size:21px;margin:6px 0 18px;letter-spacing:-.01em;font-weight:780;line-height:1.4;scroll-margin-top:70px}
+  .art h2 .sn{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent);letter-spacing:.1em;display:block;margin-bottom:6px;font-weight:600}
+  .art h3{font-size:15.5px;margin:30px 0 12px;font-weight:700;color:var(--ink);display:flex;gap:8px;align-items:baseline}
+  .art h3 .sn{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:var(--accent);font-weight:600}
+  .art p,.art li{font-size:16px;line-height:1.95;color:#22252b;max-width:var(--meas)}
+  .art p{margin:0 -10px 1.02em;padding:2px 10px;border-radius:7px;cursor:text;transition:background .16s}
+  .art p:hover{background:#faf9f5}
+  .art p.on{background:var(--accent-w);box-shadow:inset 3px 0 0 var(--accent)}
+  .art ul,.art ol{margin:0 0 1.05em;padding-left:1.15em;max-width:var(--meas)}
+  .art li{margin:.3em 0;border-radius:6px;padding:1px 4px;margin-left:-4px}
+  .art li.on{background:var(--accent-w);box-shadow:inset 2px 0 0 var(--accent)}
+  .art b{font-weight:650;color:#111}
+  .art code{font-family:ui-monospace,Menlo,monospace;font-size:.85em;background:#f3efe7;border:1px solid var(--line);border-radius:4px;padding:.05em .32em}
+  .art .figref{
+    max-width:var(--meas);margin:8px 0 18px;padding:9px 12px;border:1px dashed var(--line2);border-radius:9px;
+    font-size:12px;color:var(--ink3);line-height:1.6;cursor:pointer;display:flex;gap:8px;align-items:center;background:#fcfbf8;
+  }
+  .art .figref:hover{border-color:var(--accent);color:var(--accent)}
+  .art .figref i{font-style:normal;font-size:14px}
+
+  /* ---------------- analysis column ---------------- */
+  .analysis{position:sticky;top:56px;height:calc(100vh - 56px);display:flex;flex-direction:column;background:#fff;border-left:1px solid var(--line);z-index:30}
+  .ahead-top{padding:11px 15px 10px;border-bottom:1px solid var(--line);background:#fff}
+  .tabs{display:flex;gap:4px;align-items:center}
+  .tab{font-size:12.5px;color:var(--ink3);padding:5px 9px;border-radius:7px;cursor:pointer;font-weight:600}
+  .tab.on{background:var(--accent-w);color:var(--accent)}
+  .tab .cnt{font-size:10px;background:#eee9df;color:var(--ink2);border-radius:99px;padding:1px 5px;margin-left:3px;font-variant-numeric:tabular-nums}
+  .anchorbar{margin-top:8px;display:flex;gap:7px;align-items:flex-start;min-height:34px}
+  .anchorbar .mk{font-size:9.5px;color:#fff;background:var(--accent);border-radius:4px;padding:1px 4px;flex:0 0 auto;margin-top:2px;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
+  .anchorbar .tx{font-size:11.5px;color:var(--ink2);line-height:1.6;max-height:2.9em;overflow:hidden}
+  .figjump{margin-left:auto;flex:0 0 auto;font-size:10px;color:var(--accent);border:1px solid var(--accent-b);background:var(--accent-w);border-radius:6px;padding:2px 7px;cursor:pointer;white-space:nowrap}
+  .figjump:hover{background:#e6ebff}
+  .acards{flex:1;overflow:auto;padding:12px 14px 70px;scroll-behavior:smooth}
+  .asec{margin-bottom:18px}
+  .asec-h{padding:2px 2px 8px;display:flex;align-items:baseline;gap:7px}
+  .asec-h .n{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--accent);font-weight:700}
+  .asec-h h4{margin:0;font-size:13.5px;font-weight:750}
+  .asec-h .cntm{font-size:10.5px;color:var(--ink3);margin-left:auto}
+  .acard{
+    border:1px solid var(--line);border-radius:12px;padding:11px 12px 12px;margin-bottom:9px;background:#fff;
+    transition:.18s;cursor:pointer;
+  }
+  .acard:hover{border-color:var(--line2);box-shadow:var(--shadow)}
+  .acard.on{border-color:var(--accent);background:#f4f7ff;box-shadow:0 0 0 3px rgba(61,90,254,.1)}
+  .acard .qt{font-size:11px;color:var(--ink3);line-height:1.6;padding-left:8px;border-left:2px solid var(--hl1);margin-bottom:7px;max-height:3.2em;overflow:hidden}
+  .acard h5{margin:0 0 5px;font-size:12.5px;font-weight:750;line-height:1.5;color:var(--ink);display:flex;gap:5px;align-items:baseline}
+  .acard h5 .badge{font-size:9px;font-weight:700;padding:1px 5px;border-radius:99px;background:var(--teal-w);color:var(--teal);border:1px solid var(--teal-b);flex:0 0 auto}
+  .acard p{margin:0 0 7px;font-size:12.5px;line-height:1.8;color:#33373e}
+  .acard p:last-child{margin-bottom:0}
+  .acard .mine{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fffdf6;border-left:2.5px solid #e2b93b;font-size:12px;line-height:1.75;color:#3d3524}
+  .acard .mine strong{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--amber);margin-bottom:2px}
+  .acard .qbox{margin-top:8px;padding:8px 10px;border-radius:8px;background:#fff;border:1px dashed var(--line2);font-size:12px;line-height:1.75;color:var(--ink2)}
+  .acard .qbox b{color:var(--accent);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;display:block;margin-bottom:2px}
+  .acard .mine+.qbox{margin-top:6px}
+  .figbox{margin:8px 0 10px;border:1px solid var(--line);border-radius:11px;background:#fff;padding:10px 10px 6px;position:relative}
+  .figbox svg{display:block;width:100%;height:auto}
+  .figbox .cap{font-size:10.5px;color:var(--ink3);line-height:1.65;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line)}
+  .figbox .zoom{position:absolute;top:6px;right:6px;font-size:10px;color:var(--ink3);background:#fff;border:1px solid var(--line);border-radius:6px;padding:2px 6px;cursor:pointer;opacity:0;transition:.15s}
+  .figbox:hover .zoom{opacity:1}
+  .figbox .zoom:hover{color:var(--accent);border-color:var(--accent)}
+
+  /* -------- annotation list tab -------- */
+  .alist{padding:12px 14px 70px;overflow:auto;flex:1;display:none}
+  .alist.on{display:block}
+  .acards.hide{display:none}
+  .aitem{border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin-bottom:8px;background:#fff;cursor:pointer;position:relative}
+  .aitem:hover{box-shadow:var(--shadow)}
+  .aitem .st{font-size:10px;color:var(--accent);font-weight:700}
+  .aitem .qtx{font-size:11.5px;color:var(--ink2);line-height:1.6;margin-top:3px;max-height:3.2em;overflow:hidden}
+  .aitem .nt{font-size:12px;color:#3d3524;line-height:1.7;margin-top:5px;padding-left:8px;border-left:2px solid #e2b93b}
+  .aitem .del{position:absolute;top:6px;right:8px;color:var(--ink3);font-size:13px;opacity:0;cursor:pointer}
+  .aitem:hover .del{opacity:1}
+  .alist .empty{text-align:center;color:var(--ink3);font-size:12.5px;line-height:1.9;padding:40px 10px}
+  .afoot{display:flex;gap:6px;padding:8px 14px;border-top:1px solid var(--line);background:#fbf9f5}
+  .afoot.hide{display:none}
+
+  /* -------- summary -------- */
+  .sumhead{padding:2px 2px 8px}
+  .sumhead h4{margin:0 0 3px;font-size:14px;font-weight:800}
+  .sumhead .meta{font-size:11px;color:var(--ink3);line-height:1.7}
+  .sumfig{margin:10px 0 6px}
+  .sumsec{margin:14px 0 0;border-top:1px dashed var(--line);padding-top:10px}
+  .sumsec h5{margin:0 0 7px;font-size:12px;font-weight:750;display:flex;gap:6px;align-items:baseline}
+  .sumsec h5 .n{font-family:ui-monospace,Menlo,monospace;font-size:10px;color:var(--accent)}
+  .sumsec h5 .c{margin-left:auto;font-size:10px;color:var(--ink3);font-weight:500}
+  .sumsec ul{margin:0;padding:0;list-style:none}
+  .sumsec li{font-size:11.5px;line-height:1.75;color:#33373e;margin:0 0 7px;padding-left:9px;border-left:2px solid var(--hl1);cursor:pointer}
+  .sumsec li.k2{border-left-color:var(--hl2)} .sumsec li.k3{border-left-color:var(--hl3)}
+  .sumsec li em{display:block;font-style:normal;color:#5b4a20;background:#fffdf6;border-radius:5px;padding:3px 6px;margin-top:3px;font-size:11px}
+  .sumempty{text-align:center;color:var(--ink3);font-size:12.5px;line-height:1.9;padding:40px 12px}
+  .sumnote{font-size:10.5px;color:var(--ink3);line-height:1.7;margin-top:10px;padding:7px 9px;background:#fbf9f5;border-radius:7px;border:1px solid var(--line)}
+  .afoot button{flex:1;font-size:11.5px;padding:6px 8px;border-radius:8px;border:1px solid var(--line2);background:#fff;cursor:pointer;color:var(--ink2)}
+  .afoot button:hover{border-color:var(--ink3);color:var(--ink)}
+
+  /* -------- marks -------- */
+  mark.hl{background:var(--hl1);border-radius:3px;padding:.03em .04em;color:inherit;cursor:pointer}
+  mark.hl.k2{background:var(--hl2)} mark.hl.k3{background:var(--hl3)}
+  mark.hl sup.an{font-size:9px;font-weight:800;color:#fff;background:var(--ink);border-radius:99px;padding:0 3.5px;margin-left:1px;vertical-align:super;line-height:1.5;display:inline-block;transform:translateY(-2px)}
+  .ann-note{font-size:11.5px;line-height:1.7;color:#3d3524;background:#fffdf7;border:1px solid #efe3c4;border-left:2.5px solid #e2b93b;border-radius:0 8px 8px 0;padding:6px 9px;margin:-6px 0 10px;display:flex;gap:6px;max-width:var(--meas)}
+  .ann-note .i{font-size:9px;font-weight:800;color:#8a6a12;background:#f6e7bb;border-radius:99px;min-width:15px;height:15px;display:flex;align-items:center;justify-content:center;flex:0 0 auto;margin-top:1px}
+  .ann-note .t{flex:1}
+  .ann-note .x{color:var(--ink3);cursor:pointer;font-size:12px;opacity:0}
+  .ann-note:hover .x{opacity:1}
+
+  /* -------- floating ui -------- */
+  .selbar{position:absolute;z-index:90;display:none;align-items:center;gap:1px;background:var(--ink);border-radius:10px;padding:4px;box-shadow:0 12px 34px -10px rgba(0,0,0,.5);transform:translate(-50%,-100%);margin-top:-9px}
+  .selbar.show{display:flex}
+  .selbar::after{content:"";position:absolute;left:50%;bottom:-5px;margin-left:-5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:5px solid var(--ink)}
+  .selbar button{background:none;border:0;color:#fff;font-size:12px;padding:5px 8px;border-radius:6px;cursor:pointer;display:flex;gap:5px;align-items:center;white-space:nowrap}
+  .selbar button:hover{background:rgba(255,255,255,.16)}
+  .selbar .sw{width:8px;height:8px;border-radius:2px;display:block}
+  .selbar .div{width:1px;height:16px;background:rgba(255,255,255,.22);margin:0 3px}
+  .notecard{position:absolute;z-index:91;display:none;width:290px;background:#fff;border:1px solid var(--line2);border-radius:11px;box-shadow:0 20px 50px -18px rgba(0,0,0,.45);padding:11px;transform:translate(-50%,0)}
+  .notecard.show{display:block}
+  .notecard .q{font-size:11px;color:var(--ink3);line-height:1.6;border-left:2px solid var(--hl1);padding-left:7px;margin-bottom:8px;max-height:48px;overflow:hidden}
+  .notecard textarea{width:100%;min-height:62px;border:1px solid var(--line2);border-radius:8px;padding:7px 9px;font-family:inherit;font-size:12.5px;line-height:1.7;outline:none;background:#fcfaf6;resize:vertical;color:var(--ink)}
+  .notecard textarea:focus{border-color:var(--accent);background:#fff}
+  .notecard .row{display:flex;gap:6px;justify-content:flex-end;align-items:center;margin-top:7px}
+  .notecard .hint{font-size:10.5px;color:var(--ink3);margin-right:auto}
+  .notecard .row button{font-size:11.5px;padding:5px 11px;border-radius:7px;cursor:pointer;border:1px solid var(--line2);background:#fff}
+  .notecard .row button.pri{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:99px;z-index:120;opacity:0;pointer-events:none;transition:.22s}
+  .toast.on{opacity:1;transform:translate(-50%,0)}
+  .lightbox{position:fixed;inset:0;z-index:110;background:rgba(20,22,26,.72);display:none;align-items:center;justify-content:center;padding:40px;backdrop-filter:blur(3px)}
+  .lightbox.on{display:flex}
+  .lightbox .inner{background:#fff;border-radius:16px;padding:22px;max-width:900px;width:100%;max-height:88vh;overflow:auto}
+  .lightbox .inner svg{width:100%;height:auto}
+  .lightbox .cap{font-size:12px;color:var(--ink3);margin-top:10px;line-height:1.7}
+  .lightbox .x{float:right;cursor:pointer;color:var(--ink3);font-size:20px;line-height:1}
+
+  @media (max-width:1440px){
+    .shell{grid-template-columns:186px minmax(0,1fr) 400px}
+    .art{padding:26px 28px 34px}
+  }
+  @media (max-width:1220px){
+    .shell{grid-template-columns:172px minmax(0,1fr)}
+    .analysis{position:fixed;top:56px;right:0;bottom:0;width:428px;max-width:94vw;height:auto;transform:translateX(103%);transition:transform .26s cubic-bezier(.3,.8,.3,1);box-shadow:-22px 0 60px -30px rgba(0,0,0,.45)}
+    .analysis.on{transform:none}
+    .mob{display:inline-flex}
+    .reader{padding:20px 16px 120px}
+  }
+  @media (max-width:860px){
+    .shell{grid-template-columns:minmax(0,1fr)}
+    .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px 12px}
+    .side h5,.side .tip{display:none}
+    .nav{flex-direction:row;overflow:auto;gap:5px;padding-bottom:3px}
+    .nav a{white-space:nowrap;background:#fff;border:1px solid var(--line);font-size:12px}
+    .nav .sub{display:none}
+    .art{padding:22px 18px 30px;border-radius:12px}
+    .art p,.art li{font-size:15.5px}
+    .doc-head{padding:20px 18px}
+    .doc-head h1{font-size:21px}
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="mark"></div>
+  <div class="brand">
+    <b>Super-agent 研读台</b>
+    <span>DeepSeek Harness · 架构思路探讨 · 2026-10-31</span>
+  </div>
+  <div class="spacer"></div>
+  <button class="chip" id="followBtn" title="滚动正文时，右侧分析自动跟随当前段落"><span class="dot"></span>跟随阅读</button>
+  <button class="chip mob" id="mobAnaBtn">分析面板</button>
+  <button class="chip" id="annBtn"><span>我的标注</span><span class="cnt" id="annCnt">0</span></button>
+</header>
+
+<div class="shell">
+  <aside class="side">
+    <h5>目录</h5>
+    <nav class="nav" id="nav"></nav>
+    <div class="tip">
+      <b>怎么读</b>
+      <div>中间是<b>原文全文</b>，可以自己慢慢读；选中任何一句，右侧会跳到对应的分析。</div>
+      <div style="margin-top:7px">划线后按 <kbd>⌘</kbd>+<kbd>↵</kbd> 存批注。</div>
+    </div>
+  </aside>
+
+  <main class="reader">
+    <div class="doc-head">
+      <div class="kick">原文全文 · 逐段对照</div>
+      <h1>Super-agent</h1>
+      <p>DeepSeek 产品部 · DeepSeek Harness 团队　｜　2026-10-31 20:29　｜　原文标题即为「Super-agent」，全文约 9,000 字</p>
+      <div class="lead">本文是一篇面向工程实践的架构思路探讨，并非对 DeepSeek Harness 现有产品功能的介绍。</div>
+      <p style="margin-top:10px">左栏可跳章；<b>选中正文任意一句</b>，右栏会定位到该句对应的图示与解读。</p>
+    </div>
+
+    <!-- ================= 01 ================= -->
+    <section class="art" id="s1">
+      <h2><span class="sn">01</span>Super-agent</h2>
+
+      <p data-k="s1-1">过去一年里，以 Coding Agent 为代表的单任务 Agent 已经证明，模型能够使用工具解决复杂问题，且越来越少需要人类持续监控和逐步干预。与此同时，模型的多 Agent 协同能力也在提升，使跨会话的组织与调度变得可行。随着人类在底层执行中的参与减少，人的角色正逐步上移到更高层的决策与验收。</p>
+
+      <p data-k="s1-2">模型能力的这一提升，也催生了新的应用形态。近期个人助手（Personal Agent）开始集中涌现，它们直接接入日常的消息、日程、邮件与工作平台，持续观察信息流并协助处理事务。这种持续在线、事件驱动的工作模式并不局限于个人场景，个人助手只是其中一类应用；在软件开发等商业场景中，它同样很有价值。</p>
+
+      <p data-k="s1-3">然而，现有的主流 Agent 设计还难以在多任务和团队协作的规模上支撑这一模式。Agent 的工作模式仍然以单一 Session 为基本单位，不同 Session 之间彼此独立。当用户并行推进多项工作时，必须手动切换并记住各个 Session 的上下文，而据我们观察，一个人通常只能同时跟进 3 到 5 个活跃 Session。在这种设计下，单任务的上限取决于模型能力，多任务的上限取决于人的注意力。</p>
+
+      <p data-k="s1-4">如果只在现有的本地单会话 Agent 上借助 CLI、MCP 或外部连接器做简单扩展，Agent 虽然也能接入外部消息，但仍受制于单会话同步阻塞、多任务上下文混乱、本地设备离线即停止运行等问题，需要大量人工维护。</p>
+
+      <p data-k="s1-5">要突破这些限制，需要打破 Agent 与单次手动会话的绑定，使其成为一个能跨会话保持上下文、同时推进多项复杂任务且互不干扰的连续实体。我们把这种 Agent 形态及其系统架构称为 <b>Super-agent</b>。</p>
+
+      <p data-k="s1-6">例如，在我们内部基于 DeepSeek Harness 运行的 Super-agent 实例中，同一个开发任务可以在 IM 和 GitHub 之间连续推进；这个实例还会持续观察公共群聊中的反馈，在无人 @ 的情况下主动定位根因并提交修复 Pull Request。</p>
+
+      <div class="figref" data-k="s1"><i>▣</i><span>原文此处配图：同一任务在 IM 群聊与 PR 评审之间连续推进／在无人 @ 时主动提交修复 → 右栏对应「整体架构」</span></div>
+
+      <p data-k="s1-7">具体来说，我们认为 Super-agent 具备以下四个基础特征：</p>
+      <ul>
+        <li data-k="s1-8"><b>连续：</b>用户可以直接在 IM 聊天、GitHub 评论等熟悉的工作界面与它交互，感觉始终只存在一个 Agent，不需要去想「Session X 的上下文中是否有 Y 信息」。例如，用户先在 IM 上提出采用方案 A、随后在 GitHub Pull Request 评论里改为方案 B，它能理解并调整执行方向。</li>
+        <li data-k="s1-9"><b>高效：</b>交互响应迅速，同时能并行、高质量地完成多个复杂任务。无需等上一个命令或任务完成，就能接受下一条指令。</li>
+        <li data-k="s1-10"><b>主动：</b>无需等待用户逐条下达指令，能持续观察环境事件并主动推进值得处理的事项，不需要介入时则保持安静。</li>
+        <li data-k="s1-11"><b>持久：</b>始终在线、直接接入用户真实的工作环境，并在长期运行中遇到异常时自动恢复。</li>
+      </ul>
+
+      <p data-k="s1-12">单个 ReAct Loop 无法同时支持上述四个特征，底层需要一套相应的架构。相似的设计约束会导出相似的架构选择。我们认为，无论是面向个人的助手，还是面向软件开发等商业场景的 Agent，如果目标是构建一个持续在线、并发响应环境事件的系统，那么在底层就可能会采用相近的架构。同时，这一过程中面临的许多问题与传统计算机系统长期探讨的问题具有很高的相似性，因此计算机系统中的许多经典设计思想在这里同样适用。</p>
+
+      <p data-k="s1-13">在具体落地中，这套架构会有不同的变体，但我们认为以下五个模块构成了支撑上述四个基础特征的基本框架：通过双层架构（第 2 节）兼顾<i>连续</i>交互与<i>高效</i>并发，通过事件驱动（第 3 节）实现<i>主动</i>响应，通过面向人的交互（第 4 节）在交互过程中同时做到<i>连续</i>与<i>高效</i>，并通过计算、状态与环境的分离（第 5 节）及 Watchdog（第 6 节）实现跨设备的<i>持久</i>在线与异常自愈。</p>
+
+      <div class="figref" data-k="s1"><i>▣</i><span>原文此处配图：Super-agent 整体系统架构，标号 [2] 至 [6] 对应下文各节 → 右栏对应「整体架构」</span></div>
+    </section>
+
+    <!-- ================= 02 ================= -->
+    <section class="art" id="s2">
+      <h2><span class="sn">02</span>双层架构</h2>
+
+      <p data-k="s2-1">要同时实现跨信道的<i>连续</i>交互与多任务的<i>高效</i>并发，系统在底层会话组织上面临连续性与吞吐量之间的根本权衡（Trade-off）。</p>
+
+      <p data-k="s2-2">如果每条事件都交给同一个 Session 处理，虽然上下文最连续，但受限于单个 ReAct Loop 串行执行的速度上限，任务完成耗时长、吞吐低，且多任务的中间细节混杂在一起也会影响完成效果。</p>
+
+      <p data-k="s2-3">反过来，如果每条事件都直接新开独立的 Session 去处理，虽然并发吞吐最高，但一旦任务之间并不完全独立，缺少全局上下文会让各个 Session 的结果彼此割裂，同时多个 Session 各自向用户响应也会造成交互混乱。</p>
+
+      <p data-k="s2-4">为了兼顾连续性与吞吐量，我们可以将「维护全局连续性」与「高并发执行」拆分到两个不同的层级中：由常驻的 <b>Router 层</b>（2.1 节）统一承接人类交互与全局协调，由上下文隔离的 <b>Worker 层</b>（2.2 节）并发执行具体任务。</p>
+
+      <div class="figref" data-k="s2"><i>▣</i><span>原文此处配图：双层架构，Router 层统一负责路由与对外交互，多个 Worker Session 隔离并发执行 → 右栏对应「权衡」</span></div>
+
+      <p data-k="s2-5">通过这一双层架构，系统在底层接管了上下文管理与并发执行，从而在用户侧淡化了 Session 的存在，使用户面对的始终是同一个 Super-agent。从这个角度看，让用户手动管理 Session，在很大程度上是从底层 LLM API 延续下来的设计惯性；Session 应当是系统的实现细节，而不应是用户的认知负担。</p>
+
+      <p data-k="s2-6">在现有设计中，Session 同时承载了技术上的上下文管理与面向用户的项目管理。将产品形态与底层 Session 解耦后，面向用户的项目管理便不再受 Session 的限制，向用户暴露怎样的交互与任务管理方式成为了一个独立的产品问题。我们将在后文讨论这个问题。</p>
+
+      <p data-k="s2-7">这里的「双层」是逻辑上的职责划分，每一层在实现上都不必局限于单个 Session，而是可以有各自的内部结构。下文将分别介绍 Router 层与 Worker 层的设计。</p>
+
+      <h3><span class="sn">2.1</span>Router 层</h3>
+
+      <p data-k="s2-8">Router 层是常驻的全局路由层，负责承接所有入口的人类交互。所有跨任务的信息与决策都在 Router 层中汇总，由它充当全局的序点（Sequence Point）、协调点和记忆。为了避免这一全局节点成为系统的性能瓶颈，Router 层在设计上不直接执行具体任务，只负责人类交互与任务分派，甚至可以不配备 Bash 工具。</p>
+
+      <p data-k="s2-9">这种由一个中心节点分派多个执行节点的结构，表面上看与常见的 Agent Team 相似，但两者的侧重点不同。常见的 Agent Team 主要用于单个复杂任务内部的步骤拆解与角色协作，由于子步骤通常耦合较紧，Team Lead 往往需要深入理解任务细节、规划子任务并高频协调各个成员，自身承担了很重的推理负载。而在 Super-agent 中，Router 层只处理任务之间的高层关联与分派，无需介入单任务内部的拆解；相反，如果通过提示词约束一个 Agent Team 的主会话不亲自执行具体任务，仅负责对外交互并将不同任务分派给各成员独立推进，那么它也可以视为这种双层架构。从我们的实践来看，Router 层的任务常常没有想象中复杂，使用较轻量的模型往往就能兼顾速度与效果。</p>
+
+      <p data-k="s2-10">在内部实现上，Router 层同样不必局限于单个 Session，甚至部分逻辑未必需要调用 LLM。我们选择了最直接的单个常驻 LLM Session 作为 Router 层的核心实现，并发现它并没有表面看起来那么容易成为吞吐瓶颈，因为上一轮推理期间到达的环境事件（即第 3 节的 Trigger）会积压下来、在下一轮一并处理，形成<b>批处理（Batching）</b>，而合并处理的额外开销很小：</p>
+
+      <ul>
+        <li data-k="s2-11">当外部事件流平稳时，Trigger 逐条进入 Router Session，此时单次响应延迟较低；</li>
+        <li data-k="s2-12">当事件密集涌入、Router Session 开始出现排队拥堵时，上一轮推理期间积压的多条 Trigger 会自动合并，在下一次 LLM 调用中一并注入。Router Session 只做轻量的交互与分派，每步通常是长输入、短输出。把积压的多条 Trigger 合并进一次 LLM API 调用，会在 Prefill 阶段并行计算，单次请求耗时的增长远慢于批处理大小。因此在一定范围内，积压越多，单个决定分摊的推理时间越低；上限取决于上下文长度，以及模型在一轮中能准确处理多少条 Trigger。</li>
+      </ul>
+
+      <p data-k="s2-13">我们将在 7.2 节通过实验定量展示这一批处理机制的效果。加上后文将介绍的订阅与直通机制以及链式召回（见 3.2、3.3 节），单个常驻 Router Session 在保持上下文连续的同时，在我们目前的团队规模下已经够用。</p>
+
+      <p data-k="s2-14">当规模进一步扩大、单个会话确实不足以承载时，Router 层内部也可以设计为多层过滤结构，或<b>水平切分（Sharding）</b>为多个会话。此时，Router 层的内部设计本质上是连续性与吞吐量的权衡。切分粒度越细，Router 层的并发吞吐量就越高，但分片之间的记忆与上下文连续性就会越低。在全局记忆问题被解决之前，这一权衡始终存在。</p>
+
+      <h3><span class="sn">2.2</span>Worker 层</h3>
+
+      <p data-k="s2-15">Worker 层由负责具体执行的会话组成，各个 Worker 彼此上下文隔离，挂载完整的执行工具，在独立上下文中专注完成单一任务。由于 Worker Session 直接决定任务结果与代码质量，通常需要配置能力最强的模型。</p>
+
+      <p data-k="s2-16">Worker 不会直接与人类交互，其推理过程和工具调用不会直接输出到外部信道，而是向 Router 层汇报状态、由 Router 层统一向用户回复，从而在保障并发度与交付质量的同时避免多个会话各自回复带来的混乱。</p>
+
+      <p data-k="s2-17">在多任务并发执行时，各个 Worker 独立推进任务，同层 Worker 之间通常也不需要直接通信。多个 Worker 在具体执行中的冲突往往出现在同一个 Pull Request 等共享工作环境中；只要它们都订阅了对应的 Thread，就会收到相同的事件通知（见 3.2 节），从而有机会自行发现和解决冲突，少数跨任务协同则由 Router 层中转。</p>
+
+      <p data-k="s2-18">与 Router 层类似，每个 Worker Session 在内部也不必局限于单个会话：在执行复杂单任务时，Worker 内部可以再创建 Subagent，也可以本身就是一个 Agent Team，这些对上层的 Router 层保持透明。这一结构既适用于代码协作场景（同时推进多个独立的问题复现、Pull Request 评审与特性开发而互不阻塞），也适用于个人助手场景：虽然个人助手在界面上通常只提供一个单会话的聊天页面，但当用户在同一对话框中同时讨论多个不同话题时，前端的单一聊天页负责维持交互的连续性，而底层可以为每个话题分别分派 Worker，并行推进任务、起草回复。</p>
+    </section>
+
+    <!-- ================= 03 ================= -->
+    <section class="art" id="s3">
+      <h2><span class="sn">03</span>事件驱动</h2>
+
+      <p data-k="s3-1">要让 Super-agent 具备<i>主动</i>性，首先需要改变系统的驱动方式。驱动 Agent 的主要输入不再是人类在 Session 中逐条键入的提示词，而是环境中的半结构化事件。在 Super-agent 中，群聊消息、邮件与日程提醒、代码审查评论、CI 运行结果等环境事件被称为 <b>Trigger</b>。通过监听并响应 Trigger，Agent 不必再像单 Session 模式下那样，等人类下达指令才被动执行一次。</p>
+
+      <p data-k="s3-2">围绕一条环境事件从进入到处理的生命周期，下文将依次讨论四个递进的问题：如何通过程序与模型结合的<b>两级策略</b>过滤大量噪音（3.1 节）、如何通过<b>订阅与直通</b>机制将事件路由给 Worker（3.2 节）、如何利用 <b>Inline &amp; Spill 与链式召回</b>向模型高密度地注入与按需召回上下文（3.3 节），以及如何利用<b>投机执行</b>根据环境信号在后台提前行动（3.4 节）。</p>
+
+      <h3><span class="sn">3.1</span>事件过滤</h3>
+
+      <p data-k="s3-3">在接入真实的群聊与代码平台后，环境事件流呈现出显著的「高噪音、低触发率」特征，绝大多数日常消息并不需要 Agent 介入。如果对每个事件都调用大模型从头判断，延迟和算力成本都会难以承受。借鉴计算机系统中的 <b>Fast Path / Slow Path</b> 思想，大模型推理可以看作一条灵活但高成本的 Slow Path，而将已经明确且稳定的高频判断固化为确定性代码，则构成了低延迟、低成本的 Fast Path。</p>
+
+      <p data-k="s3-4">因此，事件进入系统后的第一步是过滤，目标是在调用大模型之前先用确定性策略筛除噪音，只将需要语义理解的候选事件交给模型判断。我们采用程序策略与大模型相结合的<b>两级过滤</b>机制：</p>
+
+      <ul>
+        <li data-k="s3-5"><b>程序层策略（作为 Fast Path）：</b>针对事件来源、群组范围、用户或机器人白名单等确定性条件，直接通过代码进行快速准入检查，例如对不同来源分别设置「仅响应明确请求」「作为候选事件」或「直接忽略」，在调用模型前滤除大部分无关消息。</li>
+        <li data-k="s3-6"><b>语义层策略（作为 Slow Path）：</b>通过程序层准入的候选事件交给 LLM，由它根据用提示词编写的策略和上下文判断是否需要行动。语义层同时作为面向人类的自然语言扩展点，方便随时通过提示词开关或新增策略。</li>
+      </ul>
+
+      <div class="figref" data-k="s3"><i>▣</i><span>原文此处配图：两级过滤，先由程序层策略筛除大部分无关消息，再交由语义层策略判断 → 右栏对应「噪音漏斗」</span></div>
+
+      <h3><span class="sn">3.2</span>事件路由</h3>
+
+      <p data-k="s3-7">第 2 节引入的全局 Router 层负责维持跨信道的连续性，但如果已分配任务的每个后续事件仍需经由 Router 层转发，这一全局节点依然会承受大量负载，推高系统的响应延迟。因此，Fast / Slow Path 同样适用于过滤后的事件路由。全局 Router 层仅负责新任务的冷启动与跨任务协调，而已确定归属关系的后续事件由程序直接发往对应的 Worker 会话，无需经由 Router 层转发。</p>
+
+      <p data-k="s3-8">在实际工作流中，同一个 GitHub Pull Request、同一个 IM 话题或同一封往来邮件串下的连续事件构成一条事件流，即 <b>Thread</b>。</p>
+
+      <div class="figref" data-k="s3"><i>▣</i><span>原文此处配图：Thread 示例，同一 IM 话题或同一 PR 下的连续 Trigger 构成一条 Thread → 右栏对应「订阅与直通」</span></div>
+
+      <p data-k="s3-9">在 Router 层根据某个 Thread 的初始事件创建 Worker Session 后，该 Worker 会直接订阅对应的 Thread，从而将事件路由分为两条路径：</p>
+
+      <ul>
+        <li data-k="s3-10"><b>已订阅（Fast Path）：</b>同一 Thread 下的后续事件由程序直通已订阅的 Worker，无需 Router 层再次调用工具转发。若新事件超出了当前任务的范围，Worker 也可取消订阅或交回 Router 层重新分派。</li>
+        <li data-k="s3-11"><b>未订阅（Slow Path）：</b>Router 层仍可观测所有事件以掌握全局状态，但仅负责判断和分派尚未被订阅的新事件。</li>
+      </ul>
+
+      <div class="figref" data-k="s3"><i>▣</i><span>原文此处配图：订阅与直通，初始事件经由 Router 层创建 Worker 并建立订阅，同一 Thread 的后续事件直接发往该 Worker</span></div>
+
+      <p data-k="s3-12">此外，Thread 与 Worker 之间的订阅是多对多的关系。一个 Worker 可以同时订阅多个相关的 Thread，同一个 Thread 也可以被多个 Worker 订阅。当多个 Worker 在同一个工作环境或讨论中发生交集时，该 Thread 下的新事件会同时直通给所有订阅它的 Worker，使它们无需点对点通信，也有机会获知彼此的操作并自行解决冲突。而在输出侧，Worker 仍将关键结论汇报给 Router 层，由 Router 层统一向用户回复并同步全局记忆。</p>
+
+      <h3><span class="sn">3.3</span>上下文组织</h3>
+
+      <p data-k="s3-13">在事件经过过滤与路由、进入目标 Session 后，下一个问题是应当向模型的上下文窗口注入多少信息。由于系统输入从有限的人类提示词转向了环境持续产生的半结构化事件，工具调用与事件注入的结构设计变得更加重要。注入过多会挤占窗口、稀释模型注意力，注入过少又会迫使模型反复调用工具读取，增加执行步数。浪费上下文窗口，就是浪费模型的智能。</p>
+
+      <p data-k="s3-14">为此，我们可以将有限的上下文窗口当作 Cache 来管理。借用编译优化与计算机系统中的概念，上下文注入的设计可以归纳为两个基本操作。<b>Inline</b> 是指将近期很可能用到的信息直接内联进当前上下文窗口，以省去额外的工具调用往返。<b>Spill</b> 则是指将超出窗口预算或低频使用的完整信息留在上下文窗口之外，仅在窗口内保留引用或摘要，供模型按需读取。</p>
+
+      <p data-k="s3-15">结合计算机系统设计中经典的<b>局部性（Locality）</b>思想，我们可以用 <b>Inline &amp; Spill</b> 对事件注入和工具调用逐步优化：</p>
+
+      <ol>
+        <li data-k="s3-16"><b>从最少信息开始：</b>最初只提供当前对象的 ID 和内容摘要。</li>
+        <li data-k="s3-17"><b>利用局部性逐步 Inline 关联信息：</b>将近期很可能用到的信息 Inline 到上下文中，先附上紧密关联对象的 ID，再附带时空相邻的内容，例如内容前 50 字、IM 消息的前后相邻消息与所回复的消息，或代码评论所在评审讨论中的相邻评论。</li>
+        <li data-k="s3-18"><b>超出上限则 Spill：</b>对无法全部 Inline 的长内容设定较小的长度上限，将超出部分 Spill 到窗口之外。一种简单直接的做法是截断超出部分并保留续读入口，模型需要完整内容时再调用工具读取。</li>
+      </ol>
+
+      <p data-k="s3-19">此外，在大量后续事件直通 Worker、且系统在长期运行中累积了许多历史任务后，Router 层既不能把所有任务的全量历史都放入自己的上下文窗口，又需要在用户跨信道提起某个旧任务时找回上下文。将 Inline &amp; Spill 一致地应用到系统中的各类对象后，就得到了一种按需展开的多跳检索机制，即<b>链式召回（Chain of Recall）</b>。这种链式召回过程缓解了 Router 层在长程中丢失先前信息的问题。</p>
+
+      <div class="figref" data-k="s3"><i>▣</i><span>原文此处配图：链式召回，每次召回的对象均内联下一跳关联对象的 ID，支持沿引用关系逐跳展开上下文</span></div>
+
+      <p data-k="s3-20">具体来说，系统为 Trigger、Thread 和 Worker Session 等对象赋予唯一 ID，并在注入时内联紧密关联对象的 ID，使这些对象在底层构成一张引用图。由于每一次调用工具召回的对象本身同样遵循 Inline &amp; Spill，其返回结果中又会内联下一跳关联对象的摘要与 ID，模型便可以从当前事件出发，顺着引用关系逐步按需召回上下文。</p>
+
+      <p data-k="s3-21">例如从一条当前消息读取所在 Thread，再从 Thread 内联的 ID 追踪到相关的 Worker Session，进而找到该 Worker 关联的另一个代码评审 Thread。</p>
+
+      <h3><span class="sn">3.4</span>提前行动</h3>
+
+      <p data-k="s3-22">借鉴计算机系统中的<b>投机执行（Speculative Execution）</b>思想，Agent 可以在还不确定结果是否会被采用时，根据环境信号在后台提前尝试，通过消耗额外的后台算力来减少人类的等待与介入成本。结果有价值就交付，没有价值就丢弃。</p>
+
+      <p data-k="s3-23">在个人助手场景下，当收到一封会议邀约邮件或待办消息时，Agent 可以先在后台核对日程冲突、搜集相关背景资料并备好回复草稿，待用户过目后即可直接确认发出。在研发协作场景下同样如此，例如我们在公司的 DeepSeek Harness 内部用户群中配置了一条「静默复现并修复」策略：当群里有人反馈问题或讨论改动方案时，Agent 先在后台尝试复现并寻找修复方案，只有在确认问题并找到简单的修复方案后，才会把结果交付给用户，否则全程保持安静。</p>
+
+      <div class="figref" data-k="s3"><i>▣</i><span>原文此处配图：投机执行示例，群内还在讨论解决方案时，Super-agent 已在后台提交了修复 PR</span></div>
+    </section>
+
+    <!-- ================= 04 ================= -->
+    <section class="art" id="s4">
+      <h2><span class="sn">04</span>面向人的交互</h2>
+
+      <p data-k="s4-1">第 2 节的双层架构从上下文层面保证了跨信道的<i>连续</i>，但要在实际的人机交互体验中同时做到<i>连续</i>与<i>高效</i>，还需要在交互方式与交互渠道上解决两个问题：一是如何通过<b>异步 ReAct Loop</b> 消除后台耗时操作对前台对话的阻塞，使会话无需等待上一个命令或任务完成即可随时接受新指令（4.1 节）；二是当交互发生在用户熟悉的不同工作信道时，如何让系统的输出方式匹配对应信道的带宽与人的使用习惯（4.2 节）。</p>
+
+      <h3><span class="sn">4.1</span>全双工交互</h3>
+
+      <p data-k="s4-2">在经典的 ReAct Loop 中，模型发起一次同步的 <code>run()</code> 工具调用后，循环会阻塞，直到工具执行完毕并返回最终结果，在此期间会话无法响应任何新的用户输入。要消除这一阻塞，需要将对话从一问一答的半双工模式转变为全双工模式。</p>
+
+      <div class="figref" data-k="s4"><i>▣</i><span>原文此处配图：经典 ReAct Loop 与异步 ReAct Loop 对比，异步调用立即返回 Started 通知，后台工具运行期间仍可响应新消息 → 右栏对应「半双工 vs 全双工」</span></div>
+
+      <p data-k="s4-3">为此，我们将耗时的命令与子任务工具调用改为异步的 <code>start()</code> 和 <code>stop()</code>，构成<b>异步 ReAct Loop</b>。模型调用 <code>start()</code> 后立即收到「已启动（Started）」的返回，循环不再等待该工具；在后台工具执行完成后，系统再将最终结果作为一条新的事件消息投递进会话；同时，模型也可以根据上下文调用 <code>stop()</code> 主动终止执行时间过长的后台命令。</p>
+
+      <p data-k="s4-4">由此，前台对话响应与后台任务执行得以解耦，Agent 在后台运行耗时任务的同时也能响应人类输入。新输入在当前推理步结束后即被处理，不必等待后台工具完成。</p>
+
+      <p data-k="s4-5">这一异步任务机制已经在 DeepSeek Harness 中实现，但尚未默认开启。</p>
+
+      <h3><span class="sn">4.2</span>多信道交互</h3>
+
+      <p data-k="s4-6">不同工作信道具有不同的信息密度与交互习惯，系统的输出需要与之匹配。如果将面向单人终端的交互方式直接搬入群聊，把冗长的推理过程与密集的工具调用原样输出，在多人协作中极易造成信息过载。</p>
+
+      <p data-k="s4-7">在 Super-agent 中，双层架构已经解决了其中一部分问题：具体任务中冗长的推理过程和密集的工具调用都被隔离在 Worker Session 内部，不会直接输出到外部信道，而由 Router 层统一负责对外交互。在此基础上，系统还需要接入用户日常使用的各类工作环境，并通过提示词针对不同信道定制交互规范：</p>
+
+      <ul>
+        <li data-k="s4-8"><b>IM 等即时通讯信道：</b>侧重低打扰的轻量沟通，像人类同事一样只在需要决策或验收时发送通知，只问直接问题、给简短结论。我们验证过的一条简单有效的硬性规定是单次回复不超过 100 词。</li>
+        <li data-k="s4-9"><b>GitHub、邮件与文档等异步信道：</b>侧重结构化、高信息密度的异步交付，例如在创建或更新 Pull Request 时按项目规范撰写完整的问题背景、改动说明与验证结果，或在个人助手场景下直接起草结构化的邮件与文档摘要。</li>
+      </ul>
+    </section>
+
+    <!-- ================= 05 ================= -->
+    <section class="art" id="s5">
+      <h2><span class="sn">05</span>计算、状态与环境的分离</h2>
+
+      <p data-k="s5-1">现有的本地 Agent 默认将推进 Agent Loop 的<b>计算</b>、需要持久保存的会话<b>状态</b>，以及代码仓库与本地工具链等执行<b>环境</b>绑定在同一台设备上。一旦设备休眠或离线，Agent 就会停止运行，且无法访问其他设备上的环境。要让 Super-agent 做到<i>持久</i>在线并灵活接入各类真实工作环境，我们可以借鉴计算机系统中<b>存算分离（Compute-Storage Separation）</b>的思想，分两步解耦这三者的绑定：第一步先将推进 Agent Loop 的计算与持久化的会话状态分离，使 Agent 摆脱单机生命周期限制、实现云端持久在线（5.1 节）；第二步再将云端的 Agent Loop 与重状态的执行环境解耦，让真实工作环境留在原地并支持跨设备访问（5.2 节）。</p>
+
+      <h3><span class="sn">5.1</span>计算与状态分离</h3>
+
+      <p data-k="s5-2">推进 Agent Loop 的计算可以做成无状态的，需要持久保存的是会话状态。因此，第一层解耦是将推进 Agent Loop 的计算放入云端无状态的弹性计算容器中，而将 Session 等持久化状态存入数据库。无状态计算容器可以水平扩展、重启或替换，会话与任务的连续性则由持久化存储保障，从而使 Agent 摆脱单台本地设备的生命周期限制，实现云端持久在线。</p>
+
+      <h3><span class="sn">5.2</span>计算与执行环境分离</h3>
+
+      <p data-k="s5-3">在 Agent Loop 与会话状态常驻云端后，进一步的问题是如何访问任务所需的执行环境。模型工作所需的上下文很大一部分要通过工具调用从代码仓库、本地文件、依赖服务等执行环境中获取，从这个意义上说，广义的上下文也包含了执行环境本身。</p>
+
+      <p data-k="s5-4">围绕这一问题，常见的思路有两种：一种是在云端启动沙箱、拉取代码并尝试重建和同步环境，但由于真实工作环境往往包含未提交的本地修改、私有凭据、内网服务依赖以及特定的硬件或工具链，在技术上同步这样的环境不仅成本很高，还容易出现信息遗漏；另一种是直接要求用户放弃本地环境、迁往云端工作，但对很多用户来说迁移成本过高。</p>
+
+      <p data-k="s5-5">既然难以复制和同步的是环境本身，就不必让执行环境跟着 Agent Loop 上云。第二层解耦是让 Agent Loop 在云端运行，而让重状态的执行环境留在原地，仅在端侧部署一个不保存会话状态的轻量 daemon，它只负责执行命令与返回结果，相当于把执行环境留在云端之外，由 Agent 按需读取其中的上下文。</p>
+
+      <p data-k="s5-6">这一思路与 Anthropic 提出的「脑手分离」（Decoupling the brain from the hands）一致，同样让 harness 保持无状态，把会话日志存放在 harness 之外，并通过统一接口按需接入执行环境。两者的区别在于场景。那篇文章描述的是托管服务，主要讨论按需创建的沙箱和客户 VPC 内的资源；这里首先要接入的是用户日常使用、可能间歇在线的个人机器，上面有未提交的修改和本地凭据。因此，这种设计既支持 <b>BYOM（Bring Your Own Machine）</b>，即把用户日常使用的开发机或个人电脑接入云端 Agent，也支持接入云端托管机器或按需创建的计算环境。</p>
+
+      <p data-k="s5-7">由此，一个 Agent 不再受限于单台机器，而是可以在不同的执行设备之间切换，根据任务需要选择环境来执行命令并获取环境中的上下文。它甚至能够支持间歇在线的设备，例如在用户的某台个人设备重新上线后，再由云端 Agent 自动触发并完成需要在该设备上执行的任务。</p>
+
+      <div class="figref" data-k="s5"><i>▣</i><span>原文此处配图：存算分离与执行环境解耦，Agent Loop 与持久化状态在云端分离，并通过端侧 daemon 按需接入各类执行环境 → 右栏对应「两层解耦」</span></div>
+    </section>
+
+    <!-- ================= 06 ================= -->
+    <section class="art" id="s6">
+      <h2><span class="sn">06</span>Watchdog</h2>
+
+      <p data-k="s6-1">要实现<i>持久</i>在线，除了第 5 节的存算分离，还需要让系统在长期运行中能从异常中自动恢复。持久在线的分布式系统很难仅靠主系统内部逻辑保证长期可靠运行，需要在主系统之外引入独立的外部控制回路，即 <b>Control Loop</b>。</p>
+
+      <p data-k="s6-2">同时，在 Agent 系统中，仅靠传统的进程存活探测或监控脚本是不够的，因为许多异常并非进程崩溃，而是模型在执行中陷入无效循环或偏离目标。因此，长期运行的 Agent 系统不仅需要监控基础设施的存活，还需要监控任务本身的进展。</p>
+
+      <p data-k="s6-3">我们在主系统外部配置了一个独立的 <b>Watchdog Session</b>，用定时消息驱动它，构成外部的 Control Loop。Watchdog 除了处理接口报错、状态恢复失败等基础设施故障，还会由模型判断各个 Worker 是否有实质进展、方向是否偏离整体目标。发现异常时及时介入修复，遇到外部偶发故障则持续复查直至恢复正常。</p>
+
+      <p data-k="s6-4">由于 Watchdog 本身也是一个具备完整工具能力的 Agent Session，维护者可以用自然语言向它询问故障原因，也可以让它在线修正主系统的行为，例如增删提示词、调整触发规则。</p>
+
+      <div class="figref" data-k="s6"><i>▣</i><span>原文此处配图：外部 Control Loop，Watchdog 独立于主系统巡检并介入修复 → 右栏对应「看门狗回路」</span></div>
+    </section>
+
+    <!-- ================= 07 ================= -->
+    <section class="art" id="s7">
+      <h2><span class="sn">07</span>初步实验</h2>
+
+      <p data-k="s7-1">为了评估前文的核心调度与路由设计，我们从两个层面进行了初步实验：首先通过端到端实验对比双层架构、订阅直通与单 Session 方案（7.1 节），随后单独测试 Router 层的批处理（7.2 节）。由于实验基于合成负载与简化环境，部分设置还可以更加严谨，以下结果仅作为初步参考。</p>
+
+      <h3><span class="sn">7.1</span>消融实验</h3>
+
+      <p data-k="s7-2">我们用群聊和 GitHub CI 消息流同时驱动四种端到端方案：单次实验包含约 300 条消息，其中约 20 条是工作请求，其余是闲聊、跟进、叫停和 CI 消息。编码工作用一个只消耗时间的工具代替，因此实验衡量的是系统的调度与协作能力，而非对单个任务的执行能力。每种方案重复运行 5 次。</p>
+
+      <p data-k="s7-3">对比的四种方案包括 <b>Super-agent</b>、<b>去掉直通的 Super-agent</b>，以及两种提示词配置下的<b>单 Session + Subagent 工具</b>。其中，<b>中性提示</b>写为「Use a subagent for a piece of work when appropriate...」；<b>提示优先委派</b>则写为「Every message of the chat reaches you, so work you run yourself keeps stopping for new messages. Prefer handing each piece of work to a subagent of its own, and do only small things yourself...」。</p>
+
+      <div class="figref" data-k="s7"><i>▣</i><span>原文此处配图：工作请求的累计到达曲线与四种方案的累计完成曲线 → 右栏对应「两种方案的完成时间」</span></div>
+
+      <p data-k="s7-4">从任务完成时间看，Super-agent 的 p50 与 p95 分别为 12.4 分钟与 15.7 分钟，显著优于带 Subagent 工具的单 Session。原因在于，带 Subagent 的单 Session 在实验场景下受提示词影响较大，主 Session 常常决定自己直接执行任务，导致总完成时间长、性能不稳定。在中性提示下，模型在 5 次运行中一次都没有调用 Subagent，所有工作都在主 Session 中进行并不断被新消息打断，p95 达到 29.5 分钟；改为提示优先委派后，模型在 5 次运行中有 4 次进行了委派，完成时间有所缩短但整体仍慢于 Super-agent，且剩下 1 次它判断工作「很小」而选择自己执行，形成了图中的紫色长尾。相比于在单 Session 中依赖提示词工程和模型临场判断分不分工，双层架构通过让 Router 不直接执行具体工作、Worker 仅接收所订阅 Thread 的消息，在系统层面上缓解了这一问题。</p>
+
+      <p data-k="s7-5">从系统开销看，由于维护了多个独立会话，Super-agent 单次实验的读缓存 token 高于单 Session，是以更多的 token 消耗换取更短且更稳定的完成时间。而在 Super-agent 内部去掉直通机制后，任务完成时间与完整版基本一致，但单次实验中 Router 需要做出的决定增加了约 30%，总读缓存 token 从 2323 万增加到 3177 万，增幅约 37%。这表明在实验负载下，直通机制不提高任务完成质量与速度，但为 Router Session 节省了可观的 token 与推理开销。</p>
+
+      <h3><span class="sn">7.2</span>Router 层的批处理</h3>
+
+      <p data-k="s7-6">为了验证 2.1 节中单个常驻 Router Session 的吞吐上限与批处理机制，我们单独对 Router 层进行了压力测试：让 Router 调用真实模型、Worker 使用 Mock 模型，并将需要决定的 Trigger 到达速率从每分钟约 1 条逐步提升至约 40 条，观察平均 batch 大小、单次请求耗时与单个决定分摊的推理时间。</p>
+
+      <div class="figref" data-k="s7"><i>▣</i><span>原文此处配图：不同 Trigger 到达速率下 Router Session 的 batch 大小、单次请求耗时与单个决定的分摊推理时间</span></div>
+
+      <p data-k="s7-7">如上图所示，当需要决定的 Trigger 到达速率从每分钟约 1 条升至约 40 条时，平均 batch 大小从 1.0 升至 2.8，而单次请求耗时仅从 2.5 秒增至 3.9 秒，增长慢于 batch 大小，从而使单个决定分摊的推理时间从 6.4 秒降至 1.6 秒。这意味着当外部事件突发拥堵时，Router 层能够通过自动合并积压事件提高有效吞吐。这也解释了为什么在 7.1 节中，即使去掉直通使 Router 的峰值负载增加，仍未触及单 Router 的吞吐瓶颈。因此在我们目前的团队规模下，无需过早对 Router 层做水平切分而牺牲全局上下文的连续性。</p>
+    </section>
+
+    <!-- ================= 08 ================= -->
+    <section class="art" id="s8">
+      <h2><span class="sn">08</span>开放问题</h2>
+
+      <p data-k="s8-1">第 2 至第 6 节介绍的五个模块构成了支撑 Super-agent 运转的基本架构，第 7 节的实验也验证了其中核心调度与路由机制在多任务并发下的效果。这套系统之所以能够以较低的复杂度运作，很大程度上是因为我们在当前阶段做出了一系列工程和场景简化。超出这些简化的适用范围后，在双层架构的扩展（8.1 节）、脱离 Session 后的人机协作（8.2 节）、上下文边界与 A2A（8.3 节），以及安全与隐私（8.4 节）上，仍有一些问题需要解决。</p>
+
+      <h3><span class="sn">8.1</span>如何扩展双层架构</h3>
+
+      <p data-k="s8-2">前文通过「单常驻 Router Session + 订阅直通 + Worker 间不直接通信」的简化组合，以较小的工程代价覆盖了我们目前的大多数日常任务。但当任务规模扩大、耦合度提高，超出单个 Router Session 的承载范围时，具体的层内结构并无定论，Router 层何时需要水平切分、粒度如何划分，以及同层 Worker 之间何时需要引入直接通信、采用何种协作拓扑，仍有待在更多场景中检验。同时，系统与模型的协同设计（Co-design）也是一个值得探索的方向，针对 Router 层的事件判别、批量分派与上下文召回等任务进行专项训练，有可能进一步提升 Router 层的吞吐与决策性能。</p>
+
+      <p data-k="s8-3">与此同时，前文中常驻的 Router 层配合基于引用图的链式召回，主要解决的是近期任务与会话历史的按需检索。当运行周期拉长到跨月甚至更长的时间跨度时，长程记忆便成为制约可扩展性的主要瓶颈。</p>
+
+      <h3><span class="sn">8.2</span>脱离 Session 之后如何与 Agent 协作</h3>
+
+      <p data-k="s8-4">前文通过双层架构将底层的多会话管理对用户隐藏，使 Session 不再是产品设计的首要问题；但当底层的执行会话不再直接对应用户界面上的会话后，如何向用户呈现任务并提供自然的交互与项目管理形式，便成为了新的问题。我们认为，以聊天窗口为中心的交互在一定程度上是路径依赖的结果。交互可能可以更多地发生在领域特化的交互界面中，例如像本文的实例那样，让 Super-agent 直接在 GitHub 的 Issue 和 Pull Request 中工作；Session 也可以出于用户的使用习惯而在界面上保留，但用户看到的一个会话在底层未必只对应一个 Session。</p>
+
+      <p data-k="s8-5">同时，前文主要讨论了人类在任务发起与结果验收阶段的交互；但在模型能力快速演进的过渡期内，许多任务仍需要人类在中途参与，如何在产品设计中兼顾用户对关键细节的逐步干预与后台自主推进的效率，例如让用户在后台执行过程中随时介入、接管或与 Agent 实时协同工作，同样值得探索。</p>
+
+      <p data-k="s8-6">总的来看，用户所需的项目管理与交互形式与具体的工作领域和个人风格密切相关，最终形态很可能是高度定制化的；而 DeepSeek Harness 由于采用开放的架构设计，也更容易支持这种定制化。</p>
+
+      <h3><span class="sn">8.3</span>如何划分上下文边界并进行 A2A 协作</h3>
+
+      <p data-k="s8-7">前文讨论的始终是单个 Super-agent 实例内部的设计，默认其服务范围内的信息都汇总在同一个全局上下文中。但当使用范围从个人或小团队扩展到更大的组织时，组织在决定如何配备 Super-agent 时实际上是在划分上下文共享与隔离的边界。需要共享上下文的范围共用同一个实例，需要隔离的范围则各自独立配备。</p>
+
+      <p data-k="s8-8">进一步看，一旦组织内或组织间存在多个彼此隔离的实例，例如每个成员各自的个人助手与团队共用的 Super-agent 之间，此时跨边界的协同就是 Agent 间通信（A2A，不特指某个协议）。在互不共享底层上下文、各自代表不同权限边界的前提下，如何实现安全、可靠的 A2A 通信与协作，仍需进一步探索。</p>
+
+      <h3><span class="sn">8.4</span>如何保障安全与隐私</h3>
+
+      <p data-k="s8-9">第 3 节的事件驱动设计让 Agent 能够被更广泛的环境驱动，但也增加了接触不可信输入的风险。如果没有办法很好的解决安全与隐私问题，那么 Super-agent 只有在一个很小且可信的范围才能工作。</p>
+
+      <p data-k="s8-10">例如，第 5 节将 Agent Loop 部署在云端、并在各类执行设备上安装轻量 daemon，这一设计默认建立在云端与端侧环境彼此受信任的前提之上。但当云端的 Agent Loop 持续接入外部环境事件、而端侧设备上又存有私有代码、敏感数据与本地凭据时，这种跨设备连接便引入了显著的安全与隐私隐患。一旦云端的 Agent Loop 遭遇服务端入侵或提示词注入而被攻破，其连接的全部端侧设备都面临被控制的潜在风险。</p>
+
+      <p data-k="s8-11">此外，即使云端未被攻破，只要端侧环境中的凭据能够进入模型的上下文，正常执行过程中同样存在凭据泄露的风险；因此还需要设计相应的机制，让 Agent 能够在完全不接触凭据本身的情况下使用凭据。如果这一架构要走向更广泛的应用，就需要在能够从多样化的环境中召回上下文的同时，解决上述安全与隐私问题。</p>
+    </section>
+
+    <!-- ================= 09 ================= -->
+    <section class="art" id="s9">
+      <h2><span class="sn">09</span>结语</h2>
+
+      <p data-k="s9-1">回顾整套设计，我们并没有提出全新的理论，而是将计算机系统中经典的工程思想应用到了 Agent 系统的构建中。具体的实现方式会随技术发展而演进，但我们认为背后的系统设计思路有更长期的参考价值。目前，我们基于这套思路和 DeepSeek Harness 构建的内部 Super-agent 实例已经在持续运行，日常参与问题复现与修复、代码审查响应与 DeepSeek Harness 自身的迭代。</p>
+
+      <p data-k="s9-2">正如开篇所述，随着大模型执行单个任务越来越少需要人工干预，限制生产力进一步提升的瓶颈正在转向人的注意力。通过双层架构、事件驱动、异步多信道交互、存算分离与外部 Watchdog，系统在底层接管了繁琐的会话管理与上下文同步，使人类得以从具体的执行细节进一步上移到更高层的决策与验收。</p>
+
+      <p data-k="s9-3">在这种形态下，Agent 不再只是一个被动等待指令的对话窗口，而是演进为数字环境中持续在线的自主协作者：面向个人，它可以是跨设备协助处理日常事务的个人助手；面向团队，它融入研发工作流，承接并推进具体任务。我们相信，随着模型能力与底层系统架构的共同演进，这种更自主的工作方式有望成为人机协作的常态。</p>
+
+      <p data-k="s9-4" style="font-size:13px;color:var(--ink3);line-height:1.85;margin-top:26px;padding-top:18px;border-top:1px solid var(--line)">本文的部分设计已在 dsh-superagent-prototype 中实现（原文「阅读原文」可前往 GitHub 仓库）。该插件只是一种为了验证技术路线而提供的原型，并非 DeepSeek 的正式产品。</p>
+
+      <p data-k="s9-5" style="font-size:13px;color:var(--ink3);line-height:1.85">本文源于 DeepSeek Harness 团队的共同实践。Yujia Qiao 完成了系统实现和本文写作，Huanqi Cao, Zui Chen, Xieting Chu, Tianyi Cui, Shiyuan Feng, Yudong Han, Kexin Liu, Shichun Liu, Gesi Luo, Yifan Shi, Tongrui Xiong, Hanxiang Xu, C.C. Yu, Ziya Zhang, F. Zhou 等参与审阅讨论并提供反馈。</p>
+    </section>
+
+    <div style="text-align:center;font-size:12px;color:var(--ink3);padding:26px 0 10px">
+      原文来自 DeepSeek Harness 团队公众号（2026-10-31）· 本页为个人研读用，图示与旁注为二次整理
+    </div>
+  </main>
+
+  <!-- ================= analysis column ================= -->
+  <aside class="analysis" id="analysis">
+    <div class="ahead-top">
+      <div class="tabs">
+        <div class="tab on" id="tabAna">阅读分析</div>
+        <div class="tab" id="tabAnn">标注<span class="cnt" id="tabAnnCnt">0</span></div>
+        <div class="tab" id="tabSum">摘要</div>
+        <div class="spacer"></div>
+        <div class="tab" id="tabClose">收起</div>
+      </div>
+      <div class="anchorbar" id="anchorbar">
+        <span class="mk">¶</span>
+        <span class="tx" id="anchorTx">选中正文里的一句话，这里会显示对应的分析</span>
+        <span class="figjump" id="figjump">本节图 ↑</span>
+      </div>
+    </div>
+    <div class="acards" id="acards">
+      <!-- ========== 01 ========== -->
+      <div class="asec" data-sec="s1">
+        <div class="asec-h"><span class="n">01</span><h4>Super-agent</h4><span class="cntm">5 段分析</span></div>
+
+        <div class="acard" data-for="s1" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 296" role="img" aria-label="整体架构：事件经两级过滤进入常驻 Router，Worker 并发执行并通过订阅直通接收同 Thread 事件，状态、执行环境与 Watchdog 分列其下">
+              <defs><marker id="m1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/></marker>
+                <marker id="m1b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3d5afe"/></marker></defs>
+              <text x="6" y="12" font-size="9.5" font-weight="700" fill="#8a8f98" letter-spacing=".5">① 环境事件（Trigger）</text>
+              <rect x="6" y="18" width="120" height="22" rx="6" fill="#fff" stroke="#d9d3c7"/>
+              <text x="66" y="33" font-size="9.5" fill="#26282e" text-anchor="middle">IM 群聊</text>
+              <rect x="134" y="18" width="120" height="22" rx="6" fill="#fff" stroke="#d9d3c7"/>
+              <text x="194" y="33" font-size="9.5" fill="#26282e" text-anchor="middle">GitHub PR</text>
+              <rect x="262" y="18" width="132" height="22" rx="6" fill="#fff" stroke="#d9d3c7"/>
+              <text x="328" y="33" font-size="9.5" fill="#26282e" text-anchor="middle">CI · 邮件 · 日程</text>
+              <g stroke="#8a8f98" stroke-width="1.1"><line x1="66" y1="40" x2="120" y2="58"/><line x1="194" y1="40" x2="200" y2="58"/><line x1="328" y1="40" x2="280" y2="58"/></g>
+              <rect x="106" y="58" width="188" height="22" rx="11" fill="#eef1ff" stroke="#c3cdff"/>
+              <text x="200" y="73" font-size="9.5" fill="#3d5afe" text-anchor="middle" font-weight="700">② 两级过滤（Fast / Slow Path）[3.1]</text>
+              <path d="M200 80 L200 88 L96 88 L96 100" fill="none" stroke="#8a8f98" stroke-width="1.1" marker-end="url(#m1)"/>
+              <path d="M200 80 L200 88 L290 88 L290 100" fill="none" stroke="#3d5afe" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#m1b)"/>
+              <text x="296" y="96" font-size="8.5" fill="#3d5afe" font-weight="700">订阅直通 [3.2]</text>
+              <rect x="6" y="100" width="180" height="106" rx="9" fill="#eef1ff" stroke="#a9b6f7" stroke-width="1.3"/>
+              <text x="16" y="116" font-size="10.5" font-weight="800" fill="#2c3ecb">Router 层（常驻）</text>
+              <g font-size="9" fill="#40506e">
+                <text x="16" y="131">· 全局序点 · 记忆 · 协调</text>
+                <text x="16" y="145">· 只分派，不执行具体任务</text>
+                <text x="16" y="159">· 积压 Trigger 合并批处理</text>
+                <text x="16" y="173">· 对外统一回复 [4.2]</text>
+                <text x="16" y="187" fill="#3d5afe">· 可配轻量模型</text>
+              </g>
+              <rect x="196" y="100" width="198" height="106" rx="9" fill="#f1f8f5" stroke="#bcd8d1" stroke-width="1.3"/>
+              <text x="206" y="116" font-size="10.5" font-weight="800" fill="#0b6357">Worker 层（隔离并发）</text>
+              <g font-size="9" fill="#48584f">
+                <text x="206" y="131">· 各自独立上下文</text>
+                <text x="206" y="145">· 挂载完整工具，配最强模型</text>
+                <text x="206" y="159">· 订阅 Thread，多对多</text>
+                <text x="206" y="173">· 不直接对人说话</text>
+                <text x="206" y="187">· 内部可再嵌 Subagent</text>
+              </g>
+              <line x1="186" y1="153" x2="192" y2="153" stroke="#8a8f98" stroke-width="1.1" marker-end="url(#m1)"/>
+              <line x1="200" y1="206" x2="200" y2="222" stroke="#8a8f98" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#m1)"/>
+              <text x="206" y="219" font-size="8.5" fill="#8a8f98">状态读写 / 命令</text>
+              <rect x="6" y="226" width="120" height="46" rx="8" fill="#f8f8fc" stroke="#d9d3c7"/>
+              <text x="66" y="245" font-size="9.5" font-weight="700" fill="#3d4152" text-anchor="middle">⑤ 持久化状态</text>
+              <text x="66" y="259" font-size="8.5" fill="#5b6070" text-anchor="middle">DB · 会话 / 日志</text>
+              <rect x="134" y="226" width="120" height="46" rx="8" fill="#f1f8f5" stroke="#bcd8d1"/>
+              <text x="194" y="245" font-size="9.5" font-weight="700" fill="#0b6357" text-anchor="middle">执行环境 [5.2]</text>
+              <text x="194" y="259" font-size="8.5" fill="#48584f" text-anchor="middle">端侧 daemon · BYOM</text>
+              <rect x="262" y="226" width="132" height="46" rx="8" fill="#fdf7ee" stroke="#e8d6ba"/>
+              <text x="328" y="245" font-size="9.5" font-weight="700" fill="#8a5a10" text-anchor="middle">⑥ Watchdog</text>
+              <text x="328" y="259" font-size="8.5" fill="#6b5a3a" text-anchor="middle">外部 Control Loop</text>
+              <path d="M328 224 L328 210 L96 210 L96 208" fill="none" stroke="#b4690e" stroke-width="1" stroke-dasharray="3 3"/>
+              <text x="6" y="288" font-size="8.5" fill="#8a8f98">蓝实线＝控制流　蓝虚线＝绕过 Router 的直通　橙虚线＝独立巡检回路</text>
+            </svg>
+            <div class="cap">五个模块对应四个特征：双层架构管连续/高效、事件驱动管主动、存算分离+Watchdog 管持久。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s1-3">
+          <div class="qt">「一个人通常只能同时跟进 3 到 5 个活跃 Session……单任务的上限取决于模型能力，多任务的上限取决于人的注意力」</div>
+          <h5>全文的动机公理 <span class="badge">关键</span></h5>
+          <p>论证链是：Session 彼此独立 → 人必须自己记住每段上下文在哪 → 人的并行能力成为系统上限。注意它指责的不是「模型不够强」，而是<b>接口把协调成本丢给了人</b>。</p>
+          <p>所以后面所有设计都在做同一件事：<b>把「记住上下文」从人的工作变成系统的工作</b>。</p>
+          <div class="mine"><strong>我的看法</strong>「3 到 5」是经验值，没有实验或引用。它是整篇的公理——如果实际是 10，双层架构的紧迫性会降一档，但方向不变。有意思的是：真正被量化的是人的带宽，不是模型的。</div>
+          <div class="qbox"><b>问你</b>你自己同时在推进几件事？瓶颈是工具太重，还是注意力真的不够？</div>
+        </div>
+
+        <div class="acard" data-for="s1-5">
+          <div class="qt">「打破 Agent 与单次手动会话的绑定，使其成为一个……连续实体」</div>
+          <h5>定义的关键词是「绑定」，不是「多任务」</h5>
+          <p>Super-agent 的定义落在「解绑」上：Agent ≠ 一次会话。多任务、跨信道、主动，都是解绑之后才可能出现的性质。</p>
+          <p>这也解释了为什么后面五节全在讲<b>系统结构</b>而不是模型能力——要解绑，得先有地方安放「不属于任何 Session 的东西」：全局记忆（Router）、共享事件（Thread）、持久状态（DB）。</p>
+        </div>
+
+        <div class="acard" data-for="s1-12">
+          <div class="qt">「单个 ReAct Loop 无法同时支持上述四个特征……相似的设计约束会导出相似的架构选择」</div>
+          <h5>一句很自信的方法论断言</h5>
+          <p>作者认为这不是 DeepSeek 的特殊选择，而是<b>约束决定的收敛结果</b>：只要目标是「持续在线 + 并发响应事件」，架构就会长成相似的样子。这个判断可证伪——去看 Manus、Claude Code、Cursor 的 team 模式、各家 personal agent，结构确实在趋同。</p>
+          <div class="mine"><strong>我的看法</strong>这也是全文最像「论文」的一句：它把工程经验上升为可检验的命题。但反例也存在——如果模型上下文足够长、推理足够快，「分层」可能被更强模型直接吃掉，而不是被架构固化。</div>
+        </div>
+
+        <div class="acard" data-for="s1-13">
+          <div class="qt">「以下五个模块构成了支撑上述四个基础特征的基本框架」</div>
+          <h5>四个特征 ↔ 五个模块，是全文的目录</h5>
+          <p>连续+高效 → 双层架构（§2）与面向人的交互（§4）；主动 → 事件驱动（§3）；持久 → 存算分离（§5）与 Watchdog（§6）。</p>
+          <p>读后面每一节时都可以反问一句：<b>这个机制在为哪个特征买单？它又透支了哪个特征？</b>比如批处理买到了吞吐，透支了尾延迟；投机执行买到了速度，透支了算力。</p>
+        </div>
+      </div>
+
+      <!-- ========== 02 ========== -->
+      <div class="asec" data-sec="s2">
+        <div class="asec-h"><span class="n">02</span><h4>双层架构</h4><span class="cntm">8 段分析</span></div>
+
+        <div class="acard" data-for="s2" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 244" role="img" aria-label="连续性与吞吐量的权衡曲线：单 Session 连续但慢，全开 Session 快但割裂，双层架构跳出单点权衡">
+              <line x1="40" y1="200" x2="382" y2="200" stroke="#d9d3c7"/>
+              <line x1="40" y1="200" x2="40" y2="26" stroke="#d9d3c7"/>
+              <text x="382" y="214" font-size="9" fill="#8a8f98" text-anchor="end">跨信道连续性 →</text>
+              <text x="34" y="32" font-size="9" fill="#8a8f98" text-anchor="end">吞吐 ↑</text>
+              <path d="M70 62 C 150 110, 210 165, 300 178" fill="none" stroke="#c9c3b6" stroke-width="1.4" stroke-dasharray="5 4"/>
+              <text x="152" y="112" font-size="8.5" fill="#a8a293" transform="rotate(26 152 112)">同一条权衡曲线</text>
+              <circle cx="72" cy="152" r="4.5" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+              <text x="72" y="140" font-size="9" fill="#484d55" text-anchor="middle" font-weight="700">单 Session</text>
+              <text x="72" y="168" font-size="8" fill="#8a8f98" text-anchor="middle">连续但串行</text>
+              <circle cx="300" cy="178" r="4.5" fill="#fff" stroke="#8a8f98" stroke-width="1.6"/>
+              <text x="300" y="194" font-size="8.5" fill="#484d55" text-anchor="middle" font-weight="700">每条事件新建 Session</text>
+              <text x="300" y="168" font-size="8" fill="#8a8f98" text-anchor="middle">快但割裂、回复乱</text>
+              <circle cx="292" cy="62" r="6" fill="#3d5afe"/>
+              <circle cx="292" cy="62" r="11" fill="none" stroke="#3d5afe" stroke-opacity=".3" stroke-width="1.6"/>
+              <text x="292" y="44" font-size="10" font-weight="800" fill="#3d5afe" text-anchor="middle">双层架构</text>
+              <text x="292" y="86" font-size="8" fill="#40506e" text-anchor="middle">Router 管连续 · Worker 管吞吐</text>
+              <path d="M196 168 C 236 130, 258 96, 282 70" fill="none" stroke="#3d5afe" stroke-width="1.3" marker-end="url(#m1b)"/>
+              <text x="214" y="150" font-size="8.5" fill="#3d5afe" font-weight="700">换维度，不是挪点</text>
+            </svg>
+            <div class="cap">关键洞察：不是在曲线上找了个更好的点，而是把两个目标拆给两个能各自最优的部件。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s2-2">
+          <div class="qt">「如果每条事件都交给同一个 Session 处理……上下文最连续，但受限于单个 ReAct Loop 串行执行」</div>
+          <h5>极端一：连续性的代价是串行</h5>
+          <p>一个 ReAct Loop 里，推理—工具—推理是串行的，所以「连续」在这里等于「排队」。更隐蔽的伤害是作者提到的第二点：<b>多任务的中间细节混杂在一起，会污染完成效果</b>。</p>
+          <p>也就是说，同一个窗口里放三件事，不只是变慢，还会变笨。</p>
+        </div>
+
+        <div class="acard" data-for="s2-3">
+          <div class="qt">「如果每条事件都直接新开独立的 Session……并发吞吐最高，但……结果彼此割裂」</div>
+          <h5>极端二：并发的代价是割裂</h5>
+          <p>新开 Session 解决了吞吐，但代价是三条：缺全局上下文、结果互不知情、<b>多个会话各自向用户回话</b>。最后一条常被低估——它是体验问题，但在群聊场景会直接变成噪音灾难。</p>
+          <div class="mine"><strong>我的看法</strong>这两段是标准的「两难—分层」写法，但选得准：它没有把矛盾说成「快 vs 慢」，而是「谁的上下文 vs 谁的视角」。这是架构问题，不是性能问题。</div>
+        </div>
+
+        <div class="acard" data-for="s2-5">
+          <div class="qt">「让用户手动管理 Session，很大程度上是从底层 LLM API 延续下来的设计惯性」</div>
+          <h5>最有产品味的一句</h5>
+          <p>Session 原本只是 API 的实现细节，却被搬到了用户界面上，成了用户必须维护的东西。作者主张：<b>Session 应是实现细节，不是认知负担</b>。</p>
+          <p>这句话的推论挺狠：如果 Session 消失，那么「新建对话」「切换对话」这些交互本身都要重新设计——这就是 §8.2 要面对的难题。</p>
+          <div class="qbox"><b>问你</b>如果明天所有 AI 产品都取消「新建对话」按钮，你会更轻松还是更慌？</div>
+        </div>
+
+        <div class="acard" data-for="s2-8">
+          <div class="qt">「Router 层……不直接执行具体任务，只负责人类交互与任务分派，甚至可以不配备 Bash 工具」</div>
+          <h5>让瓶颈「不干活」，是最便宜的抗压手段</h5>
+          <p>Router 是全局唯一节点，任何加在它身上的能力都会变成吞吐上限。所以它的设计原则是<b>能力最小化</b>：不给 Bash，不读代码，只做判断和分派。</p>
+          <p>每步是「长输入、短输出」——这正是最适合批处理和轻量模型的形态。</p>
+          <div class="mine"><strong>我的看法</strong>「不配 Bash」到底是权限约束还是提示词纪律，文中两处说法并不统一。前者靠系统保证，后者一次越权就破功。这个区别在工程上很大。</div>
+        </div>
+
+        <div class="acard" data-for="s2-10">
+          <div class="qt">「上一轮推理期间到达的环境事件……会积压下来、在下一轮一并处理，形成批处理」</div>
+          <h5>把排队变成资产 <span class="badge">机制</span></h5>
+          <p>常规认知里「积压＝坏消息」。这里反过来：既然推理期间无法处理新事件，那就让它们排队，并在下一次调用里合并注入。</p>
+          <p>前提是 Router 的负载形态必须是<b>长输入、短输出</b>——Prefill 阶段的并行成本低，合并才划算。如果 Router 要长输出，批处理立刻失去意义。</p>
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 152" role="img" aria-label="批处理示意：多条 Trigger 在推理期间积压，下一次 LLM 调用合并注入">
+              <text x="6" y="12" font-size="9" font-weight="700" fill="#8a8f98">事件到达</text>
+              <g stroke="#8a8f98" stroke-width="1.1">
+                <line x1="72" y1="20" x2="72" y2="32"/><line x1="108" y1="20" x2="108" y2="32"/><line x1="122" y1="20" x2="122" y2="32"/><line x1="134" y1="20" x2="134" y2="32"/>
+                <line x1="230" y1="20" x2="230" y2="32"/><line x1="248" y1="20" x2="248" y2="32"/><line x1="260" y1="20" x2="260" y2="32"/><line x1="272" y1="20" x2="272" y2="32"/><line x1="322" y1="20" x2="322" y2="32"/>
+              </g>
+              <text x="6" y="52" font-size="9" font-weight="700" fill="#3d5afe">LLM 调用</text>
+              <rect x="66" y="40" width="34" height="22" rx="5" fill="#eef1ff" stroke="#c3cdff"/>
+              <text x="83" y="55" font-size="8" fill="#3d5afe" text-anchor="middle">1 条</text>
+              <rect x="104" y="40" width="56" height="22" rx="5" fill="#eef1ff" stroke="#c3cdff"/>
+              <text x="132" y="55" font-size="8" fill="#3d5afe" text-anchor="middle">3 条合并</text>
+              <rect x="226" y="40" width="64" height="22" rx="5" fill="#eef1ff" stroke="#c3cdff"/>
+              <text x="258" y="55" font-size="8" fill="#3d5afe" text-anchor="middle">4 条合并</text>
+              <rect x="318" y="40" width="34" height="22" rx="5" fill="#eef1ff" stroke="#c3cdff"/>
+              <text x="335" y="55" font-size="8" fill="#3d5afe" text-anchor="middle">1 条</text>
+              <g stroke="#c3cdff" stroke-dasharray="2 2">
+                <line x1="108" y1="32" x2="108" y2="40"/><line x1="122" y1="32" x2="122" y2="40"/><line x1="134" y1="32" x2="134" y2="40"/>
+                <line x1="248" y1="32" x2="248" y2="40"/><line x1="260" y1="32" x2="260" y2="40"/><line x1="272" y1="32" x2="272" y2="40"/>
+              </g>
+              <text x="6" y="88" font-size="9" fill="#26282e">合并后 Prefill <tspan font-weight="700">并行</tspan>，单次耗时增长 ≪ 批次增长</text>
+              <text x="6" y="104" font-size="9" fill="#26282e">→ 单个决定分摊的时间<tspan font-weight="700" fill="#0e7c6b">下降</tspan>（实测 6.4s → 1.6s）</text>
+              <rect x="6" y="116" width="388" height="28" rx="6" fill="#fdf7ee" stroke="#e8d6ba"/>
+              <text x="14" y="134" font-size="8.5" fill="#8a5a10">代价：排队中的事件绝对延迟变长；上限 = 窗口长度 × 单轮可准确处理的条数</text>
+            </svg>
+            <div class="cap">同一招在网络设备里叫中断合并：牺牲单包延迟，换取整体吞吐。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s2-12">
+          <div class="qt">「在一定范围内，积压越多，单个决定分摊的推理时间越低」</div>
+          <h5>反直觉的一段</h5>
+          <p>直觉上「越堵越慢」，这里却是「越堵越省」。原因在于分摊：一次调用的固定开销（模型加载、长上下文 prefill）被更多决定一起摊掉了。</p>
+          <p>但注意「在一定范围内」和两个上限：上下文长度、模型单轮能准确处理多少条。超过之后，判断质量会先崩、再谈吞吐。</p>
+        </div>
+
+        <div class="acard" data-for="s2-13">
+          <div class="qt">「单个常驻 Router Session 在保持上下文连续的同时，在我们目前的团队规模下已经够用」</div>
+          <h5>「目前的团队规模」是一个诚实的限定词</h5>
+          <p>这句话把结论牢牢限在了一个量级里。它同时暗示：Router 不切分，不是为了优雅，而是因为<b>切分会直接伤害全局记忆</b>——而全局记忆恰恰是这套架构最贵的东西。</p>
+          <div class="mine"><strong>我的看法</strong>这句限定词后面被实验部分弱化了：§7.2 只测到每分钟 40 条，全文没有给出「团队规模」的换算。读的时候最好自己标一下这个边界。</div>
+        </div>
+
+        <div class="acard" data-for="s2-15">
+          <div class="qt">「各个 Worker 彼此上下文隔离……通常需要配置能力最强的模型」</div>
+          <h5>成本结构被当成了设计约束</h5>
+          <p>Router 用轻量模型 + 长输入短输出，Worker 用最强模型 + 完整工具。这不是顺手的选择，而是<b>把贵的东西放在真正产生价值的地方</b>。</p>
+          <p>反面教材是把最强模型挂在 Router 上：所有事件都要过它一遍，贵且慢。</p>
+        </div>
+
+        <div class="acard" data-for="s2-17">
+          <div class="qt">「只要它们都订阅了对应的 Thread，就会收到相同的事件通知……自行发现和解决冲突」</div>
+          <h5>广播即协调 <span class="badge">机制</span></h5>
+          <p>Worker 之间不点对点通信，冲突解决靠「共享同一份事件流」。新事件同时直通所有订阅者，于是彼此的操作变成可见信息——这和分布式系统里用 shared log 做协调同源。</p>
+          <p>它的成立有个前提：<b>冲突必须发生在一个可观测的共享环境里</b>（同一个 PR、同一个话题）。如果两个 Worker 各改一份本地文档，这条自愈路径就失效了。</p>
+          <div class="qbox"><b>问你</b>如果两个 Worker 分别改了同一个文件的不同部分，「自行发现冲突」还成立吗？</div>
+        </div>
+      </div>
+
+      <!-- ========== 03 ========== -->
+      <div class="asec" data-sec="s3">
+        <div class="asec-h"><span class="n">03</span><h4>事件驱动</h4><span class="cntm">11 段分析</span></div>
+
+        <div class="acard" data-for="s3" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 150" role="img" aria-label="事件生命周期四步：过滤、路由、上下文组织、提前行动">
+              <text x="6" y="12" font-size="9.5" font-weight="700" fill="#8a8f98" letter-spacing=".5">一条 Trigger 的生命周期</text>
+              <g font-size="8">
+                <rect x="6" y="22" width="88" height="52" rx="6" fill="#eef1ff" stroke="#c3cdff"/>
+                <text x="50" y="38" text-anchor="middle" font-weight="700" fill="#3d5afe" font-size="9">① 过滤</text>
+                <text x="50" y="52" text-anchor="middle" fill="#40506e">程序策略打头</text>
+                <text x="50" y="64" text-anchor="middle" fill="#40506e">语义策略兜底</text>
+                <rect x="104" y="22" width="88" height="52" rx="6" fill="#eef1ff" stroke="#c3cdff"/>
+                <text x="148" y="38" text-anchor="middle" font-weight="700" fill="#3d5afe" font-size="9">② 路由</text>
+                <text x="148" y="52" text-anchor="middle" fill="#40506e">已订阅→直通</text>
+                <text x="148" y="64" text-anchor="middle" fill="#40506e">未订阅→Router</text>
+                <rect x="202" y="22" width="88" height="52" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/>
+                <text x="246" y="38" text-anchor="middle" font-weight="700" fill="#0b6357" font-size="9">③ 上下文</text>
+                <text x="246" y="52" text-anchor="middle" fill="#48584f">Inline &amp; Spill</text>
+                <text x="246" y="64" text-anchor="middle" fill="#48584f">链式召回</text>
+                <rect x="300" y="22" width="88" height="52" rx="6" fill="#fdf7ee" stroke="#e8d6ba"/>
+                <text x="344" y="38" text-anchor="middle" font-weight="700" fill="#8a5a10" font-size="9">④ 提前行动</text>
+                <text x="344" y="52" text-anchor="middle" fill="#6b5a3a">投机执行</text>
+                <text x="344" y="64" text-anchor="middle" fill="#6b5a3a">有价值才交付</text>
+              </g>
+              <g stroke="#8a8f98" stroke-width="1.1">
+                <line x1="94" y1="48" x2="102" y2="48" marker-end="url(#m1)"/>
+                <line x1="192" y1="48" x2="200" y2="48" marker-end="url(#m1)"/>
+                <line x1="290" y1="48" x2="298" y2="48" marker-end="url(#m1)"/>
+              </g>
+              <text x="6" y="92" font-size="8.5" fill="#8a8f98">四步都在回答同一个问题：哪里该用便宜的确定性代码，哪里该花模型的钱。</text>
+              <rect x="6" y="102" width="382" height="42" rx="6" fill="#f8f8fc" stroke="#e7e2d8"/>
+              <text x="14" y="118" font-size="8.5" fill="#4a4f57">共同原则：能用代码判的绝不调模型；必须调模型的，尽量只调一次。</text>
+              <text x="14" y="133" font-size="8.5" fill="#4a4f57">对应传统系统里的：快速路径 / 旁路转发 / 缓存局部性 / 投机执行。</text>
+            </svg>
+            <div class="cap">这条流水线的每一步都在「省钱」，但省的位置不同：过滤省调用、路由省转发、上下文省 token、投机省等待。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s3-3">
+          <div class="qt">「环境事件流呈现出显著的『高噪音、低触发率』特征」</div>
+          <h5>先说清负载形态，再谈设计</h5>
+          <p>这句话是整节的立论基础：如果事件流是「低频高价值」，那就该逐个调模型；现实是「高频低价值」，于是判断成本成了主要矛盾。</p>
+          <p>作者由此推出：应该把「稳定、明确、高频」的判断<b>固化成代码</b>，只把需要语义理解的部分交给模型。</p>
+        </div>
+
+        <div class="acard" data-for="s3-4">
+          <div class="qt">「大模型推理可以看作一条灵活但高成本的 Slow Path……确定性代码构成低延迟、低成本的 Fast Path」</div>
+          <h5>把模型当慢路径 <span class="badge">关键</span></h5>
+          <p>这个类比的价值不在于名字，而在于它给出了一条<b>可执行的分工标准</b>：凡是能写成 if/else 的判断，都不该出现在提示词里。</p>
+          <p>更重要的推论是：语义层是「面向人类的自然语言扩展点」——它存在的主要理由不是更强，而是<b>可被非工程师修改</b>。</p>
+          <div class="mine"><strong>我的看法</strong>这条原则对做 Agent 产品的人有点残酷：纯提示词的护城河会持续变薄，因为最赚钱的那部分判断早晚会被固化成代码。</div>
+        </div>
+
+        <div class="acard" data-for="s3-9">
+          <div class="qt">「同一个 GitHub PR、同一个 IM 话题或同一封往来邮件串下的连续事件构成……Thread」</div>
+          <h5>Thread 是这套系统的「寻址单位」</h5>
+          <p>注意 Thread 不是人为创建的概念，而是从真实工作流里<b>长出来</b>的：PR、话题、邮件串本身就是天然的事件容器。</p>
+          <p>有了它，路由才有一个稳定的键可以查——这也是为什么订阅能做成「程序直通」而不是「模型判断」。</p>
+        </div>
+
+        <div class="acard" data-for="s3-10">
+          <div class="qt">「同一 Thread 下的后续事件由程序直通已订阅的 Worker，无需 Router 层再次调用工具转发」</div>
+          <h5>直通省的是「转发」，不是「判断」</h5>
+          <p>关键在于「无需再次调用工具转发」这句：Router 每次转发都要花一次模型回合，而直通是零推理转发。</p>
+          <p>它保留了退出机制——Worker 可以取消订阅或交回 Router。这很重要，否则任务边界漂移后就没人收得回来。</p>
+        </div>
+
+        <div class="acard" data-for="s3-12">
+          <div class="qt">「Thread 与 Worker 之间的订阅是多对多的关系」</div>
+          <h5>多对多，是「冲突自愈」的前提</h5>
+          <p>一个 Worker 订阅多条 Thread：它能看到相关任务的其他事件。一条 Thread 被多个 Worker 订阅：它们能互相看见对方的动作。</p>
+          <p>于是「协调」不需要额外的协议，<b>信息广播本身就是协调</b>——代价是每个订阅者都要在自己的上下文里处理这份噪音。</p>
+        </div>
+
+        <div class="acard" data-for="s3-13">
+          <div class="qt">「浪费上下文窗口，就是浪费模型的智能」</div>
+          <h5>全节最锋利的一句</h5>
+          <p>它把「上下文工程」从技巧上升为成本命题：窗口不是免费空间，而是<b>按 token 计价的稀缺资源</b>。注入过多和注入过少都是浪费——前者挤占注意力，后者浪费回合。</p>
+          <div class="qbox"><b>问你</b>你现在的 Agent 上下文里，有多少是「已知不需要、但一直挂着」的内容？</div>
+        </div>
+
+        <div class="acard" data-for="s3-14">
+          <div class="qt">「Inline 是……直接内联进当前上下文窗口；Spill 是……留在窗口之外，仅保留引用或摘要」</div>
+          <h5>窗口当 Cache：两个操作，一套策略</h5>
+          <p>Inline ≈ 命中缓存直接读；Spill ≈ 写回磁盘留个指针。区别在于这里没有硬件自动管理，<b>决策权交给了模型和提示词</b>。</p>
+          <p>所以这套设计的成败，很大程度取决于「续读入口」设计得好不好——模型愿不愿意、会不会去读那一页。</p>
+        </div>
+
+        <div class="acard" data-for="s3-19">
+          <div class="qt">「就得到了一种按需展开的多跳检索机制，即链式召回（Chain of Recall）」</div>
+          <h5>链式召回不是检索，是「懒加载」</h5>
+          <p>它不预先算相似度，而是靠对象间内联的 ID 逐跳展开。好处是与真实引用关系一致；坏处是<b>路径依赖</b>——第一跳错了，后面都会跑偏。</p>
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 168" role="img" aria-label="上下文窗口内联常用信息、超限内容溢写到窗口外，并通过内联 ID 逐跳召回">
+              <rect x="6" y="20" width="240" height="98" rx="7" fill="#eef1ff" stroke="#a9b6f7" stroke-dasharray="5 3"/>
+              <text x="14" y="34" font-size="8.5" font-weight="700" fill="#2c3ecb">上下文窗口（Cache）</text>
+              <g font-size="8" fill="#40506e">
+                <rect x="14" y="40" width="104" height="18" rx="4" fill="#fff" stroke="#c3cdff"/>
+                <text x="20" y="52">当前对象 ID + 摘要</text>
+                <rect x="124" y="40" width="114" height="18" rx="4" fill="#fff" stroke="#c3cdff"/>
+                <text x="130" y="52">紧邻对象 ID（下一跳）</text>
+                <rect x="14" y="62" width="104" height="18" rx="4" fill="#fff" stroke="#c3cdff"/>
+                <text x="20" y="74">前 50 字 / 相邻消息</text>
+                <rect x="124" y="62" width="114" height="18" rx="4" fill="#fff" stroke="#c3cdff"/>
+                <text x="130" y="74">被回复的那条消息</text>
+                <rect x="14" y="84" width="224" height="18" rx="4" fill="#fff" stroke="#c3cdff"/>
+                <text x="20" y="96">长内容截断 → …[续读入口]</text>
+              </g>
+              <rect x="256" y="20" width="138" height="98" rx="7" fill="#f7f3ea" stroke="#d9d3c7"/>
+              <text x="264" y="34" font-size="8.5" font-weight="700" fill="#6b5a3a">Spill 区（窗口外）</text>
+              <g font-size="8" fill="#6b5a3a">
+                <text x="264" y="50">· 完整长文档 / 日志</text>
+                <text x="264" y="64">· 低频历史任务</text>
+                <text x="264" y="78">· 只以引用进窗口</text>
+                <text x="264" y="92">· 按需读取（多一次调用）</text>
+              </g>
+              <path d="M246 92 L252 80" stroke="#8a8f98" stroke-width="1" marker-end="url(#m1)"/>
+              <text x="6" y="134" font-size="8.5" font-weight="700" fill="#8a8f98">链式召回：每次召回都内联下一跳 ID</text>
+              <g font-size="8">
+                <rect x="6" y="142" width="86" height="20" rx="5" fill="#fff" stroke="#bcd8d1"/><text x="49" y="155" fill="#0b6357" text-anchor="middle" font-weight="700">Trigger</text>
+                <rect x="106" y="142" width="86" height="20" rx="5" fill="#fff" stroke="#bcd8d1"/><text x="149" y="155" fill="#0b6357" text-anchor="middle" font-weight="700">Thread</text>
+                <rect x="206" y="142" width="94" height="20" rx="5" fill="#fff" stroke="#bcd8d1"/><text x="253" y="155" fill="#0b6357" text-anchor="middle" font-weight="700">Worker Session</text>
+                <rect x="314" y="142" width="80" height="20" rx="5" fill="#fff" stroke="#bcd8d1"/><text x="354" y="155" fill="#0b6357" text-anchor="middle" font-weight="700">另一 Thread</text>
+              </g>
+              <g stroke="#8a8f98" stroke-width="1"><line x1="92" y1="152" x2="104" y2="152" marker-end="url(#m1)"/><line x1="192" y1="152" x2="204" y2="152" marker-end="url(#m1)"/><line x1="300" y1="152" x2="312" y2="152" marker-end="url(#m1)"/></g>
+            </svg>
+            <div class="cap">记忆不必全量在窗口里，只要保证引用图的边不断。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s3-22">
+          <div class="qt">「在还不确定结果是否会被采用时，根据环境信号在后台提前尝试……结果有价值就交付，没有价值就丢弃」</div>
+          <h5>投机执行的难点不是算，是「丢」</h5>
+          <p>技术上门槛不高（后台先跑一遍），难的是判断「值不值得交付」。作者给的例子很讲究：<b>只有确认问题并找到简单修复后</b>才出声，否则全程安静。</p>
+          <div class="mine"><strong>我的看法</strong>这句话其实定义了一条产品红线：主动性的质量取决于「沉默率」。如果 Agent 每次都汇报，主动性立刻退化成噪音——而文中并没有可量化的沉默标准。</div>
+          <div class="qbox"><b>问你</b>如果 Agent 有一半时间在后台白跑，你能接受吗？换来的「不用等」值多少？</div>
+        </div>
+      </div>
+
+      <!-- ========== 04 ========== -->
+      <div class="asec" data-sec="s4">
+        <div class="asec-h"><span class="n">04</span><h4>面向人的交互</h4><span class="cntm">4 段分析</span></div>
+
+        <div class="acard" data-for="s4" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 176" role="img" aria-label="同步 ReAct Loop 阻塞对话，异步 ReAct Loop 让后台工具与前台响应并行">
+              <defs><pattern id="h4" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="5" stroke="#e0b9b9" stroke-width="2"/></pattern></defs>
+              <text x="6" y="12" font-size="9" font-weight="700" fill="#8a8f98">同步 run()：半双工</text>
+              <rect x="6" y="18" width="62" height="22" rx="5" fill="#fff" stroke="#d9d3c7"/><text x="37" y="33" font-size="8" fill="#484d55" text-anchor="middle">用户输入</text>
+              <rect x="74" y="18" width="86" height="22" rx="5" fill="#fdf7ee" stroke="#e8d6ba"/><text x="117" y="33" font-size="8" fill="#8a5a10" text-anchor="middle">run() 阻塞</text>
+              <rect x="166" y="18" width="70" height="22" rx="5" fill="url(#h4)" stroke="#e0b9b9"/><text x="201" y="33" font-size="8" fill="#9b5a5a" text-anchor="middle">无法响应</text>
+              <rect x="242" y="18" width="62" height="22" rx="5" fill="#f1ece3" stroke="#d9d3c7" stroke-dasharray="3 2"/><text x="273" y="33" font-size="7.5" fill="#8a8f98" text-anchor="middle">新输入排队</text>
+              <rect x="310" y="18" width="80" height="22" rx="5" fill="#fff" stroke="#d9d3c7"/><text x="350" y="33" font-size="8" fill="#484d55" text-anchor="middle">工具返回</text>
+
+              <text x="6" y="66" font-size="9" font-weight="700" fill="#3d5afe">异步 start()/stop()：全双工</text>
+              <rect x="6" y="72" width="62" height="22" rx="5" fill="#fff" stroke="#c3cdff"/><text x="37" y="87" font-size="8" fill="#2c3ecb" text-anchor="middle">用户输入</text>
+              <rect x="74" y="72" width="76" height="22" rx="5" fill="#eef1ff" stroke="#c3cdff"/><text x="112" y="87" font-size="7.5" fill="#3d5afe" text-anchor="middle">start() 立即返回</text>
+              <rect x="156" y="72" width="76" height="22" rx="5" fill="#fff" stroke="#3d5afe" stroke-width="1.2"/><text x="194" y="87" font-size="8" fill="#3d5afe" text-anchor="middle">处理新输入</text>
+              <rect x="238" y="72" width="96" height="22" rx="5" fill="#fdf7ee" stroke="#e8d6ba"/><text x="286" y="87" font-size="7.5" fill="#8a5a10" text-anchor="middle">结果作为新事件回投</text>
+              <rect x="340" y="72" width="50" height="22" rx="5" fill="#fff" stroke="#c3cdff"/><text x="365" y="87" font-size="7.5" fill="#3d5afe" text-anchor="middle">继续推理</text>
+              <rect x="74" y="100" width="164" height="20" rx="5" fill="#f1f8f5" stroke="#bcd8d1"/>
+              <text x="156" y="114" font-size="7.5" fill="#0b6357" text-anchor="middle">后台工具继续跑（不在关键路径上）</text>
+              <path d="M238 96 C 214 96, 214 106, 214 106" fill="none" stroke="#0e7c6b" stroke-width="1" marker-end="url(#m1)"/>
+              <path d="M238 96 C 222 96, 216 100, 212 100" fill="none" stroke="#0e7c6b" stroke-width="1"/>
+              <text x="6" y="142" font-size="8.5" fill="#8a8f98">关键差别不在速度，而在阻塞语义：</text>
+              <text x="6" y="156" font-size="8.5" fill="#26282e">主循环的单位从「一次工具调用」变成「一轮推理」，</text>
+              <text x="6" y="170" font-size="8.5" fill="#26282e">工具执行被移出关键路径。</text>
+            </svg>
+            <div class="cap">同一招在系统里叫异步 I/O：把等待从主循环里拿出去。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s4-2">
+          <div class="qt">「模型发起一次同步的 run() 工具调用后，循环会阻塞，直到工具执行完毕」</div>
+          <h5>阻塞的根源是一个函数签名</h5>
+          <p>不是模型慢，而是 <code>run()</code> 的语义是「调用并等待结果」。只要这个语义还在，无论模型多快，会话在工具执行期间都只能干等。</p>
+          <p>所以作者改的不是性能，而是<b>接口的时间语义</b>——这是全文里最小的一个改动，影响却最大。</p>
+        </div>
+
+        <div class="acard" data-for="s4-3">
+          <div class="qt">「改为异步的 start() 和 stop()……立即收到『已启动』的返回，循环不再等待该工具」</div>
+          <h5>start/stop 是一对，不能只做一半 <span class="badge">机制</span></h5>
+          <p><code>start()</code> 解决「不等」，<code>stop()</code> 解决「不失控」。只有 start 没有 stop，长任务会变成不可召回的后台黑洞。</p>
+          <p>注意结果的投递方式：<b>作为一条新的事件消息</b>回到会话。也就是说后台任务和外部群消息走同一条入口——复用了 §3 的 Trigger 管道。</p>
+          <div class="qbox"><b>问你</b>如果随时可以 stop()，模型会不会过早放弃长任务？判断「值得等」的标准该由谁定？</div>
+        </div>
+
+        <div class="acard" data-for="s4-5">
+          <div class="qt">「这一异步任务机制已经在 DeepSeek Harness 中实现，但尚未默认开启」</div>
+          <h5>一句容易被略过的实话</h5>
+          <p>这句话说明：架构上最诱人的能力，落地时常常卡在「默认值」上——因为默认开启意味着所有任务都变成可打断的，风险与调试成本会立刻上升。</p>
+          <div class="mine"><strong>我的看法</strong>读论文时要专门标这种句子：它们标出了「设计与现实之间的缝」。全文里这类缝还有几处（不配 Bash、100 词上限、静默修复），都值得单独划线。</div>
+        </div>
+
+        <div class="acard" data-for="s4-8">
+          <div class="qt">「我们验证过的一条简单有效的硬性规定是单次回复不超过 100 词」</div>
+          <h5>100 词是一条社会成本线</h5>
+          <p>群聊里的读者是并行的，每条消息都在抢别人的注意力。所以这个数字不是模型能力限制，而是<b>对他人注意力的定价</b>。</p>
+          <p>对照 §3.3 的「窗口即缓存」，你会发现同一个逻辑在两处出现：进模型的要裁剪，给人的也要裁剪，只是度量单位从 token 变成了词。</p>
+        </div>
+      </div>
+
+      <!-- ========== 05 ========== -->
+      <div class="asec" data-sec="s5">
+        <div class="asec-h"><span class="n">05</span><h4>计算、状态与环境的分离</h4><span class="cntm">5 段分析</span></div>
+
+        <div class="acard" data-for="s5" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 236" role="img" aria-label="两层解耦：云端 Agent Loop 与持久状态分离；端侧轻量 daemon 把执行环境留在原地">
+              <defs><marker id="m5" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8a8f98"/></marker></defs>
+              <rect x="6" y="14" width="388" height="104" rx="9" fill="#f8f9ff" stroke="#c3cdff" stroke-dasharray="5 3"/>
+              <text x="14" y="28" font-size="8.5" font-weight="800" fill="#3d5afe" letter-spacing=".5">云端</text>
+              <rect x="18" y="36" width="140" height="66" rx="7" fill="#fff" stroke="#a9b6f7" stroke-width="1.2"/>
+              <text x="88" y="56" font-size="9.5" font-weight="700" fill="#2c3ecb" text-anchor="middle">Agent Loop</text>
+              <text x="88" y="70" font-size="8" fill="#40506e" text-anchor="middle">无状态 · 弹性容器</text>
+              <text x="88" y="82" font-size="8" fill="#40506e" text-anchor="middle">可重启 / 可替换</text>
+              <text x="88" y="94" font-size="8" fill="#3d5afe" text-anchor="middle" font-weight="700">第一层 [5.1]</text>
+              <rect x="232" y="36" width="146" height="66" rx="7" fill="#fff" stroke="#d9d3c7"/>
+              <text x="305" y="56" font-size="9.5" font-weight="700" fill="#3d4152" text-anchor="middle">持久化状态</text>
+              <text x="305" y="70" font-size="8" fill="#5b6070" text-anchor="middle">Session / 日志 / 记忆</text>
+              <text x="305" y="84" font-size="8" fill="#5b6070" text-anchor="middle">数据库</text>
+              <line x1="162" y1="58" x2="228" y2="58" stroke="#8a8f98" stroke-width="1" marker-end="url(#m5)"/>
+              <line x1="228" y1="78" x2="162" y2="78" stroke="#8a8f98" stroke-width="1" marker-end="url(#m5)"/>
+              <text x="195" y="52" font-size="7.5" fill="#8a8f98" text-anchor="middle">读写</text>
+
+              <rect x="6" y="130" width="388" height="96" rx="9" fill="#f1f8f5" stroke="#bcd8d1" stroke-dasharray="5 3"/>
+              <text x="14" y="144" font-size="8.5" font-weight="800" fill="#0b6357" letter-spacing=".5">端侧（环境留在原地）</text>
+              <rect x="18" y="150" width="150" height="46" rx="7" fill="#fff" stroke="#bcd8d1"/>
+              <text x="93" y="167" font-size="9.5" font-weight="700" fill="#0b6357" text-anchor="middle">轻量 daemon</text>
+              <text x="93" y="180" font-size="7.5" fill="#48584f" text-anchor="middle">不保存会话状态</text>
+              <text x="93" y="190" font-size="7.5" fill="#48584f" text-anchor="middle">只执行命令 / 回结果</text>
+              <g font-size="7.5" fill="#48584f" text-anchor="middle">
+                <rect x="182" y="150" width="98" height="20" rx="4" fill="#fff" stroke="#d9e7e2"/><text x="231" y="164">代码仓库</text>
+                <rect x="288" y="150" width="98" height="20" rx="4" fill="#fff" stroke="#d9e7e2"/><text x="337" y="164">未提交修改</text>
+                <rect x="182" y="176" width="98" height="20" rx="4" fill="#fff" stroke="#d9e7e2"/><text x="231" y="190">本地文件</text>
+                <rect x="288" y="176" width="98" height="20" rx="4" fill="#fff" stroke="#d9e7e2"/><text x="337" y="190">凭据 · 内网</text>
+              </g>
+              <path d="M88 104 C 88 120, 93 128, 93 146" fill="none" stroke="#3d5afe" stroke-width="1.2" stroke-dasharray="4 3" marker-end="url(#m5)"/>
+              <text x="100" y="126" font-size="7.5" fill="#3d5afe" font-weight="700">第二层 [5.2] 命令 / 结果</text>
+            </svg>
+            <div class="cap">要同步的不是代码，而是那份机器的历史：未提交改动、权限、依赖、硬件。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s5-1">
+          <div class="qt">「将计算、状态、环境绑定在同一台设备上。一旦设备休眠或离线，Agent 就会停止运行」</div>
+          <h5>「离线即停」是三件事绑死的后果</h5>
+          <p>本地 Agent 的默认形态是：进程在跑、会话在内存、代码在磁盘，三位一体。任何一个环节断掉，整个 Agent 就消失。</p>
+          <p>作者的拆解很干净：<b>计算可替换、状态必须持久、环境不可复制</b>。三条性质不同，所以要用三种不同的安置方式。</p>
+        </div>
+
+        <div class="acard" data-for="s5-4">
+          <div class="qt">「在云端启动沙箱、拉取代码并尝试重建和同步环境……迁移成本过高」</div>
+          <h5>两条常见路都被否掉，理由很实在</h5>
+          <p>路一（云端重建环境）：真实环境里混着未提交改动、私有凭据、内网依赖、特定工具链——<b>同步的不是文件，是一段历史</b>，成本高且必然遗漏。</p>
+          <p>路二（让人搬上云）：对很多人来说不是不愿，而是不能。</p>
+          <div class="mine"><strong>我的看法</strong>这是全文最有说服力的工程判断：它不从「架构优雅」出发，而从「哪种同步根本不可能做对」出发。凡是自带历史的东西，接管比重建便宜。</div>
+        </div>
+
+        <div class="acard" data-for="s5-5">
+          <div class="qt">「仅在端侧部署一个不保存会话状态的轻量 daemon，它只负责执行命令与返回结果」</div>
+          <h5>daemon 是一根管子，不是一个副本</h5>
+          <p>不存状态、不做决策、不缓存上下文，只负责「在这台机器上执行这条命令，把结果带回去」。环境的复杂性因此被关在云端之外。</p>
+          <div class="qbox"><b>问你</b>daemon 是「无状态」的，但设备不是——依赖版本、环境变量、时钟都会影响结果。这个「无状态」到底指什么？</div>
+        </div>
+
+        <div class="acard" data-for="s5-6">
+          <div class="qt">「与 Anthropic 提出的『脑手分离』一致……两者区别在于场景」</div>
+          <h5>主动对标，并主动标出差异</h5>
+          <p>相同点：harness 无状态、日志外置、统一接口按需接环境。不同点：那篇讲托管服务（按需沙箱、客户 VPC），这篇首先要接的是<b>日常使用、可能间歇在线的个人机器</b>。</p>
+          <p>这个差异不是修辞：它直接决定了要支持 BYOM、要容忍间歇在线、要把 daemon 做得极轻。</p>
+        </div>
+
+        <div class="acard" data-for="s5-7">
+          <div class="qt">「支持间歇在线的设备……在用户的某台个人设备重新上线后，再由云端 Agent 自动触发」</div>
+          <h5>环境变成了资源池</h5>
+          <p>一旦环境可枚举、可切换，多机并行、按任务选环境、失败迁移才成立。Agent 不再属于某台机器，而属于「你能触达的所有环境」。</p>
+          <div class="mine"><strong>我的看法</strong>这也是最需要设限的能力：云端可以在你不知情时把任务投到某台机器上。文中把它写成便利，没写成风险——而它正是 §8.4 安全焦虑的来源。</div>
+        </div>
+      </div>
+
+      <!-- ========== 06 ========== -->
+      <div class="asec" data-sec="s6">
+        <div class="asec-h"><span class="n">06</span><h4>Watchdog</h4><span class="cntm">3 段分析</span></div>
+
+        <div class="acard" data-for="s6" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 176" role="img" aria-label="Watchdog 作为主系统之外的独立控制回路，定时巡检并介入修复">
+              <defs><marker id="m6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#b4690e"/></marker></defs>
+              <rect x="60" y="14" width="300" height="72" rx="8" fill="#f8f9ff" stroke="#c3cdff" stroke-dasharray="5 3"/>
+              <text x="68" y="28" font-size="8.5" font-weight="800" fill="#3d5afe">主系统</text>
+              <rect x="72" y="34" width="76" height="44" rx="6" fill="#fff" stroke="#a9b6f7"/>
+              <text x="110" y="53" font-size="9" font-weight="700" fill="#2c3ecb" text-anchor="middle">Router</text>
+              <text x="110" y="66" font-size="7.5" fill="#40506e" text-anchor="middle">序点·记忆</text>
+              <g font-size="7.5" fill="#48584f" text-anchor="middle">
+                <rect x="166" y="34" width="56" height="44" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/><text x="194" y="60">Worker</text>
+                <rect x="232" y="34" width="56" height="44" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/><text x="260" y="60">Worker</text>
+                <rect x="298" y="34" width="52" height="44" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/><text x="324" y="60">Worker</text>
+              </g>
+              <rect x="60" y="110" width="300" height="46" rx="8" fill="#fdf7ee" stroke="#e8d6ba" stroke-width="1.2"/>
+              <text x="68" y="126" font-size="9" font-weight="800" fill="#8a5a10">Watchdog Session（独立于主系统）</text>
+              <text x="68" y="140" font-size="7.5" fill="#6b5a3a">定时消息驱动 · 完整工具能力 · 可用自然语言对话</text>
+              <line x1="130" y1="108" x2="130" y2="88" stroke="#b4690e" stroke-width="1.1" marker-end="url(#m6)"/>
+              <line x1="180" y1="88" x2="180" y2="108" stroke="#b4690e" stroke-width="1.1" marker-end="url(#m6)"/>
+              <text x="155" y="102" font-size="7.5" fill="#8a5a10" text-anchor="middle">巡检 / 介入</text>
+              <path d="M360 133 C 384 133, 384 102, 366 100" fill="none" stroke="#b4690e" stroke-width="1" stroke-dasharray="3 2" marker-end="url(#m6)"/>
+              <text x="6" y="172" font-size="8.5" fill="#8a8f98">监控两件事：基础设施存活 + 任务实质进展（无效循环 / 偏离目标）</text>
+            </svg>
+            <div class="cap">不新建监控系统，而是让一个 Agent 定时醒来读日志、做判断、改提示词。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s6-1">
+          <div class="qt">「持久在线的分布式系统很难仅靠主系统内部逻辑保证长期可靠运行，需要……外部控制回路」</div>
+          <h5>为什么一定要「外部」</h5>
+          <p>因为内部逻辑一旦失效，它也没法报告自己失效。这和硬件看门狗定时器同理：监控者必须在被监控对象之外。</p>
+          <p>代价是监控者天然缺乏被监控者的上下文——这就是文中矛盾的来源。</p>
+        </div>
+
+        <div class="acard" data-for="s6-2">
+          <div class="qt">「许多异常并非进程崩溃，而是模型在执行中陷入无效循环或偏离目标」</div>
+          <h5>Agent 系统特有的故障模式 <span class="badge">关键</span></h5>
+          <p>传统监控看「活着吗」；这里还要看「在往对的方向走吗」。前者是二值信号，后者需要语义判断——所以监控者本身得是个会说人话的模型。</p>
+          <div class="qbox"><b>问你</b>「有没有实质进展」怎么量化？改了 200 行但方向错了，算进展吗？</div>
+        </div>
+
+        <div class="acard" data-for="s6-4">
+          <div class="qt">「维护者可以用自然语言向它询问故障原因，也可以让它在线修正主系统的行为」</div>
+          <h5>运维界面变成了对话</h5>
+          <p>不用翻 dashboard、不用改配置，直接问「今天为什么卡住了」，然后让它改提示词。</p>
+          <div class="mine"><strong>我的看法</strong>好处与风险是同一件事：一个能被自然语言修改的运行时，也就能被一句话改坏。§8.4 讲的提示词注入，在这里找到了最直接的落点。</div>
+        </div>
+      </div>
+
+      <!-- ========== 07 ========== -->
+      <div class="asec" data-sec="s7">
+        <div class="asec-h"><span class="n">07</span><h4>初步实验</h4><span class="cntm">4 段分析</span></div>
+
+        <div class="acard" data-for="s7" style="cursor:default">
+          <div class="figbox">
+            <button class="zoom">放大</button>
+            <svg viewBox="0 0 400 244" role="img" aria-label="两组实验数据：任务完成时间与 Router 批处理效果">
+              <text x="6" y="12" font-size="9" font-weight="700" fill="#8a8f98">① 任务完成时间（分钟，越小越好）</text>
+              <g font-size="7.5" fill="#8a8f98">
+                <text x="6" y="30">0</text><text x="6" y="56">10</text><text x="6" y="82">20</text><text x="6" y="108">30</text>
+              </g>
+              <g stroke="#f0ece3" stroke-dasharray="3 3">
+                <line x1="22" y1="46" x2="390" y2="46"/><line x1="22" y1="72" x2="390" y2="72"/><line x1="22" y1="98" x2="390" y2="98"/>
+              </g>
+              <rect x="40" y="80" width="42" height="16" rx="3" fill="#3d5afe"/>
+              <text x="88" y="92" font-size="8" fill="#3d5afe" font-weight="700">12.4 · Super-agent p50</text>
+              <rect x="40" y="58" width="53" height="16" rx="3" fill="#7b8cf5"/>
+              <text x="99" y="70" font-size="8" fill="#5b6da8" font-weight="700">15.7 · p95</text>
+              <rect x="40" y="14" width="100" height="16" rx="3" fill="#c05a5a"/>
+              <text x="148" y="26" font-size="8" fill="#9b5a5a" font-weight="700">29.5 · 单 Session 中性提示 p95</text>
+
+              <line x1="6" y1="120" x2="394" y2="120" stroke="#e7e2d8"/>
+              <text x="6" y="138" font-size="9" font-weight="700" fill="#8a8f98">② Router 批处理（1 → 40 条/分）</text>
+              <g font-size="8">
+                <rect x="10" y="148" width="118" height="34" rx="5" fill="#fff" stroke="#e7e2d8"/>
+                <text x="18" y="161" fill="#8a8f98">平均 batch</text>
+                <text x="18" y="175" fill="#3d5afe" font-weight="700">1.0 → 2.8</text>
+                <rect x="136" y="148" width="118" height="34" rx="5" fill="#fff" stroke="#e7e2d8"/>
+                <text x="144" y="161" fill="#8a8f98">单次耗时</text>
+                <text x="144" y="175" fill="#0e7c6b" font-weight="700">2.5s → 3.9s</text>
+                <rect x="262" y="148" width="128" height="34" rx="5" fill="#fff" stroke="#e7e2d8"/>
+                <text x="270" y="161" fill="#8a8f98">单决定分摊</text>
+                <text x="270" y="175" fill="#b4690e" font-weight="700">6.4s → 1.6s</text>
+              </g>
+              <rect x="10" y="192" width="380" height="42" rx="6" fill="#fdf7ee" stroke="#e8d6ba"/>
+              <text x="18" y="208" font-size="8" fill="#8a5a10">直通的价值不在速度：完成时间不变，但 Router 决定 −30%，</text>
+              <text x="18" y="220" font-size="8" fill="#8a5a10">读缓存 token 2323 万 → 3177 万（+37%）。</text>
+              <text x="18" y="230" font-size="8" fill="#8a5a10">分摊时间 −75%：越拥堵，单位决定越便宜。</text>
+            </svg>
+            <div class="cap">两组实验各证明一件事：架构让分工稳定；批处理能扛住拥堵。</div>
+          </div>
+        </div>
+
+        <div class="acard" data-for="s7-2">
+          <div class="qt">「编码工作用一个只消耗时间的工具代替，因此实验衡量的是系统的调度与协作能力」</div>
+          <h5>先看清「测的是什么」 <span class="badge">方法</span></h5>
+          <p>用「只消耗时间的工具」替代真实编码，等于把任务成功率和重试全部抽掉，只留下调度。这个隔离做得漂亮：被测变量单一。</p>
+          <p>但也意味着它无法回答「真实任务下谁更快」——真实世界的不确定性恰恰会放大调度压力。</p>
+        </div>
+
+        <div class="acard" data-for="s7-4">
+          <div class="qt">「中性提示下，模型在 5 次运行中一次都没有调用 Subagent……p95 达到 29.5 分钟」</div>
+          <h5>这张图真正证明的是「提示词不可靠」</h5>
+          <p>同样的中性提示 5 次里 0 次委派；换成「优先委派」后 4/5 次委派，剩下 1 次模型判断「工作很小」自己干了——形成长尾。</p>
+          <p>所以结论不是「Super-agent 更快」，而是<b>把分工决策从模型临场判断里拿走之后，方差才降下来</b>。</p>
+          <div class="mine"><strong>我的看法</strong>全文最实用的一条经验：凡是「希望模型自己意识到该分工」的设计，都会在长尾上翻车。要么系统强制，要么别指望。</div>
+        </div>
+
+        <div class="acard" data-for="s7-5">
+          <div class="qt">「直通机制不提高任务完成质量与速度，但为 Router Session 节省了可观的 token 与推理开销」</div>
+          <h5>直通买的是成本，不是性能</h5>
+          <p>去掉直通后完成时间几乎不变，但 Router 决定数 +30%、token +37%。所以收益在<b>账单和余量</b>上：同一个 Router 能扛更多事件。</p>
+          <div class="qbox"><b>问你</b>如果 token 价格降 10 倍，直通还值得维护吗？它的复杂度成本由谁承担？</div>
+        </div>
+
+        <div class="acard" data-for="s7-7">
+          <div class="qt">「平均 batch 从 1.0 升至 2.8，而单次请求耗时仅从 2.5 秒增至 3.9 秒」</div>
+          <h5>一个数反驳了一个直觉</h5>
+          <p>直觉是「Router 一定会成为瓶颈」，数据是拥堵时单个决定分摊的时间反而降了 75%。这就是他们敢用「单常驻 Session」的底气。</p>
+          <p>限定条件同样重要：Worker 用 Mock、只测到 40 条/分、上限受窗口与单轮判断力约束。</p>
+        </div>
+      </div>
+
+      <!-- ========== 08 ========== -->
+      <div class="asec" data-sec="s8">
+        <div class="asec-h"><span class="n">08</span><h4>开放问题</h4><span class="cntm">5 段分析</span></div>
+
+        <div class="acard" data-for="s8-1">
+          <div class="qt">「之所以能够以较低的复杂度运作，很大程度上是因为……做出了一系列工程和场景简化」</div>
+          <h5>先承认简化，再谈边界</h5>
+          <p>作者不辩护，而是把「这套系统成立的前提」列出来。这份简化清单本身，就是一张适用范围表。</p>
+          <p>读到这里该做的动作：<b>把自己的工作场景逐条对照</b>，看哪条简化在你这里不成立——那里就是架构会先崩的地方。</p>
+        </div>
+
+        <div class="acard" data-for="s8-2">
+          <div class="qt">「Router 层何时需要水平切分、粒度如何划分……并无定论」</div>
+          <h5>扩展性的核心是「切哪里」</h5>
+          <p>切分粒度与全局记忆直接对立：切得越细吞吐越高，跨分片的连续性越差。这不是能「优化」掉的权衡，只能等全局记忆机制被解决。</p>
+          <div class="mine"><strong>我的看法</strong>这里藏着一个可量化的阈值：当「平均 batch × 上下文长度」接近窗口上限时就必须切。文中没给，但工程上能测。</div>
+        </div>
+
+        <div class="acard" data-for="s8-4">
+          <div class="qt">「以聊天窗口为中心的交互在一定程度上是路径依赖的结果」</div>
+          <h5>连自己的产品形态都怀疑</h5>
+          <p>作者说交互可以更多发生在领域特化界面（比如直接在 Issue / PR 里工作），界面上保留会话只是习惯；<b>一个界面会话在底层未必只对应一个 Session</b>。</p>
+          <div class="qbox"><b>问你</b>如果底层是多个 Worker，用户怎么知道「我刚说的那句去了哪里」？可解释性会不会成为新负担？</div>
+        </div>
+
+        <div class="acard" data-for="s8-7">
+          <div class="qt">「组织在决定如何配备 Super-agent 时实际上是在划分上下文共享与隔离的边界」</div>
+          <h5>组织架构图 ≈ 上下文边界图</h5>
+          <p>这句话把技术问题变成组织问题：谁和谁共用一个实例，等于谁和谁能看见彼此的活。配 Agent 的方案，本质是一份信息权限设计。</p>
+          <div class="mine"><strong>我的看法</strong>全文最有理论潜力的一句。它意味着未来「组织设计」与「系统设计」是同一件事——部门边界就是上下文边界。</div>
+        </div>
+
+        <div class="acard" data-for="s8-10">
+          <div class="qt">「一旦云端的 Agent Loop 遭遇服务端入侵或提示词注入而被攻破，其连接的全部端侧设备都面临被控制的风险」</div>
+          <h5>全文最大的结构性风险 <span class="badge">风险</span></h5>
+          <p>集中化的记忆 + 分布式的执行权限，恰好是攻击者最想要的拓扑：打进一个点，接管所有手。</p>
+          <p>更麻烦的是第二层：即便云端没被攻破，只要凭据进入上下文，正常执行就有泄露风险。所以作者提出让 Agent <b>不接触凭据本身而使用凭据</b>——这已经是权限系统的问题，不只是 Agent 的问题。</p>
+          <div class="qbox"><b>问你</b>如果必须二选一：牺牲「跨设备自动触发」保安全，还是接受风险换体验？</div>
+        </div>
+      </div>
+
+      <!-- ========== 09 ========== -->
+      <div class="asec" data-sec="s9">
+        <div class="asec-h"><span class="n">09</span><h4>结语</h4><span class="cntm">1 段分析</span></div>
+
+        <div class="acard" data-for="s9-1">
+          <div class="qt">「我们并没有提出全新的理论，而是将计算机系统中经典的工程思想应用到了 Agent 系统的构建中」</div>
+          <h5>诚实，也是这篇的野心</h5>
+          <p>不发明概念，意味着可以用几十年的系统经验去检验它：Fast/Slow Path、Cache、投机、存算分离、看门狗，每一项都有成熟的反面教材。</p>
+          <p>这也给了读者一把尺子：<b>凡是违反这些经典权衡的地方，大概率会出问题</b>——集中记忆的单点、广播的噪音、投机的空转。</p>
+          <div class="mine"><strong>我的看法</strong>最值得记住的其实是「瓶颈正在转向人的注意力」这句。架构的所有复杂度，都是在替人的注意力买单。</div>
+        </div>
+      </div>
+
+    </div>
+    <div class="alist" id="alist"></div>
+    <div class="alist" id="summary"></div>
+    <div class="afoot" id="afoot">
+      <button id="exportBtn">导出标注 md</button>
+      <button id="clearBtn">清空</button>
+    </div>
+  </aside>
+</div>
+
+<div class="selbar" id="selbar">
+  <button data-k="1"><i class="sw" style="background:#ffe9a3"></i>高亮</button>
+  <button data-k="2"><i class="sw" style="background:#ffd3da"></i>重点</button>
+  <button data-k="3"><i class="sw" style="background:#c9e7ff"></i>疑问</button>
+  <span class="div"></span>
+  <button data-k="note">＋ 批注</button>
+</div>
+
+<div class="notecard" id="notecard">
+  <div class="q" id="ncQuote"></div>
+  <textarea id="ncText" placeholder="写下你的想法：为什么？如果反过来会怎样？"></textarea>
+  <div class="row">
+    <span class="hint">⌘+↵ 保存</span>
+    <button id="ncCancel">取消</button>
+    <button class="pri" id="ncSave">保存</button>
+  </div>
+</div>
+
+<div class="lightbox" id="lightbox">
+  <div class="inner">
+    <span class="x" id="lbClose">×</span>
+    <div id="lbBody"></div>
+    <div class="cap" id="lbCap"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var LS = "sa2_ann_v1";
+  var anns = [], follow = true, activeKey = null, rendered = {};
+  try { var a0 = JSON.parse(localStorage.getItem(LS) || "[]"); if (Array.isArray(a0)) anns = a0; } catch(e){}
+  function save(){ try { localStorage.setItem(LS, JSON.stringify(anns)); } catch(e){} }
+  function $(s, r){ return (r || document).querySelector(s); }
+  function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  var toastEl = $("#toast"), toastT;
+  function toast(m){ toastEl.textContent = m; toastEl.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove("on"); }, 1700); }
+
+  /* ---------------- blocks ---------------- */
+  var blocks = [], byKey = {}, orig = {};
+  $$(".art p[data-k], .art li[data-k]").forEach(function(el){
+    var k = el.dataset.k;
+    blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
+  });
+  var secs = $$(".sec, .art");
+
+  /* ---------------- nav ---------------- */
+  var nav = $("#nav");
+  var secInfo = [];
+  $$(".art").forEach(function(sec){
+    var h2 = sec.querySelector("h2");
+    var sn = h2.querySelector(".sn") ? h2.querySelector(".sn").textContent.trim() : "";
+    var title = h2.textContent.replace(sn, "").trim();
+    secInfo.push({ id: sec.id, num: sn, title: title, el: sec });
+    var a = document.createElement("a");
+    a.href = "#" + sec.id; a.dataset.id = sec.id;
+    a.innerHTML = '<span class="n">' + esc(sn) + '</span><span>' + esc(title) + '</span>';
+    nav.appendChild(a);
+    $$("h3", sec).forEach(function(h3, i){
+      var id = sec.id + "-h" + i;
+      h3.id = id;
+      var s = document.createElement("a");
+      s.href = "#" + id; s.className = "sub";
+      s.textContent = h3.textContent.trim();
+      nav.appendChild(s);
+    });
+  });
+
+  /* ---------------- marks ---------------- */
+  function numOf(id){
+    var w = anns.filter(function(x){ return x.note; }).sort(function(p, q){ return p.ts - q.ts; });
+    for (var i = 0; i < w.length; i++) if (w[i].id === id) return i + 1;
+    return 0;
+  }
+  function makeMark(x){
+    var mk = document.createElement("mark");
+    mk.className = "hl k" + x.color;
+    mk.dataset.aid = x.id;
+    if (x.note) {
+      var sup = document.createElement("sup");
+      sup.className = "an"; sup.textContent = numOf(x.id);
+      mk.appendChild(sup);
+    }
+    return mk;
+  }
+  function wrapRange(el, s, e, x){
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){
+        var p = n.parentNode;
+        if (p && p.nodeType === 1 && p.classList && p.classList.contains("an")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var segs = [], pos = 0, n;
+    while ((n = walker.nextNode())) { segs.push([n, pos, pos + n.length]); pos += n.length; }
+    for (var i = segs.length - 1; i >= 0; i--) {
+      var node = segs[i][0], ns = segs[i][1], ne = segs[i][2];
+      if (ne <= s || ns >= e) continue;
+      var a = Math.max(s, ns) - ns, b = Math.min(e, ne) - ns;
+      if (a === 0 && b === node.length) {
+        var mk = makeMark(x);
+        node.parentNode.replaceChild(mk, node);
+        mk.appendChild(node);
+      } else {
+        var mid = a > 0 ? node.splitText(a) : node;
+        if (mid.length > b - a) mid.splitText(b - a);
+        var mk2 = makeMark(x);
+        mid.parentNode.replaceChild(mk2, mid);
+        mk2.appendChild(mid);
+      }
+    }
+  }
+  function addNotes(el, k, list){
+    var w = list.filter(function(x){ return x.note; });
+    if (!w.length) return;
+    w.sort(function(p, q){ return p.ts - q.ts; }).forEach(function(x){
+      var d = document.createElement("div");
+      d.className = "ann-note";
+      d.innerHTML = '<span class="i">' + numOf(x.id) + '</span><span class="t"></span><span class="x" data-del="' + x.id + '">×</span>';
+      d.querySelector(".t").textContent = x.note;
+      var next = el.nextSibling;
+      el.parentNode.insertBefore(d, next);
+    });
+  }
+  function clearNotes(){ $$(".ann-note").forEach(function(n){ n.remove(); }); }
+
+  function renderMarks(){
+    Object.keys(rendered).forEach(function(k){ if (byKey[k]) byKey[k].innerHTML = orig[k]; });
+    rendered = {};
+    clearNotes();
+    var g = {};
+    anns.forEach(function(x){ (g[x.key] = g[x.key] || []).push(x); });
+    Object.keys(g).forEach(function(k){
+      var el = byKey[k]; if (!el) return;
+      el.innerHTML = orig[k];
+      g[k].slice().sort(function(p, q){ return q.start - p.start; }).forEach(function(x){
+        wrapRange(el, x.start, x.end, x);
+      });
+      rendered[k] = 1;
+      addNotes(el, k, g[k]);
+    });
+    $("#annCnt").textContent = anns.length;
+    $("#tabAnnCnt").textContent = anns.length;
+    renderAnnList();
+  }
+
+  /* ---------------- active / follow ---------------- */
+  var cards = $("#acards"), anchorTx = $("#anchorTx"), anchorMk = $("#anchorbar .mk");
+  function secOf(k){ return k.split("-")[0]; }
+  function setActive(k, opts){
+    opts = opts || {};
+    if (!k) return;
+    if (activeKey === k && !opts.force) { if (opts.open) openPanel(); return; }
+    activeKey = k;
+    blocks.forEach(function(b){ b.classList.toggle("on", b.dataset.k === k); });
+    var el = byKey[k];
+    anchorMk.textContent = k.replace("s", "").replace("-", "·");
+    if (el) anchorTx.textContent = "「" + el.textContent.trim().slice(0, 90) + "」";
+    var card = cards.querySelector('[data-for="' + k + '"]');
+    if (!card) card = cards.querySelector('[data-for="' + secOf(k) + '"]');
+    $$(".acard", cards).forEach(function(c){ c.classList.remove("on"); });
+    if (card) {
+      card.classList.add("on");
+      if (opts.scroll !== false) {
+        if (tabCur !== "ana") switchTab("ana");
+        var top = card.offsetTop - cards.offsetTop - 6;
+        cards.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }
+    }
+    var secCard = cards.querySelector('[data-for="' + secOf(k) + '"]');
+    var fj = $("#figjump");
+    if (fj) fj.style.display = (secCard && card !== secCard) ? "inline-block" : "none";
+    if (opts.open) openPanel();
+  }
+
+  var ticking = false;
+  function pickActive(){
+    if (!follow || tabCur !== "ana") return;
+    var line = window.innerHeight * 0.34, best = null;
+    for (var i = 0; i < blocks.length; i++) {
+      var r = blocks[i].getBoundingClientRect();
+      if (r.top <= line) best = blocks[i]; else break;
+    }
+    if (best && best.dataset.k !== activeKey) setActive(best.dataset.k, { scroll: true });
+  }
+  window.addEventListener("scroll", function(){
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function(){ ticking = false; pickActive(); spy(); });
+  }, { passive: true });
+
+  document.addEventListener("click", function(ev){
+    var p = ev.target.closest(".art p[data-k], .art li[data-k]");
+    if (p && !ev.target.closest("mark.hl")) setActive(p.dataset.k, { open: true });
+  });
+
+  /* ---------------- selection -> toolbar + active ---------------- */
+  var selbar = $("#selbar"), notecard = $("#notecard"), pending = null;
+
+  function blockOf(node){
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    while (el && (!el.dataset || !el.dataset.k)) el = el.parentElement;
+    return el;
+  }
+  function offsetIn(block, node, off){
+    var r = document.createRange();
+    r.selectNodeContents(block);
+    try { r.setEnd(node, off); } catch(e){ return 0; }
+    var skip = 0;
+    try { r.cloneContents().querySelectorAll("sup.an").forEach(function(s){ skip += s.textContent.length; }); } catch(e){}
+    return Math.max(0, r.toString().length - skip);
+  }
+  document.addEventListener("mouseup", function(ev){
+    if (ev.target.closest("#selbar") || ev.target.closest("#notecard") || ev.target.closest(".analysis")) return;
+    setTimeout(function(){
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed) { hideBar(); return; }
+      var txt = sel.toString().trim();
+      if (txt.length < 2) { hideBar(); return; }
+      var b1 = blockOf(sel.anchorNode), b2 = blockOf(sel.focusNode);
+      if (!b1 || b1 !== b2) { hideBar(); toast("请在同一段内选择"); return; }
+      var s = offsetIn(b1, sel.anchorNode, sel.anchorOffset);
+      var e = offsetIn(b1, sel.focusNode, sel.focusOffset);
+      if (s > e) { var t = s; s = e; e = t; }
+      if (e - s < 2) { hideBar(); return; }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      pending = { key: b1.dataset.k, start: s, end: e, text: txt, rect: rect };
+      setActive(b1.dataset.k, { scroll: true });
+      showBar(rect);
+    }, 0);
+  });
+  function showBar(rect){
+    selbar.classList.add("show");
+    var w = selbar.offsetWidth;
+    var left = Math.max(w / 2 + 8, Math.min(window.innerWidth - w / 2 - 8, rect.left + rect.width / 2));
+    selbar.style.left = (left + window.scrollX) + "px";
+    selbar.style.top = (rect.top + window.scrollY) + "px";
+  }
+  function hideBar(){ selbar.classList.remove("show"); }
+  document.addEventListener("mousedown", function(ev){
+    if (!ev.target.closest("#selbar") && !ev.target.closest("#notecard")) hideBar();
+  });
+
+  /* ---------------- note editor ---------------- */
+  var editingId = null;
+  function openNote(id, anchor){
+    editingId = id || null;
+    if (id) {
+      var x = anns.filter(function(a){ return a.id === id; })[0];
+      if (!x) return;
+      pending = { key: x.key, start: x.start, end: x.end, text: x.text, rect: anchor || null };
+      $("#ncText").value = x.note || "";
+    } else {
+      if (!pending) return;
+      $("#ncText").value = "";
+    }
+    $("#ncQuote").textContent = pending.text;
+    var r = pending.rect;
+    notecard.classList.add("show");
+    notecard.style.top = ((r ? r.bottom + window.scrollY + 10 : window.scrollY + 120)) + "px";
+    var left = r ? r.left + Math.min(r.width / 2, 150) : window.innerWidth / 2;
+    left = Math.max(150, Math.min(window.innerWidth - 150, left));
+    notecard.style.left = (left + window.scrollX) + "px";
+    setTimeout(function(){ $("#ncText").focus(); }, 50);
+  }
+  function closeNote(){ notecard.classList.remove("show"); editingId = null; }
+  $("#ncCancel").addEventListener("click", closeNote);
+  $("#ncSave").addEventListener("click", function(){
+    var v = $("#ncText").value.trim();
+    if (editingId) {
+      anns.forEach(function(a){ if (a.id === editingId) a.note = v; });
+      save(); renderMarks(); buildSummary(); toast("批注已更新");
+    } else addAnn("1", v);
+    closeNote(); hideBar();
+    var s = window.getSelection(); if (s) s.removeAllRanges();
+  });
+  $("#ncText").addEventListener("keydown", function(ev){
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") { ev.preventDefault(); $("#ncSave").click(); }
+  });
+  selbar.addEventListener("click", function(ev){
+    var b = ev.target.closest("button"); if (!b || !pending) return;
+    if (b.dataset.k === "note") { openNote(null); return; }
+    addAnn(b.dataset.k, ""); hideBar();
+  });
+  function addAnn(color, note){
+    anns.push({
+      id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
+      key: pending.key, start: pending.start, end: pending.end, text: pending.text,
+      color: color, note: note || "", ts: Date.now(), sec: secOf(pending.key)
+    });
+    save(); renderMarks(); buildSummary();
+    toast(note ? "批注已保存" : "已划线");
+  }
+
+  document.addEventListener("click", function(ev){
+    var del = ev.target.closest("[data-del]");
+    if (del) {
+      var id = del.dataset.del;
+      anns = anns.filter(function(a){ return a.id !== id; });
+      save(); renderMarks(); buildSummary(); toast("已删除");
+      return;
+    }
+    var mk = ev.target.closest("mark.hl");
+    if (mk && mk.dataset.aid) {
+      var x = anns.filter(function(a){ return a.id === mk.dataset.aid; })[0];
+      if (x) { setActive(x.key, { scroll: true }); openNote(x.id, mk.getBoundingClientRect()); }
+    }
+  });
+
+  /* ---------------- annotation list ---------------- */
+  function renderAnnList(){
+    var box = $("#alist");
+    if (!anns.length) {
+      box.innerHTML = '<div class="empty">还没有标注。<br>选中正文一句话，划线或写批注，<br>它们会汇总在这里，并进入「摘要」。</div>';
+      return;
+    }
+    box.innerHTML = "";
+    anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
+      var secEl = document.getElementById(x.sec);
+      var nm = secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "";
+      var d = document.createElement("div");
+      d.className = "aitem";
+      d.innerHTML = '<div class="st">' + esc(nm) + ' · ¶' + esc(x.key.replace("s", "").replace("-", "·")) + '</div>'
+        + '<div class="qtx">「' + esc(x.text) + '」</div>'
+        + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
+        + '<span class="del" data-del="' + x.id + '">×</span>';
+      d.addEventListener("click", function(ev){
+        if (ev.target.dataset.del) return;
+        var el = byKey[x.key];
+        if (!el) return;
+        closePanel();
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActive(x.key, { force: true, scroll: true });
+        var mk = el.querySelector('mark[data-aid="' + x.id + '"]');
+        if (mk) {
+          mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px";
+          setTimeout(function(){ mk.style.outline = "none"; }, 1400);
+        }
+      });
+      box.appendChild(d);
+    });
+  }
+
+  /* ---------------- summary ---------------- */
+  var COST = ["代价","但","然而","瓶颈","风险","隐患","问题","牺牲","难以","泄露","攻击","限制","长尾","过高","遗漏","不足","崩"];
+  var GAIN = ["提升","节省","更快","降低","减少","稳定","避免","复用","收敛","高效","下降","缓解","保障","自愈"];
+  var MECH = ["机制","实现","通过","采用","构成","结构","链路","层","策略","订阅","批注","注入","召回"];
+  var DATUM = /([0-9]+(\.[0-9]+)?\s*(分钟|秒|条|万|%|词|次|个|倍))/g;
+
+  function score(text, arr){ var n = 0; arr.forEach(function(w){ if (text.indexOf(w) >= 0) n++; }); return n; }
+
+  function buildSummary(){
+    var box = $("#summary");
+    if (!anns.length) {
+      box.innerHTML = '<div class="sumempty">读完全文后，这里会自动把你的划线、批注整理成摘要。<br><br>现在还没有标注——先在中间正文里选中一句话试试。</div>';
+      return;
+    }
+    var groups = {};
+    anns.forEach(function(x){ (groups[x.sec] = groups[x.sec] || []).push(x); });
+    var secIds = secInfo.map(function(s){ return s.id; });
+    var counts = secIds.map(function(id){ return (groups[id] || []).length; });
+    var total = anns.length, notes = anns.filter(function(x){ return x.note; }).length;
+
+    var allText = anns.map(function(x){ return x.text + " " + (x.note || ""); }).join(" ");
+    var cCost = score(allText, COST), cGain = score(allText, GAIN), cMech = score(allText, MECH);
+    var nums = (allText.match(DATUM) || []).slice(0, 6);
+
+    var html = '<div class="sumhead"><h4>我的研读摘要</h4>'
+      + '<div class="meta">共 <b>' + total + '</b> 条标注（其中 ' + notes + ' 条批注）· 覆盖 ' + counts.filter(function(c){ return c > 0; }).length + ' 个章节<br>'
+      + '图示由标注内容自动匹配：' + (cCost >= cGain ? "偏「代价/风险」视角" : "偏「收益/机制」视角") + '</div></div>';
+
+    /* figure A: distribution */
+    var rows = secIds.filter(function(id, i){ return counts[i] > 0; });
+    var maxC = Math.max.apply(null, counts.concat([1]));
+    var H = 20 + rows.length * 20;
+    var svgA = '<svg viewBox="0 0 400 ' + (H + 14) + '" role="img" aria-label="按章节的标注分布">';
+    svgA += '<text x="4" y="11" font-size="8.5" font-weight="700" fill="#8a8f98">标注分布：你在哪些地方停下来过</text>';
+    rows.forEach(function(id, i){
+      var idx = secIds.indexOf(id);
+      var c = counts[idx];
+      var si = secInfo[idx];
+      var y = 20 + i * 20;
+      var w = Math.max(3, Math.round(c / maxC * 250));
+      svgA += '<text x="4" y="' + (y + 9) + '" font-size="8" fill="#4a4f57">' + esc(si.num) + ' ' + esc(si.title.slice(0, 10)) + '</text>';
+      svgA += '<rect x="112" y="' + (y + 1) + '" width="' + w + '" height="11" rx="3" fill="#3d5afe" opacity=".82"/>';
+      svgA += '<text x="' + (112 + w + 5) + '" y="' + (y + 10) + '" font-size="8" fill="#3d5afe" font-weight="700">' + c + '</text>';
+    });
+    svgA += '</svg>';
+
+    /* figure B: matched form */
+    var svgB = "";
+    if (cMech >= cCost && cMech >= cGain) {
+      var items = anns.slice(0, 4);
+      svgB = '<svg viewBox="0 0 400 ' + (30 + items.length * 34) + '" role="img" aria-label="机制链：按标注顺序串起的关注点">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">关注路径：你的标注连成了一条机制链</text>';
+      items.forEach(function(x, i){
+        var y = 22 + i * 34;
+        svgB += '<rect x="10" y="' + y + '" width="368" height="26" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/>';
+        svgB += '<text x="18" y="' + (y + 16) + '" font-size="8.5" fill="#0b6357">' + esc(("§" + x.sec.replace("s","") + " · " + x.text).slice(0, 44)) + '</text>';
+        if (i < items.length - 1) svgB += '<line x1="194" y1="' + (y + 26) + '" x2="194" y2="' + (y + 33) + '" stroke="#8a8f98" stroke-width="1"/>';
+      });
+      svgB += '</svg>';
+    } else if (cCost > 0 && cGain > 0) {
+      var pros = anns.filter(function(x){ return score(x.text + (x.note || ""), GAIN) >= score(x.text + (x.note || ""), COST); }).slice(0, 3);
+      var cons = anns.filter(function(x){ return score(x.text + (x.note || ""), COST) > score(x.text + (x.note || ""), GAIN); }).slice(0, 3);
+      var hh = 34 + Math.max(pros.length, cons.length) * 32;
+      svgB = '<svg viewBox="0 0 400 ' + hh + '" role="img" aria-label="取舍天平：标注被自动分成收益与代价两栏">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">取舍天平：你的标注自动分成两栏</text>'
+        + '<rect x="6" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#f1f8f5" stroke="#bcd8d1"/>'
+        + '<rect x="206" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#fdf7ee" stroke="#e8d6ba"/>'
+        + '<text x="14" y="36" font-size="8.5" font-weight="700" fill="#0b6357">它换来了什么</text>'
+        + '<text x="214" y="36" font-size="8.5" font-weight="700" fill="#8a5a10">它付出了什么</text>';
+      pros.forEach(function(x, i){
+        var y = 46 + i * 32;
+        svgB += '<text x="14" y="' + y + '" font-size="8" fill="#48584f">· ' + esc(x.text.slice(0, 17)) + '</text>';
+      });
+      cons.forEach(function(x, i){
+        var y = 46 + i * 32;
+        svgB += '<text x="214" y="' + y + '" font-size="8" fill="#6b5a3a">· ' + esc(x.text.slice(0, 17)) + '</text>';
+      });
+      svgB += '</svg>';
+    } else if (nums.length) {
+      svgB = '<svg viewBox="0 0 400 96" role="img" aria-label="数据摘录">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">你划到的关键数字</text>';
+      nums.forEach(function(nm, i){
+        var x = 6 + (i % 3) * 130, y = 22 + Math.floor(i / 3) * 34;
+        svgB += '<rect x="' + x + '" y="' + y + '" width="122" height="28" rx="6" fill="#fff" stroke="#d9d3c7"/>';
+        svgB += '<text x="' + (x + 61) + '" y="' + (y + 18) + '" font-size="10" font-weight="700" fill="#b4690e" text-anchor="middle">' + esc(nm) + '</text>';
+      });
+      svgB += '</svg>';
+    }
+
+    html += '<div class="figbox sumfig">' + svgA + '<div class="cap">越长的条，说明你在这个章节停留越久、标记越多。</div></div>';
+    if (svgB) html += '<div class="figbox sumfig">' + svgB + '<div class="cap">形式由内容决定：机制偏多 → 路径链；正反都有 → 取舍天平；数字偏多 → 数据卡。</div></div>';
+
+    secIds.forEach(function(id, i){
+      var list = groups[id]; if (!list || !list.length) return;
+      var si = secInfo[i];
+      html += '<div class="sumsec"><h5><span class="n">' + esc(si.num) + '</span>' + esc(si.title) + '<span class="c">' + list.length + ' 条</span></h5><ul>';
+      list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
+        html += '<li class="k' + x.color + '" data-jump="' + esc(x.key) + '">「' + esc(x.text.slice(0, 72)) + (x.text.length > 72 ? "…" : "") + '」'
+          + (x.note ? '<em>' + esc(x.note) + '</em>' : "") + '</li>';
+      });
+      html += '</ul></div>';
+    });
+
+    html += '<div class="sumnote">这是按你的标注自动拼出的摘要，不是全文概括——它只包含你停下来过的地方。点任意一条可跳回原文。</div>';
+    box.innerHTML = html;
+    $$('[data-jump]', box).forEach(function(li){
+      li.addEventListener("click", function(){
+        var k = li.dataset.jump, el = byKey[k];
+        if (!el) return;
+        closePanel();
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActive(k, { force: true, scroll: true });
+      });
+    });
+  }
+
+  /* ---------------- tabs ---------------- */
+  var tabCur = "ana";
+  function switchTab(t){
+    tabCur = t;
+    $("#tabAna").classList.toggle("on", t === "ana");
+    $("#tabAnn").classList.toggle("on", t === "ann");
+    $("#tabSum").classList.toggle("on", t === "sum");
+    cards.classList.toggle("hide", t !== "ana");
+    $("#alist").classList.toggle("on", t === "ann");
+    $("#summary").classList.toggle("on", t === "sum");
+    $("#anchorbar").style.display = t === "ana" ? "flex" : "none";
+    $("#afoot").classList.toggle("hide", t === "ana");
+    $("#exportBtn").textContent = t === "sum" ? "导出摘要 md" : "导出标注 md";
+  }
+  $("#tabAna").addEventListener("click", function(){ switchTab("ana"); });
+  $("#tabAnn").addEventListener("click", function(){ switchTab("ann"); });
+  $("#tabSum").addEventListener("click", function(){ switchTab("sum"); buildSummary(); });
+
+  /* ---------------- panel (mobile) ---------------- */
+  var panel = $("#analysis");
+  function openPanel(){ if (window.innerWidth <= 1220) panel.classList.add("on"); }
+  function closePanel(){ panel.classList.remove("on"); }
+  $("#mobAnaBtn").addEventListener("click", function(){ panel.classList.toggle("on"); });
+  $("#tabClose").addEventListener("click", closePanel);
+  $("#figjump").addEventListener("click", function(){
+    var secCard = cards.querySelector('[data-for="' + secOf(activeKey || "s1-1") + '"]');
+    if (!secCard) return;
+    if (tabCur !== "ana") switchTab("ana");
+    cards.scrollTo({ top: Math.max(0, secCard.offsetTop - cards.offsetTop - 6), behavior: "smooth" });
+    secCard.classList.add("on");
+    setTimeout(function(){
+      var c = cards.querySelector('[data-for="' + activeKey + '"]');
+      if (c && c !== secCard) secCard.classList.remove("on");
+    }, 1600);
+  });
+
+  /* ---------------- follow toggle ---------------- */
+  var fbtn = $("#followBtn");
+  fbtn.addEventListener("click", function(){
+    follow = !follow;
+    fbtn.classList.toggle("off", !follow);
+    toast(follow ? "跟随阅读：开" : "跟随阅读：关");
+    if (follow) pickActive();
+  });
+
+  /* ---------------- expand figure ---------------- */
+  var lb = $("#lightbox");
+  document.addEventListener("click", function(ev){
+    var z = ev.target.closest(".zoom");
+    if (!z) return;
+    var fig = z.closest(".figbox");
+    var svg = fig.querySelector("svg");
+    if (!svg) return;
+    $("#lbBody").innerHTML = svg.outerHTML;
+    var cap = fig.querySelector(".cap");
+    $("#lbCap").textContent = cap ? cap.textContent : "";
+    lb.classList.add("on");
+  });
+  $("#lbClose").addEventListener("click", function(){ lb.classList.remove("on"); });
+  lb.addEventListener("click", function(ev){ if (ev.target === lb) lb.classList.remove("on"); });
+
+  /* ---------------- export ---------------- */
+  $("#exportBtn").addEventListener("click", function(){
+    if (!anns.length) { toast("还没有标注"); return; }
+    var out = [];
+    if (tabCur === "sum") {
+      out.push("# Super-agent 研读摘要", "");
+      out.push("> 基于我在《Super-agent：一种面向持续在线的 Agent 架构》上的标注自动整理（" + anns.length + " 条，其中批注 " + anns.filter(function(x){ return x.note; }).length + " 条）", "");
+      secInfo.forEach(function(si){
+        var list = anns.filter(function(x){ return x.sec === si.id; });
+        if (!list.length) return;
+        out.push("## " + si.num + " " + si.title);
+        list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
+          out.push("- 「" + x.text + "」");
+          if (x.note) out.push("  - **批注**：" + x.note);
+        });
+        out.push("");
+      });
+    } else {
+      out.push("# 我的标注 · Super-agent", "");
+      anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
+        out.push("- **§" + x.sec.replace("s", "") + "** 「" + x.text + "」");
+        if (x.note) out.push("  - 批注：" + x.note);
+      });
+    }
+    var blob = new Blob([out.join("\n")], { type: "text/markdown;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = tabCur === "sum" ? "super-agent-摘要.md" : "super-agent-标注.md";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1200);
+    toast("已导出 md");
+  });
+  $("#clearBtn").addEventListener("click", function(){
+    if (!anns.length) { toast("已经是空的"); return; }
+    if (!confirm("清空全部 " + anns.length + " 条标注？不可恢复。")) return;
+    anns = []; save(); renderMarks(); buildSummary(); toast("已清空");
+  });
+
+  /* ---------------- scroll spy nav ---------------- */
+  function spy(){
+    var y = window.scrollY + 120, cur = secInfo[0];
+    secInfo.forEach(function(s){ if (s.el.offsetTop <= y) cur = s; });
+    $$("#nav a").forEach(function(a){ a.classList.toggle("on", a.dataset.id === cur.id); });
+    if (window.innerWidth <= 1220 && panel.classList.contains("on") && tabCur === "ana" && follow) pickActive();
+  }
+
+  /* ---------------- init ---------------- */
+  renderMarks();
+  buildSummary();
+  switchTab("ana");
+  setActive("s1-1", { scroll: false });
+  spy();
+  window.addEventListener("resize", function(){ if (window.innerWidth > 1220) closePanel(); });
+})();
+</script>
+</body>
+</html>

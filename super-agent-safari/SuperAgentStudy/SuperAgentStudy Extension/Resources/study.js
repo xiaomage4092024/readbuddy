@@ -1,0 +1,2386 @@
+(function(){
+  "use strict";
+  var LS = "sa2_ann_v1";
+  var anns = [], follow = true, activeKey = null, rendered = {};
+  try { var a0 = JSON.parse(localStorage.getItem(LS) || "[]"); if (Array.isArray(a0)) anns = a0; } catch(e){}
+  function save(){ try { localStorage.setItem(LS, JSON.stringify(anns)); } catch(e){} if (libReady) syncLib(); }
+  function $(s, r){ return (r || document).querySelector(s); }
+  function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+  function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+  var toastEl = $("#toast"), toastT;
+  function toast(m){ toastEl.textContent = m; toastEl.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove("on"); }, 1700); }
+
+  /* ---------------- blocks ---------------- */
+  var blocks = [], byKey = {}, orig = {};
+  $$(".art p[data-k], .art li[data-k]").forEach(function(el){
+    var k = el.dataset.k;
+    blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
+  });
+  var secs = $$(".sec, .art");
+
+  /* ---------------- nav ---------------- */
+  var nav = $("#nav");
+  var secInfo = [];
+  buildNav();
+
+  /* ---------------- marks ---------------- */
+  function numOf(id){
+    var w = anns.filter(function(x){ return x.note; }).sort(function(p, q){ return p.ts - q.ts; });
+    for (var i = 0; i < w.length; i++) if (w[i].id === id) return i + 1;
+    return 0;
+  }
+  function makeMark(x){
+    var mk = document.createElement("mark");
+    mk.className = "hl k" + x.color;
+    mk.dataset.aid = x.id;
+    if (x.note) {
+      var sup = document.createElement("sup");
+      sup.className = "an"; sup.textContent = numOf(x.id);
+      mk.appendChild(sup);
+    }
+    return mk;
+  }
+  function wrapRange(el, s, e, x){
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, {
+      acceptNode: function(n){
+        var p = n.parentNode;
+        if (p && p.nodeType === 1 && p.classList && p.classList.contains("an")) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    var segs = [], pos = 0, n;
+    while ((n = walker.nextNode())) { segs.push([n, pos, pos + n.length]); pos += n.length; }
+    for (var i = segs.length - 1; i >= 0; i--) {
+      var node = segs[i][0], ns = segs[i][1], ne = segs[i][2];
+      if (ne <= s || ns >= e) continue;
+      var a = Math.max(s, ns) - ns, b = Math.min(e, ne) - ns;
+      if (a === 0 && b === node.length) {
+        var mk = makeMark(x);
+        node.parentNode.replaceChild(mk, node);
+        mk.appendChild(node);
+      } else {
+        var mid = a > 0 ? node.splitText(a) : node;
+        if (mid.length > b - a) mid.splitText(b - a);
+        var mk2 = makeMark(x);
+        mid.parentNode.replaceChild(mk2, mid);
+        mk2.appendChild(mid);
+      }
+    }
+  }
+  function addNotes(el, k, list){
+    var w = list.filter(function(x){ return x.note; });
+    if (!w.length) return;
+    w.sort(function(p, q){ return p.ts - q.ts; }).forEach(function(x){
+      var d = document.createElement("div");
+      d.className = "ann-note";
+      d.innerHTML = '<span class="i">' + numOf(x.id) + '</span><span class="t"></span><span class="x" data-del="' + x.id + '">×</span>';
+      d.querySelector(".t").textContent = x.note;
+      var next = el.nextSibling;
+      el.parentNode.insertBefore(d, next);
+    });
+  }
+  function clearNotes(){ $$(".ann-note").forEach(function(n){ n.remove(); }); }
+
+  function renderMarks(){
+    Object.keys(rendered).forEach(function(k){ if (byKey[k]) byKey[k].innerHTML = orig[k]; });
+    rendered = {};
+    clearNotes();
+    var g = {};
+    anns.forEach(function(x){ (g[x.key] = g[x.key] || []).push(x); });
+    Object.keys(g).forEach(function(k){
+      var el = byKey[k]; if (!el) return;
+      el.innerHTML = orig[k];
+      g[k].slice().sort(function(p, q){ return q.start - p.start; }).forEach(function(x){
+        wrapRange(el, x.start, x.end, x);
+      });
+      rendered[k] = 1;
+      addNotes(el, k, g[k]);
+    });
+    $("#annCnt").textContent = anns.length;
+    $("#tabAnnCnt").textContent = anns.length;
+    renderAnnList();
+  }
+
+  /* ---------------- active / follow ---------------- */
+  var cards = $("#acards"), anchorTx = $("#anchorTx"), anchorMk = $("#anchorbar .mk");
+  function secOf(k){ return k.split("-")[0]; }
+  function setActive(k, opts){
+    opts = opts || {};
+    if (!k) return;
+    if (activeKey === k && !opts.force) { if (opts.open) openPanel(); return; }
+    activeKey = k;
+    blocks.forEach(function(b){ b.classList.toggle("on", b.dataset.k === k); });
+    var el = byKey[k];
+    anchorMk.textContent = k.replace("s", "").replace("-", "·");
+    if (el) anchorTx.textContent = "「" + el.textContent.trim().slice(0, 90) + "」";
+    var card = cards.querySelector('[data-for="' + k + '"]');
+    if (!card) card = cards.querySelector('[data-for="' + secOf(k) + '"]');
+    $$(".acard", cards).forEach(function(c){ c.classList.remove("on"); });
+    if (card) {
+      card.classList.add("on");
+      if (opts.scroll !== false) {
+        if (tabCur !== "ana") switchTab("ana");
+        var top = card.offsetTop - cards.offsetTop - 6;
+        cards.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
+      }
+    }
+    var secCard = cards.querySelector('[data-for="' + secOf(k) + '"]');
+    var fj = $("#figjump");
+    if (fj) fj.style.display = (secCard && card !== secCard) ? "inline-block" : "none";
+    if (opts.open) openPanel();
+  }
+
+  var ticking = false;
+  function pickActive(){
+    if (libOpen) return;
+    if (!follow || tabCur !== "ana") return;
+    var line = window.innerHeight * 0.34, best = null;
+    for (var i = 0; i < blocks.length; i++) {
+      var r = blocks[i].getBoundingClientRect();
+      if (r.top <= line) best = blocks[i]; else break;
+    }
+    if (best && best.dataset.k !== activeKey) setActive(best.dataset.k, { scroll: true });
+  }
+  window.addEventListener("scroll", function(){
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(function(){ ticking = false; pickActive(); spy(); });
+  }, { passive: true });
+
+  document.addEventListener("click", function(ev){
+    var p = ev.target.closest(".art p[data-k], .art li[data-k]");
+    if (p && !ev.target.closest("mark.hl")) setActive(p.dataset.k, { open: true });
+  });
+
+  /* ---------------- selection -> toolbar + active ---------------- */
+  var selbar = $("#selbar"), notecard = $("#notecard"), pending = null;
+
+  function blockOf(node){
+    var el = node.nodeType === 1 ? node : node.parentElement;
+    while (el && (!el.dataset || !el.dataset.k)) el = el.parentElement;
+    return el;
+  }
+  function offsetIn(block, node, off){
+    var r = document.createRange();
+    r.selectNodeContents(block);
+    try { r.setEnd(node, off); } catch(e){ return 0; }
+    var skip = 0;
+    try { r.cloneContents().querySelectorAll("sup.an").forEach(function(s){ skip += s.textContent.length; }); } catch(e){}
+    return Math.max(0, r.toString().length - skip);
+  }
+  document.addEventListener("mouseup", function(ev){
+    if (ev.target.closest("#selbar") || ev.target.closest("#notecard") || ev.target.closest(".analysis")) return;
+    setTimeout(function(){
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed) { hideBar(); return; }
+      var txt = sel.toString().trim();
+      if (txt.length < 2) { hideBar(); return; }
+      var b1 = blockOf(sel.anchorNode), b2 = blockOf(sel.focusNode);
+      if (!b1 || b1 !== b2) { hideBar(); toast("请在同一段内选择"); return; }
+      var s = offsetIn(b1, sel.anchorNode, sel.anchorOffset);
+      var e = offsetIn(b1, sel.focusNode, sel.focusOffset);
+      if (s > e) { var t = s; s = e; e = t; }
+      if (e - s < 2) { hideBar(); return; }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      pending = { key: b1.dataset.k, start: s, end: e, text: txt, rect: rect };
+      setActive(b1.dataset.k, { scroll: true });
+      showBar(rect);
+    }, 0);
+  });
+  function showBar(rect){
+    selbar.classList.add("show");
+    var w = selbar.offsetWidth;
+    var left = Math.max(w / 2 + 8, Math.min(window.innerWidth - w / 2 - 8, rect.left + rect.width / 2));
+    selbar.style.left = (left + window.scrollX) + "px";
+    selbar.style.top = (rect.top + window.scrollY) + "px";
+  }
+  function hideBar(){ selbar.classList.remove("show"); }
+  document.addEventListener("mousedown", function(ev){
+    if (!ev.target.closest("#selbar") && !ev.target.closest("#notecard")) hideBar();
+  });
+
+  /* ---------------- note editor ---------------- */
+  var editingId = null;
+  function openNote(id, anchor){
+    editingId = id || null;
+    if (id) {
+      var x = anns.filter(function(a){ return a.id === id; })[0];
+      if (!x) return;
+      pending = { key: x.key, start: x.start, end: x.end, text: x.text, rect: anchor || null };
+      $("#ncText").value = x.note || "";
+    } else {
+      if (!pending) return;
+      $("#ncText").value = "";
+    }
+    $("#ncQuote").textContent = pending.text;
+    var r = pending.rect;
+    notecard.classList.add("show");
+    notecard.style.top = ((r ? r.bottom + window.scrollY + 10 : window.scrollY + 120)) + "px";
+    var left = r ? r.left + Math.min(r.width / 2, 150) : window.innerWidth / 2;
+    left = Math.max(150, Math.min(window.innerWidth - 150, left));
+    notecard.style.left = (left + window.scrollX) + "px";
+    setTimeout(function(){ $("#ncText").focus(); }, 50);
+  }
+  function closeNote(){ notecard.classList.remove("show"); editingId = null; }
+  $("#ncCancel").addEventListener("click", closeNote);
+  $("#ncSave").addEventListener("click", function(){
+    var v = $("#ncText").value.trim();
+    if (editingId) {
+      anns.forEach(function(a){ if (a.id === editingId) a.note = v; });
+      save(); renderMarks(); buildSummary(); toast("批注已更新");
+    } else addAnn("1", v);
+    closeNote(); hideBar();
+    var s = window.getSelection(); if (s) s.removeAllRanges();
+  });
+  $("#ncText").addEventListener("keydown", function(ev){
+    if ((ev.metaKey || ev.ctrlKey) && ev.key === "Enter") { ev.preventDefault(); $("#ncSave").click(); }
+  });
+  selbar.addEventListener("click", function(ev){
+    var b = ev.target.closest("button"); if (!b || !pending) return;
+    if (b.dataset.k === "note") { openNote(null); return; }
+    if (b.dataset.k === "recall") {
+      openRecall({ key: pending.key, start: pending.start, end: pending.end, text: pending.text });
+      hideBar();
+      return;
+    }
+    addAnn(b.dataset.k, ""); hideBar();
+  });
+  function addAnn(color, note, ref, sel){
+    var s0 = sel || pending;
+    anns.push({
+      id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
+      key: s0.key, start: s0.start, end: s0.end, text: s0.text,
+      color: color, note: note || "", ts: Date.now(), sec: secOf(s0.key), ref: ref || null,
+      tags: keywords(s0.text + " " + (note || "") + " " + (secTitleOf(s0.key) || ""), 4)
+    });
+    save(); renderMarks(); buildSummary();
+    toast(note ? "批注已保存" : "已划线");
+  }
+
+  document.addEventListener("click", function(ev){
+    var del = ev.target.closest("[data-del]");
+    if (del) {
+      var id = del.dataset.del;
+      anns = anns.filter(function(a){ return a.id !== id; });
+      save(); renderMarks(); buildSummary(); toast("已删除");
+      return;
+    }
+    var mk = ev.target.closest("mark.hl");
+    if (mk && mk.dataset.aid) {
+      var x = anns.filter(function(a){ return a.id === mk.dataset.aid; })[0];
+      if (x) { setActive(x.key, { scroll: true }); openNote(x.id, mk.getBoundingClientRect()); }
+    }
+  });
+
+  /* ---------------- annotation list ---------------- */
+  function renderAnnList(){
+    var box = $("#alist");
+    if (!anns.length) {
+      box.innerHTML = '<div class="empty">还没有标注。<br>选中正文一句话，划线或写批注，<br>它们会汇总在这里，并进入「摘要」。</div>';
+      return;
+    }
+    box.innerHTML = "";
+    anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
+      var secEl = document.getElementById(x.sec);
+      var nm = secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "";
+      var d = document.createElement("div");
+      d.className = "aitem";
+      d.innerHTML = '<div class="st">' + esc(nm) + ' · ¶' + esc(x.key.replace("s", "").replace("-", "·"))
+        + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》' + esc(x.ref.para || "") + '</span>' : '') + '</div>'
+        + '<div class="qtx">「' + esc(x.text) + '」</div>'
+        + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
+        + '<span class="del" data-del="' + x.id + '">×</span>';
+      d.addEventListener("click", function(ev){
+        if (ev.target.dataset.del) return;
+        var el = byKey[x.key];
+        if (!el) return;
+        closePanel();
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActive(x.key, { force: true, scroll: true });
+        var mk = el.querySelector('mark[data-aid="' + x.id + '"]');
+        if (mk) {
+          mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px";
+          setTimeout(function(){ mk.style.outline = "none"; }, 1400);
+        }
+      });
+      box.appendChild(d);
+    });
+  }
+
+  /* ---------------- summary ---------------- */
+  var COST = ["代价","但","然而","瓶颈","风险","隐患","问题","牺牲","难以","泄露","攻击","限制","长尾","过高","遗漏","不足","崩"];
+  var GAIN = ["提升","节省","更快","降低","减少","稳定","避免","复用","收敛","高效","下降","缓解","保障","自愈"];
+  var MECH = ["机制","实现","通过","采用","构成","结构","链路","层","策略","订阅","批注","注入","召回"];
+  var DATUM = /([0-9]+(\.[0-9]+)?\s*(分钟|秒|条|万|%|词|次|个|倍))/g;
+
+  function score(text, arr){ var n = 0; arr.forEach(function(w){ if (text.indexOf(w) >= 0) n++; }); return n; }
+
+  function buildSummary(){
+    var box = $("#summary");
+    if (!anns.length) {
+      box.innerHTML = '<div class="sumempty">读完全文后，这里会自动把你的划线、批注整理成摘要。<br><br>现在还没有标注——先在中间正文里选中一句话试试。</div>';
+      return;
+    }
+    var groups = {};
+    anns.forEach(function(x){ (groups[x.sec] = groups[x.sec] || []).push(x); });
+    var secIds = secInfo.map(function(s){ return s.id; });
+    var counts = secIds.map(function(id){ return (groups[id] || []).length; });
+    var total = anns.length, notes = anns.filter(function(x){ return x.note; }).length;
+
+    var allText = anns.map(function(x){ return x.text + " " + (x.note || ""); }).join(" ");
+    var cCost = score(allText, COST), cGain = score(allText, GAIN), cMech = score(allText, MECH);
+    var nums = (allText.match(DATUM) || []).slice(0, 6);
+
+    var kcnt = {}, klist = [];
+    lib.filter(function(x){ return x.doc === curDoc.id; }).forEach(function(x){
+      (x.tags || []).forEach(function(t){ kcnt[t] = (kcnt[t] || 0) + 1; });
+    });
+    klist = Object.keys(kcnt).sort(function(a, b){ return kcnt[b] - kcnt[a]; }).slice(0, 8);
+
+    var html = '<div class="sumhead"><h4>我的研读摘要</h4>'
+      + '<div class="meta">共 <b>' + total + '</b> 条标注（其中 ' + notes + ' 条批注）· 覆盖 ' + counts.filter(function(c){ return c > 0; }).length + ' 个章节<br>'
+      + '图示由标注内容自动匹配：' + (cCost >= cGain ? "偏「代价/风险」视角" : "偏「收益/机制」视角") + '</div></div>';
+
+    /* figure A: distribution */
+    var rows = secIds.filter(function(id, i){ return counts[i] > 0; });
+    var maxC = Math.max.apply(null, counts.concat([1]));
+    var H = 20 + rows.length * 20;
+    var svgA = '<svg viewBox="0 0 400 ' + (H + 14) + '" role="img" aria-label="按章节的标注分布">';
+    svgA += '<text x="4" y="11" font-size="8.5" font-weight="700" fill="#8a8f98">标注分布：你在哪些地方停下来过</text>';
+    rows.forEach(function(id, i){
+      var idx = secIds.indexOf(id);
+      var c = counts[idx];
+      var si = secInfo[idx];
+      var y = 20 + i * 20;
+      var w = Math.max(3, Math.round(c / maxC * 250));
+      svgA += '<text x="4" y="' + (y + 9) + '" font-size="8" fill="#4a4f57">' + esc(si.num) + ' ' + esc(si.title.slice(0, 10)) + '</text>';
+      svgA += '<rect x="112" y="' + (y + 1) + '" width="' + w + '" height="11" rx="3" fill="#3d5afe" opacity=".82"/>';
+      svgA += '<text x="' + (112 + w + 5) + '" y="' + (y + 10) + '" font-size="8" fill="#3d5afe" font-weight="700">' + c + '</text>';
+    });
+    svgA += '</svg>';
+
+    /* figure B: matched form */
+    var svgB = "";
+    if (cMech >= cCost && cMech >= cGain) {
+      var items = anns.slice(0, 4);
+      svgB = '<svg viewBox="0 0 400 ' + (30 + items.length * 34) + '" role="img" aria-label="机制链：按标注顺序串起的关注点">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">关注路径：你的标注连成了一条机制链</text>';
+      items.forEach(function(x, i){
+        var y = 22 + i * 34;
+        svgB += '<rect x="10" y="' + y + '" width="368" height="26" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/>';
+        svgB += '<text x="18" y="' + (y + 16) + '" font-size="8.5" fill="#0b6357">' + esc(("§" + x.sec.replace("s","") + " · " + x.text).slice(0, 44)) + '</text>';
+        if (i < items.length - 1) svgB += '<line x1="194" y1="' + (y + 26) + '" x2="194" y2="' + (y + 33) + '" stroke="#8a8f98" stroke-width="1"/>';
+      });
+      svgB += '</svg>';
+    } else if (cCost > 0 && cGain > 0) {
+      var pros = anns.filter(function(x){ return score(x.text + (x.note || ""), GAIN) >= score(x.text + (x.note || ""), COST); }).slice(0, 3);
+      var cons = anns.filter(function(x){ return score(x.text + (x.note || ""), COST) > score(x.text + (x.note || ""), GAIN); }).slice(0, 3);
+      var hh = 34 + Math.max(pros.length, cons.length) * 32;
+      svgB = '<svg viewBox="0 0 400 ' + hh + '" role="img" aria-label="取舍天平：标注被自动分成收益与代价两栏">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">取舍天平：你的标注自动分成两栏</text>'
+        + '<rect x="6" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#f1f8f5" stroke="#bcd8d1"/>'
+        + '<rect x="206" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#fdf7ee" stroke="#e8d6ba"/>'
+        + '<text x="14" y="36" font-size="8.5" font-weight="700" fill="#0b6357">它换来了什么</text>'
+        + '<text x="214" y="36" font-size="8.5" font-weight="700" fill="#8a5a10">它付出了什么</text>';
+      pros.forEach(function(x, i){
+        var y = 46 + i * 32;
+        svgB += '<text x="14" y="' + y + '" font-size="8" fill="#48584f">· ' + esc(x.text.slice(0, 17)) + '</text>';
+      });
+      cons.forEach(function(x, i){
+        var y = 46 + i * 32;
+        svgB += '<text x="214" y="' + y + '" font-size="8" fill="#6b5a3a">· ' + esc(x.text.slice(0, 17)) + '</text>';
+      });
+      svgB += '</svg>';
+    } else if (nums.length) {
+      svgB = '<svg viewBox="0 0 400 96" role="img" aria-label="数据摘录">'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">你划到的关键数字</text>';
+      nums.forEach(function(nm, i){
+        var x = 6 + (i % 3) * 130, y = 22 + Math.floor(i / 3) * 34;
+        svgB += '<rect x="' + x + '" y="' + y + '" width="122" height="28" rx="6" fill="#fff" stroke="#d9d3c7"/>';
+        svgB += '<text x="' + (x + 61) + '" y="' + (y + 18) + '" font-size="10" font-weight="700" fill="#b4690e" text-anchor="middle">' + esc(nm) + '</text>';
+      });
+      svgB += '</svg>';
+    }
+
+    if (klist.length) {
+      html += '<div class="sumkw"><b class="h">关键词</b>' + klist.map(function(t){
+        return '<span class="kw" data-kwjump="' + esc(t) + '">#' + esc(t) + ' <b>' + kcnt[t] + '</b></span>';
+      }).join("") + '</div>';
+    }
+
+    html += '<div class="figbox sumfig">' + svgA + '<div class="cap">越长的条，说明你在这个章节停留越久、标记越多。</div></div>';
+    if (svgB) html += '<div class="figbox sumfig">' + svgB + '<div class="cap">形式由内容决定：机制偏多 → 路径链；正反都有 → 取舍天平；数字偏多 → 数据卡。</div></div>';
+
+    secIds.forEach(function(id, i){
+      var list = groups[id]; if (!list || !list.length) return;
+      var si = secInfo[i];
+      html += '<div class="sumsec"><h5><span class="n">' + esc(si.num) + '</span>' + esc(si.title) + '<span class="c">' + list.length + ' 条</span></h5><ul>';
+      list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
+        html += '<li class="k' + x.color + '" data-jump="' + esc(x.key) + '">「' + esc(x.text.slice(0, 72)) + (x.text.length > 72 ? "…" : "") + '」'
+          + (x.note ? '<em>' + esc(x.note) + '</em>' : "") + '</li>';
+      });
+      html += '</ul></div>';
+    });
+
+    html += '<div class="sumnote">这是按你的标注自动拼出的摘要，不是全文概括——它只包含你停下来过的地方。点任意一条可跳回原文。</div>';
+    box.innerHTML = html;
+    $$('[data-kwjump]', box).forEach(function(el){
+      el.addEventListener("click", function(){
+        if (!libOpen) openRecall(null);
+        rQ = "#" + el.dataset.kwjump;
+        $("#rInput").value = rQ;
+        rGroup = "none";
+        $$(".rrow .rchip[data-group]").forEach(function(x){ x.classList.toggle("on", x.dataset.group === "none"); });
+        renderList();
+      });
+    });
+    $$('[data-jump]', box).forEach(function(li){
+      li.addEventListener("click", function(){
+        var k = li.dataset.jump, el = byKey[k];
+        if (!el) return;
+        closePanel();
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActive(k, { force: true, scroll: true });
+      });
+    });
+  }
+
+  /* ---------------- tabs ---------------- */
+  var tabCur = "ana";
+  function switchTab(t){
+    tabCur = t;
+    $("#tabAna").classList.toggle("on", t === "ana");
+    $("#tabAnn").classList.toggle("on", t === "ann");
+    $("#tabSum").classList.toggle("on", t === "sum");
+    cards.classList.toggle("hide", t !== "ana");
+    $("#alist").classList.toggle("on", t === "ann");
+    $("#summary").classList.toggle("on", t === "sum");
+    $("#anchorbar").style.display = t === "ana" ? "flex" : "none";
+    $("#afoot").classList.toggle("hide", t === "ana");
+    $("#exportBtn").textContent = t === "sum" ? "导出摘要 md" : "导出标注 md";
+  }
+  $("#tabAna").addEventListener("click", function(){ switchTab("ana"); });
+  $("#tabAnn").addEventListener("click", function(){ switchTab("ann"); });
+  $("#tabSum").addEventListener("click", function(){ switchTab("sum"); buildSummary(); });
+
+  /* ---------------- panel (mobile) ---------------- */
+  var panel = $("#analysis");
+  function openPanel(){ if (libOpen) return; if (window.innerWidth <= 1220) panel.classList.add("on"); }
+  function closePanel(){ panel.classList.remove("on"); }
+  $("#mobAnaBtn").addEventListener("click", function(){ panel.classList.toggle("on"); });
+  $("#tabClose").addEventListener("click", closePanel);
+  $("#figjump").addEventListener("click", function(){
+    var secCard = cards.querySelector('[data-for="' + secOf(activeKey || "s1-1") + '"]');
+    if (!secCard) return;
+    if (tabCur !== "ana") switchTab("ana");
+    cards.scrollTo({ top: Math.max(0, secCard.offsetTop - cards.offsetTop - 6), behavior: "smooth" });
+    secCard.classList.add("on");
+    setTimeout(function(){
+      var c = cards.querySelector('[data-for="' + activeKey + '"]');
+      if (c && c !== secCard) secCard.classList.remove("on");
+    }, 1600);
+  });
+
+  /* ---------------- follow toggle ---------------- */
+  var fbtn = $("#followBtn");
+  fbtn.addEventListener("click", function(){
+    follow = !follow;
+    fbtn.classList.toggle("off", !follow);
+    toast(follow ? "跟随阅读：开" : "跟随阅读：关");
+    if (follow) pickActive();
+  });
+
+  /* ---------------- expand figure ---------------- */
+  var lb = $("#lightbox");
+  document.addEventListener("click", function(ev){
+    var z = ev.target.closest(".zoom");
+    if (!z) return;
+    var fig = z.closest(".figbox");
+    var svg = fig.querySelector("svg");
+    if (!svg) return;
+    $("#lbBody").innerHTML = svg.outerHTML;
+    var cap = fig.querySelector(".cap");
+    $("#lbCap").textContent = cap ? cap.textContent : "";
+    lb.classList.add("on");
+  });
+  $("#lbClose").addEventListener("click", function(){ lb.classList.remove("on"); });
+  lb.addEventListener("click", function(ev){ if (ev.target === lb) lb.classList.remove("on"); });
+
+  /* ---------------- export ---------------- */
+  $("#exportBtn").addEventListener("click", function(){
+    if (!anns.length) { toast("还没有标注"); return; }
+    var out = [];
+    if (tabCur === "sum") {
+      out.push("# Super-agent 研读摘要", "");
+      out.push("> 基于我在《Super-agent：一种面向持续在线的 Agent 架构》上的标注自动整理（" + anns.length + " 条，其中批注 " + anns.filter(function(x){ return x.note; }).length + " 条）", "");
+      secInfo.forEach(function(si){
+        var list = anns.filter(function(x){ return x.sec === si.id; });
+        if (!list.length) return;
+        out.push("## " + si.num + " " + si.title);
+        list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
+          out.push("- 「" + x.text + "」");
+          if (x.note) out.push("  - **批注**：" + x.note);
+        });
+        out.push("");
+      });
+    } else {
+      out.push("# 我的标注 · Super-agent", "");
+      anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
+        out.push("- **§" + x.sec.replace("s", "") + "** 「" + x.text + "」");
+        if (x.note) out.push("  - 批注：" + x.note);
+        if (x.ref) out.push("  - 对照出处：" + x.ref.docTitle + " " + (x.ref.para || "") + " 「" + x.ref.quote.slice(0, 40) + "」");
+      });
+    }
+    var blob = new Blob([out.join("\n")], { type: "text/markdown;charset=utf-8" });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement("a");
+    a.href = url;
+    a.download = tabCur === "sum" ? "super-agent-摘要.md" : "super-agent-标注.md";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 1200);
+    toast("已导出 md");
+  });
+  $("#clearBtn").addEventListener("click", function(){
+    if (!anns.length) { toast("已经是空的"); return; }
+    if (!confirm("清空全部 " + anns.length + " 条标注？不可恢复。")) return;
+    anns = []; save(); renderMarks(); buildSummary(); toast("已清空");
+  });
+
+  /* ---------------- scroll spy nav ---------------- */
+  function spy(){
+    var y = window.scrollY + 120, cur = secInfo[0];
+    secInfo.forEach(function(s){ if (s.el.offsetTop <= y) cur = s; });
+    $$("#nav .tsec").forEach(function(a){ a.classList.toggle("on", a.dataset.id === cur.id); });
+    $$("#nav .navsubs").forEach(function(b){ b.classList.toggle("open", b.dataset.for === cur.id); });
+    if (window.innerWidth <= 1220 && panel.classList.contains("on") && tabCur === "ana" && follow) pickActive();
+  }
+
+  /* ============================================================
+     回查 · 标注库（跨文档）＋ 对照分析
+     ============================================================ */
+  var DOC = {
+    id: "sa-superagent",
+    title: "Super-agent 研读台",
+    url: (location.href || "").split("#")[0],
+    author: "DeepSeek Harness 团队",
+    org: "DeepSeek 产品部"
+  };
+  var LIB_KEY = "wb_annolib_v1", CMP_KEY = "wb_annocmp_v1";
+  var DOCIDX = [
+    { t: "deepseek harness.papers", k: "link", s: "我的资料库", u: "https://www.workbuddy.cn/space/d/9pVftPf7wqPaiz93z31R3m" },
+    { t: "super-agent-study", k: "web", s: "我的资料库", u: "https://www.workbuddy.cn/space/d/nWWSMVm5GZcS2BCCrc4Qv6" },
+    { t: "😁🤖和 Agent 一起用资料库", k: "doc", s: "我的资料库", u: "https://www.workbuddy.cn/space/d/jyXu4ZMcdiD1eYeVcyXEW2" },
+    { t: "资料库新手教程.html", k: "web", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/guTORrnry3ajlXZ275LEgI" },
+    { t: "😁🤖一分钟玩转资料库", k: "doc", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/af5ArEWGR0c0JRIUYkTyr7" },
+    { t: "WorkBuddy 资料库介绍", k: "web", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/o0KWYeynteVv06UnAZqIFm" },
+    { t: "💗使用资料库搭建个人和团队工作台", k: "doc", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/MFIIY4nQkybtYnVL0W7SIt" },
+    { t: "孙北北面包店同款-如何用资料库打造超级团队", k: "folder", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/DZmnLyzRuyKYvnfHD5WniJ" },
+    { t: "WorkBuddy 实践案例与客户指南", k: "web", s: "资料库的 100 种用法", u: "https://www.workbuddy.cn/space/d/ZljbYQzFpALFLcPwKPlct1" }
+  ];
+
+  var lib = [], cmps = [], libReady = false;
+  var libOpen = false, cmpOpen = false, curSel = null, curItem = null;
+  var rScope = "all", rSort = "rel", rQ = "", rGroup = "none";
+  var layMode = jload("wb_cmplay", "row");
+  if (layMode !== "cols") layMode = "row";
+
+  var drawer = $("#recall"), rbody = $("#rbody"), rcmp = $("#rcmp"), rcurQ = $("#rcurQ");
+
+  function jload(k, d){ try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch(e){ return d; } }
+  function jsave(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+  function pad2(n){ return (n < 10 ? "0" : "") + n; }
+  function fmtDate(ts){ var d = new Date(ts); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+  function ago(ts){
+    var d = new Date(ts), n = new Date();
+    var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    var n0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
+    var days = Math.round((n0 - d0) / 86400000);
+    if (days <= 0) return "今天 " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    if (days === 1) return "昨天";
+    if (days < 7) return days + " 天前";
+    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+  }
+  function paraOf(k){ return "¶" + String(k || "").replace(/^s/, "").replace("-", "·"); }
+  function markColor(c){ return c === "2" ? "#ffd3da" : (c === "3" ? "#c9e7ff" : "#ffe9a3"); }
+
+  /* ---------------- keywords ---------------- */
+  var STOP = ("的 了 和 是 在 也 就 都 而 及 与 或 等 这 那 我 你 他 它 我们 你们 他们 一个 一种 一些 这个 那个 这些 那些 " +
+    "什么 怎么 为什么 因为 所以 但是 如果 虽然 可以 能够 需要 必须 应该 已经 正在 没有 不是 就是 还是 而是 以及 并且 而且 " +
+    "或者 从而 因此 然而 由于 对于 关于 通过 进行 使得 这种 那样 这样 自己 现在 时候 问题 其中 同时 之后 之前 之间 不同 " +
+    "相同 非常 很多 每个 各种 一方面 另一方面 也就是说 也就是 实际上 事实上 并不 不会 可能 一般 通常 始终 直接 全部 所有 之后 之前 里面").split(" ");
+  var STOPM = {}; STOP.forEach(function(w){ STOPM[w] = 1; });
+  var BAD = "的了和是在与及或就都而也有被把让从对为以等这那其之并但却很更最将会能可要想你我们一个种些";
+
+  function cjkRuns(s){
+    var out = [], cur = "", i, c;
+    for (i = 0; i < s.length; i++) {
+      c = s.charAt(i);
+      if (/[\u4e00-\u9fa5]/.test(c)) cur += c;
+      else { if (cur) { out.push(cur); cur = ""; } }
+    }
+    if (cur) out.push(cur);
+    return out;
+  }
+
+  /* 术语表：从全文里统计反复出现的 2~4 字片段，作为「这篇自己的词」 */
+  var TERMS = [];
+  function buildTerms(){
+    var txt = "", i;
+    for (i = 0; i < blocks.length; i++) txt += (blocks[i].textContent || "") + "。";
+    var runs = cjkRuns(txt), df = {}, len, w, seen;
+    runs.forEach(function(run){
+      seen = {};
+      for (len = 2; len <= 4; len++)
+        for (i = 0; i + len <= run.length; i++) {
+          w = run.substr(i, len);
+          if (STOPM[w]) continue;
+          if (BAD.indexOf(w.charAt(0)) >= 0 || BAD.indexOf(w.charAt(w.length - 1)) >= 0) continue;
+          seen[w] = 1;
+        }
+      Object.keys(seen).forEach(function(x){ df[x] = (df[x] || 0) + 1; });
+    });
+    var lat = txt.match(/[A-Za-z][A-Za-z\-]{2,}/g) || [], lc = {};
+    lat.forEach(function(x){ if (!/^(the|and|for|with|that|this|from|are|was|not|but|can|has|have|its)$/i.test(x)) lc[x] = (lc[x] || 0) + 1; });
+    var allW = Object.keys(df);
+    /* 碎片判定：若存在多一个字、且同样高频的长词，短词多半是切断的半个词 */
+    function isFrag(w){
+      var d = df[w], i, x;
+      for (i = 0; i < allW.length; i++) {
+        x = allW[i];
+        if (x.length !== w.length + 1) continue;
+        if (x.indexOf(w) < 0) continue;
+        if (df[x] >= d * 0.8) return true;
+      }
+      return false;
+    }
+    var arr = allW.filter(function(x){ return !isFrag(x); })
+      .map(function(x){ return { w: x, d: df[x], s: df[x] * (1 + 0.38 * x.length) }; });
+    Object.keys(lc).forEach(function(x){ if (lc[x] >= 2) arr.push({ w: x, d: lc[x], s: lc[x] * 2.2 }); });
+    arr.sort(function(p, q){ return q.s - p.s; });
+    var out = [];
+    for (i = 0; i < arr.length && out.length < 60; i++) {
+      if (arr[i].d < 2) break;
+      var skip = false;
+      for (var j = 0; j < out.length; j++) {
+        if (out[j].indexOf(arr[i].w) >= 0 || arr[i].w.indexOf(out[j]) >= 0) { skip = true; break; }
+      }
+      if (!skip) out.push(arr[i].w);
+    }
+    TERMS = out;
+  }
+
+  function commonLen(a, b){
+    var best = 0, i, j, k;
+    for (i = 0; i < a.length; i++) {
+      for (j = 0; j < b.length; j++) {
+        k = 0;
+        while (i + k < a.length && j + k < b.length && a.charAt(i + k) === b.charAt(j + k)) k++;
+        if (k > best) best = k;
+      }
+    }
+    return best;
+  }
+
+  function commonLen(a, b){
+    var best = 0, i, j, k;
+    for (i = 0; i < a.length; i++) {
+      for (j = 0; j < b.length; j++) {
+        k = 0;
+        while (i + k < a.length && j + k < b.length && a.charAt(i + k) === b.charAt(j + k)) k++;
+        if (k > best) best = k;
+      }
+    }
+    return best;
+  }
+
+  /* 兜底候选必须贴近术语表，避免切出「双层架」这种碎片 */
+  function nearTerm(w){
+    if (!TERMS.length) return w.length >= 4;
+    for (var i = 0; i < TERMS.length; i++) {
+      if (commonLen(w, TERMS[i]) >= 3) return true;
+    }
+    return false;
+  }
+
+  function grams(text, n){
+    var src = String(text || ""), out = [], runs = cjkRuns(src), r, run, L, mask, k, pick, len, q, best, bi, bl, free, w2;
+    for (r = 0; r < runs.length && out.length < n; r++) {
+      run = runs[r]; L = run.length; mask = [];
+      for (k = 0; k < L; k++) mask.push(0);
+      for (pick = 0; pick < 2 && out.length < n; pick++) {
+        var tb = "", tbi = 0, tbl = 0, fb = "", fbi = 0, fbl = 0;
+        for (len = 4; len >= 2 && !tb; len--)
+          for (k = 0; k + len <= L; k++) {
+            free = 1;
+            for (q = 0; q < len; q++) if (mask[k + q]) { free = 0; break; }
+            if (!free) continue;
+            w2 = run.substr(k, len);
+            if (STOPM[w2]) continue;
+            if (BAD.indexOf(w2.charAt(0)) >= 0 || BAD.indexOf(w2.charAt(w2.length - 1)) >= 0) continue;
+            if (TERMS.indexOf(w2) >= 0) { tb = w2; tbi = k; tbl = len; break; }
+            if (!fb && len === 4 && nearTerm(w2)) { fb = w2; fbi = k; fbl = len; }
+          }
+        best = tb || fb; bi = tb ? tbi : fbi; bl = tb ? tbl : fbl;
+        if (!best) break;
+        for (q = 0; q < bl; q++) mask[bi + q] = 1;
+        if (out.indexOf(best) < 0) out.push(best);
+      }
+    }
+    return out;
+  }
+
+  function keywords(text, n){
+    n = n || 3;
+    var src = String(text || ""), out = [], i;
+    for (i = 0; i < TERMS.length && out.length < n; i++) {
+      if (src.indexOf(TERMS[i]) >= 0) out.push(TERMS[i]);
+    }
+    if (!out.length) {
+      var g = grams(src, n);
+      for (i = 0; i < g.length && out.length < n; i++) if (out.indexOf(g[i]) < 0) out.push(g[i]);
+    }
+    out = out.filter(function(w){
+      return !out.some(function(x){ return x.length > w.length && x.indexOf(w) >= 0; });
+    });
+    return out.slice(0, n);
+  }
+
+  function ovCount(a, b){
+    var ka = keywords(a, 6), kb = keywords(b, 6), n = 0;
+    for (var i = 0; i < ka.length; i++) if (kb.indexOf(ka[i]) >= 0) n++;
+    return n;
+  }
+
+  /* ---------------- library ---------------- */
+  function syncLib(){
+    if (!libReady) return;
+    var cd = curDoc || DOC;
+    lib = lib.filter(function(x){ return x.doc !== cd.id; });
+    anns.filter(function(a){ return inCur(a); }).forEach(function(a){
+      lib.push({
+        id: cd.id + ":" + a.id, doc: cd.id, docTitle: cd.title, docUrl: cd.url || "",
+        docAuthor: cd.local ? "我" : DOC.author, docOrg: cd.local ? "本地文档" : DOC.org,
+        key: a.key, para: paraOf(a.key), quote: a.text, note: a.note || "",
+        color: a.color, ts: a.ts,
+        tags: (a.tags && a.tags.length) ? a.tags : keywords(a.text + " " + (a.note || "") + " " + secTitleOf(a.key), 4),
+        ref: a.ref || null
+      });
+    });
+    lib.sort(function(p, q){ return q.ts - p.ts; });
+    jsave(LIB_KEY, lib.slice(0, 900));
+  }
+
+  function relScore(it, q, selT){
+    var s = 0, ql = q.toLowerCase();
+    if (q) {
+      if (it.quote.toLowerCase().indexOf(ql) >= 0) s += 8;
+      if ((it.note || "").toLowerCase().indexOf(ql) >= 0) s += 5;
+      if (it.docTitle.toLowerCase().indexOf(ql) >= 0) s += 3;
+      if ((it.docAuthor || "").indexOf(q) >= 0) s += 3;
+      if ((it.docOrg || "").indexOf(q) >= 0) s += 3;
+      if ((it.tags || []).some(function(t){ return t.toLowerCase().indexOf(ql) >= 0; })) s += 4;
+      if (it.para.indexOf(q) >= 0) s += 2;
+    }
+    if (selT) {
+      var ov = ovCount(it.quote + " " + (it.note || ""), selT);
+      it._ov = ov; s += ov * 2.6;
+    }
+    return s;
+  }
+
+  function itemHTML(it){
+    var rel = it._ov ? Math.min(96, 38 + it._ov * 15) : 0;
+    var tags = (it.tags || []).slice(0, 3).map(function(t){
+      return '<span data-tag="' + esc(t) + '">#' + esc(t) + '</span>';
+    }).join("");
+    return '<div class="rit" data-id="' + esc(it.id) + '">'
+      + '<div class="rtop"><span class="rdoc">' + esc(it.docTitle) + '</span>'
+      + '<span class="rpara">' + esc(it.para) + '</span>'
+      + (it.ref ? '<span class="rref">↺ 带出处</span>' : "")
+      + (rel ? '<span class="rrel">' + rel + '% 相关</span>' : "")
+      + '<span class="rtime">' + esc(ago(it.ts)) + '</span></div>'
+      + '<div class="rq" style="border-left-color:' + markColor(it.color) + '">「' + esc(it.quote) + '」</div>'
+      + (it.note ? '<div class="rn">' + esc(it.note) + '</div>' : "")
+      + (tags ? '<div class="rtags">' + tags + '</div>' : "")
+      + '<div class="ract"><button data-cmp="' + esc(it.id) + '">与当前句对照</button>'
+      + '<button data-loc="' + esc(it.id) + '">定位</button></div>'
+      + '</div>';
+  }
+
+  function groupRender(items){
+    if (rGroup === "none") return items.map(itemHTML).join("");
+    if (rGroup === "kw") {
+      var kg = {}, ko = [];
+      items.forEach(function(it){
+        var t = (it.tags && it.tags[0]) || "未归类";
+        if (!kg[t]) { kg[t] = []; ko.push(t); }
+        kg[t].push(it);
+      });
+      ko.sort(function(a, b){ return kg[b].length - kg[a].length; });
+      return ko.map(function(t){
+        var dn = {};
+        kg[t].forEach(function(x){ dn[x.doc] = 1; });
+        return '<div class="rgroup">#' + esc(t) + '<span>' + kg[t].length + ' 条 · ' + Object.keys(dn).length + ' 篇</span></div>'
+          + kg[t].map(itemHTML).join("");
+      }).join("");
+    }
+    var g = {}, order = [];
+    items.forEach(function(it){
+      var k = rGroup === "doc" ? it.docTitle
+        : ((it.docOrg || "未标注机构") + (it.docAuthor ? " · " + it.docAuthor : ""));
+      if (!g[k]) { g[k] = []; order.push(k); }
+      g[k].push(it);
+    });
+    return order.map(function(k){
+      return '<div class="rgroup">' + esc(k) + '<span>' + g[k].length + ' 条</span></div>'
+        + g[k].map(itemHTML).join("");
+    }).join("");
+  }
+
+  function docHTML(d){
+    var kk = d.k === "link" ? "链" : (d.k === "folder" ? "夹" : (d.k === "doc" ? "文" : "页"));
+    return '<div class="rdoc-card" data-url="' + esc(d.u) + '">'
+      + '<span class="k ' + esc(d.k) + '">' + kk + '</span>'
+      + '<div class="t">' + esc(d.t) + '</div>'
+      + '<span class="s">' + esc(d.s) + '</span>'
+      + '<span class="go">打开 ↗</span></div>';
+  }
+
+  function importHTML(){
+    return '<div class="rimp">'
+      + '<div class="h">导入历史标注 <span>别的文章里的标注，粘进来就进入这个库</span></div>'
+      + '<input id="impDoc" placeholder="文档名，例如《Agent 系统设计笔记》">'
+      + '<textarea id="impText" placeholder="每行一条，格式随意：&#10;「原文句子」批注：我的想法&#10;也支持 JSON 数组"></textarea>'
+      + '<div class="row"><span class="h2">只存本机浏览器</span><button id="impGo">导入</button></div>'
+      + '</div>';
+  }
+
+  /* ---------------- 关键词索引（回查的抓手） ---------------- */
+  var TAGIDX = { tags: [], byKw: {}, docs: 0 };
+
+  function secTitleOf(key){
+    var id = String(key || "").split("-")[0];
+    for (var i = 0; i < secInfo.length; i++) if (secInfo[i].id === id) return secInfo[i].title;
+    return "";
+  }
+
+  function cleanTags(list){
+    var out = [];
+    (list || []).forEach(function(t){
+      t = String(t || "").trim();
+      if (!t || t.length < 2 || /^\d+$/.test(t)) return;
+      for (var i = 0; i < out.length; i++) {
+        if (out[i] === t || out[i].indexOf(t) >= 0 || t.indexOf(out[i]) >= 0) return;
+      }
+      out.push(t);
+    });
+    return out.slice(0, 5);
+  }
+
+  function buildTagIndex(){
+    var map = {}, docSet = {};
+    lib.forEach(function(it){
+      if (!it.tags || !it.tags.length) {
+        it.tags = keywords((it.quote || "") + " " + (it.note || ""), 4);
+      }
+      it.tags = cleanTags(it.tags);
+      it.tags.forEach(function(t){
+        var o = map[t] || (map[t] = { t: t, n: 0, docs: {}, last: 0 });
+        o.n++;
+        o.docs[it.doc] = it.docTitle || "未命名";
+        if ((it.ts || 0) > o.last) o.last = it.ts;
+      });
+      docSet[it.doc] = 1;
+    });
+    var arr = Object.keys(map).map(function(k){ return map[k]; });
+    arr.sort(function(a, b){ return b.n - a.n || b.t.length - a.t.length || b.last - a.last; });
+    var out = [];
+    arr.forEach(function(x){
+      var dup = false;
+      for (var i = 0; i < out.length; i++) {
+        if (out[i].t === x.t || (out[i].t.indexOf(x.t) >= 0 && out[i].n >= x.n)) { dup = true; break; }
+      }
+      if (!dup) out.push(x);
+    });
+    TAGIDX = { tags: out, byKw: {}, docs: Object.keys(docSet).length };
+    out.forEach(function(x){ TAGIDX.byKw[x.t] = x; });
+    return out;
+  }
+
+  function kwChip(x){
+    var dn = Object.keys(x.docs).length;
+    return '<span class="kw" data-tag="' + esc(x.t) + '" title="'
+      + esc(Object.keys(x.docs).slice(0, 4).join(" / ") + (dn > 4 ? " 等 " + dn + " 篇" : "")) + '">#'
+      + esc(x.t) + ' <b>' + x.n + '</b></span>';
+  }
+
+  function kwIndexHTML(){
+    var tags = buildTagIndex();
+    if (!tags.length) {
+      return '<div class="kwpanel"><div class="kwhead"><b>关键词索引</b><span>还没有标注，攒够几条就会出现</span></div></div>';
+    }
+    var top = tags.slice(0, 12);
+    var rest = tags.slice(12);
+    var html = '<div class="kwpanel">'
+      + '<div class="kwhead"><b>关键词索引</b>'
+      + '<span>' + tags.length + ' 个 · 覆盖 ' + TAGIDX.docs + ' 篇 · ' + lib.length + ' 条</span>'
+      + (rest.length ? '<i class="kwx" id="kwMoreBtn">+ ' + rest.length + '</i>' : '')
+      + '</div>'
+      + '<div class="kwrow">' + top.map(kwChip).join("") + '</div>'
+      + (rest.length ? '<div class="kwrow kwmore" id="kwMore" style="display:none">' + rest.map(kwChip).join("") + '</div>' : '')
+      + '</div>';
+    return html;
+  }
+
+  function kwsOf(items){
+    var cnt = {}, out = [];
+    items.forEach(function(it){
+      (it.tags || []).forEach(function(t){ cnt[t] = (cnt[t] || 0) + 1; });
+    });
+    Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; }).slice(0, 8).forEach(function(t){
+      out.push('<span class="kw" data-tag="' + esc(t) + '">#' + esc(t) + ' <b style="color:#b0b5bd;font-weight:600">' + cnt[t] + '</b></span>');
+    });
+    return out.length ? '<div class="rsec">关键词联想</div><div class="kwrow">' + out.join("") + '</div>' : "";
+  }
+
+  function syncKwChips(){
+    var sel = ($("#rInput").value || "").replace(/^#/, "");
+    $$("#rbody .kwpanel .kw").forEach(function(el){
+      el.classList.toggle("on", !!sel && el.dataset.tag === sel);
+    });
+    var btn = $("#kwMoreBtn");
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = "1";
+      btn.addEventListener("click", function(){
+        var more = $("#kwMore");
+        if (!more) return;
+        var on = more.style.display !== "none";
+        more.style.display = on ? "none" : "flex";
+        btn.textContent = on ? "+ " + more.children.length : "收起";
+      });
+    }
+  }
+
+  function curSelChip(){
+    if (!curSel) { rcurQ.innerHTML = '在正文里选中一句话，或点一下某个段落'; return; }
+    rcurQ.innerHTML = '「' + esc(curSel.text.length > 110 ? curSel.text.slice(0, 110) + "…" : curSel.text) + '」'
+      + '<i>' + esc(paraOf(curSel.key)) + '</i>';
+  }
+
+  function renderList(){
+    if (cmpOpen) return;
+    rbody.style.display = "block";
+    rcmp.style.display = "none";
+    var q = rQ.trim(), qTag = q.charAt(0) === "#" ? q.slice(1) : "", qq = qTag || q;
+    var selT = curSel ? curSel.text : "";
+    var items = lib.map(function(x){ return x; });
+    items.forEach(function(it){ it._s = relScore(it, qq, selT); });
+    if (qTag) items = items.filter(function(it){ return (it.tags || []).join(" ").toLowerCase().indexOf(qTag.toLowerCase()) >= 0; });
+    else if (q) items = items.filter(function(it){ return it._s > 0; });
+    if (rSort === "time") items.sort(function(a, b){ return b.ts - a.ts; });
+    else items.sort(function(a, b){ return (b._s - a._s) || (b.ts - a.ts); });
+
+    var docs = DOCIDX.filter(function(d){
+      if (qTag) return rScope !== "ann";
+      if (!q) return rScope !== "ann";
+      return (d.t + d.s).toLowerCase().indexOf(qq.toLowerCase()) >= 0;
+    });
+
+    var html = "";
+    var notes = lib.filter(function(x){ return x.note; }).length;
+    var docN = {};
+    lib.forEach(function(x){ docN[x.doc] = 1; });
+
+    if (!q) html += kwIndexHTML();
+    if (rScope !== "doc") {
+      html += '<div class="rsec">标注库<span class="c">' + lib.length + ' 条 · ' + Object.keys(docN).length + ' 篇 · ' + notes + ' 条批注</span></div>';
+      if (!items.length) {
+        html += '<div class="rempty">' + (q ? "没有匹配的标注。" : "库还是空的。") +
+          '<br>你在正文里划线、写批注，会自动汇进来；<br>其他文章的研读台用的是同一个库。' +
+          '<br><br><span style="font-size:10.5px">本篇 <b>' + anns.length + '</b> 条</span></div>';
+      } else {
+        html += groupRender(items);
+      }
+    }
+
+    if (rScope !== "ann") {
+      html += '<div class="rsec">资料库<span class="c">' + docs.length + ' 篇 · 可搜标题</span></div>';
+      html += docs.length ? docs.map(docHTML).join("")
+        : '<div class="rempty" style="padding:14px 8px">索引里没有匹配的文档。<br>整库全文检索要在资料库里做。</div>';
+    }
+
+    html += importHTML();
+    rbody.innerHTML = html;
+    curSelChip();
+    syncKwChips();
+  }
+
+  /* ---------------- compare ---------------- */
+  var STANCE_TXT = { cost: "在强调代价", gain: "在强调收益", flat: "在陈述机制" };
+  function stanceOf(t){
+    var c = score(t, COST), g = score(t, GAIN);
+    return c > g ? "cost" : (g > c ? "gain" : "flat");
+  }
+  function wrap2(t, n){
+    t = String(t || "").replace(/\s+/g, " ").trim();
+    return [t.slice(0, n), t.slice(n, n * 2) + (t.length > n * 2 ? "…" : "")];
+  }
+
+  function analyze(aText, bText, it){
+    var ka = keywords(aText, 5), kb = keywords(bText, 5);
+    var shared = ka.filter(function(k){ return kb.indexOf(k) >= 0; });
+    var sa = stanceOf(aText), sb = stanceOf(bText);
+    var rel = shared.length >= 3 ? "印证" : (shared.length >= 1 ? (sa !== sb ? "转向" : "补充") : "外部关联");
+    var lines = [];
+
+    if (shared.length) {
+      lines.push({ h: "共同的词", t: "两处都落在「" + shared.slice(0, 3).join("」「") + "」上——至少说明你在同一片区域停留过两次。" });
+    } else {
+      lines.push({ h: "共同的词", t: "词面上几乎不重叠。这条对照的价值不在互相印证，而在检查：它们是同一问题的两个侧面，还是两件事。" });
+    }
+    if (sa !== sb && sa !== "flat" && sb !== "flat") {
+      lines.push({ h: "落点", t: "旧的" + STANCE_TXT[sb] + "，现在这句" + STANCE_TXT[sa] + "。同一议题上，你的落点挪了位置。" });
+    } else if (sa === "flat" && sb === "flat") {
+      lines.push({ h: "落点", t: "两处都没有明显的评价词，更像都在陈述事实。分歧大概不在褒贬上，而在「各自挑了哪个事实」。" });
+    } else if (sa === sb) {
+      lines.push({ h: "落点", t: "两处" + STANCE_TXT[sa] + "，方向一致——现在这句更像在给旧判断补证据。" });
+    } else {
+      lines.push({ h: "落点", t: "一处" + STANCE_TXT[sa] + "、一处" + STANCE_TXT[sb] + "，构不成对立，更像是不同层次的话。" });
+    }
+    var gap = Math.round((Date.now() - it.ts) / 86400000);
+    lines.push({ h: "时间", t: gap <= 0
+      ? "同一天的两处标记。短时间内的重复关注，通常意味着这里还没被真正想清楚。"
+      : "相隔 " + gap + " 天。跨时间的重复比同一天更值得看——它说明这个点一直在影响你。" });
+
+    var k0 = shared[0] || "这个点";
+    var qs = ["两处都出现「" + k0 + "」。如果它成立，会给你的判断加一条什么约束？"];
+    if (sa !== sb && sa !== "flat" && sb !== "flat") {
+      qs.push("旧的那次你更看重" + (sb === "cost" ? "代价" : "收益") + "，现在反过来。是语境变了，还是评价标准变了？");
+    } else {
+      qs.push("把这两句并排放，哪一句在时间上更早成立？另一句是加强，还是修正？");
+    }
+    qs.push("这条线还缺哪一环，才能从「注意到」变成「可以据以行动」？");
+
+    return { shared: shared, sa: sa, sb: sb, rel: rel, lines: lines, qs: qs };
+  }
+
+  function cmpFig(d){
+    var W = 520, H = 158;
+    var nowL = wrap2(curSel.text, 21), oldL = wrap2(curItem.quote, 21);
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="现在这句与过去那条标注的对照">';
+    s += '<rect x="2" y="6" width="336" height="58" rx="9" fill="#f4f7ff" stroke="#c7d0ff"/>';
+    s += '<text x="12" y="21" font-size="8" font-weight="700" fill="#3d5afe">现在 · ' + esc(paraOf(curSel.key)) + '</text>';
+    s += '<text x="12" y="38" font-size="8.5" fill="#2b3550">' + esc(nowL[0]) + '</text>';
+    s += '<text x="12" y="53" font-size="8.5" fill="#2b3550">' + esc(nowL[1]) + '</text>';
+    s += '<rect x="2" y="72" width="336" height="58" rx="9" fill="#f1f8f5" stroke="#bcd8d1"/>';
+    s += '<text x="12" y="87" font-size="8" font-weight="700" fill="#0e7c6b">' + esc(ago(curItem.ts) + " · " + curItem.para) + '</text>';
+    s += '<text x="12" y="104" font-size="8.5" fill="#21403a">' + esc(oldL[0]) + '</text>';
+    s += '<text x="12" y="119" font-size="8.5" fill="#21403a">' + esc(oldL[1]) + '</text>';
+    s += '<line x1="338" y1="38" x2="350" y2="50" stroke="#a9b0bd" stroke-width="1.2"/>';
+    s += '<line x1="338" y1="100" x2="350" y2="84" stroke="#a9b0bd" stroke-width="1.2"/>';
+    s += '<rect x="350" y="6" width="168" height="124" rx="9" fill="#fffdf6" stroke="#e8d6ba"/>';
+    s += '<text x="360" y="22" font-size="8" font-weight="700" fill="#b4690e">比对</text>';
+    s += '<text x="360" y="42" font-size="8.5" fill="#4a4f57">关系：' + esc(d.rel) + '</text>';
+    s += '<text x="360" y="58" font-size="8.5" fill="#4a4f57">共同词 ' + d.shared.length + ' 个</text>';
+    s += '<text x="360" y="76" font-size="8" fill="#0e7c6b">现在 ' + esc(STANCE_TXT[d.sa]) + '</text>';
+    s += '<text x="360" y="92" font-size="8" fill="#8a5a10">那时 ' + esc(STANCE_TXT[d.sb]) + '</text>';
+    s += '<line x1="360" y1="102" x2="508" y2="102" stroke="#e8d6ba" stroke-width="1" stroke-dasharray="3 3"/>';
+    s += '<text x="360" y="118" font-size="7.5" fill="#8a8f98">' + esc(d.shared.slice(0, 2).join(" / ") || "无重叠") + '</text>';
+    s += '</svg>';
+    return s;
+  }
+
+  function cmpRecId(){ return (curItem ? curItem.id : "") + "|" + (curSel ? (curSel.start + "-" + curSel.end) : ""); }
+  function getCmpRec(){
+    var id = cmpRecId();
+    for (var i = 0; i < cmps.length; i++) if (cmps[i].id === id) return cmps[i];
+    return null;
+  }
+
+  function renderCmp(){
+    if (!curSel || !curItem) return;
+    var it = curItem, a = curSel, d = analyze(a.text, it.quote, it);
+    var rec = getCmpRec();
+    var html = '<div class="cmp">'
+      + '<div class="cmphead"><span class="bk" id="cmpBack">← 回库</span><h4>对照</h4>'
+      + '<span class="tag">本地规则比对</span>'
+      + '<span class="lay"><b data-lay="row" class="' + (layMode === "row" ? "on" : "") + '">上下</b>'
+      + '<b data-lay="cols" class="' + (layMode === "cols" ? "on" : "") + '">左右</b></span></div>'
+      + '<div class="cmpwrap ' + (layMode === "cols" ? "cols" : "") + '">'
+      + '<div class="cmpcol now"><div class="cl"><span class="d">现在</span>' + esc(paraOf(a.key)) + ' · 本文</div>'
+      + '<blockquote>' + esc(a.text) + '</blockquote></div>'
+      + '<div class="cmpcol past"><div class="cl"><span class="d">那时</span>' + esc(fmtDate(it.ts)) + ' · ' + esc(it.docTitle) + ' ' + esc(it.para) + '</div>'
+      + '<blockquote>' + esc(it.quote) + '</blockquote>'
+      + (it.note ? '<div class="nn"><b>我当时的批注</b>' + esc(it.note) + '</div>' : '')
+      + '</div></div>'
+      + '<div class="figbox cmpfig">' + cmpFig(d)
+      + '<div class="cap">左边是两处原文，右边是规则算出来的关系。关系只是入口，判断还得你来下。</div></div>'
+      + '<div class="cmpana"><h5>比对结果 <span class="tag2">词面重叠 + 立场词 · 非大模型</span></h5>'
+      + d.lines.map(function(l){ return '<div class="cline"><b>' + esc(l.h) + '</b><div>' + esc(l.t) + '</div></div>'; }).join("")
+      + '<div class="cmpq"><b>三个追问</b><ol>'
+      + d.qs.map(function(q){ return '<li>' + esc(q) + '</li>'; }).join("")
+      + '</ol></div></div>'
+      + '<div class="cmpact"><span class="lb">就现在这句：</span>'
+      + '<button data-hl="1"><i class="sw" style="background:#ffe9a3"></i>高亮</button>'
+      + '<button data-hl="2"><i class="sw" style="background:#ffd3da"></i>重点</button>'
+      + '<button data-hl="3"><i class="sw" style="background:#c9e7ff"></i>疑问</button></div>'
+      + '<div class="cmpnote"><textarea id="cmpNote" placeholder="写一句批注，会连同这条出处（' + esc(it.docTitle) + ' ' + esc(it.para) + '）一起存进标注库"></textarea>'
+      + '<div class="row"><button id="cmpSaveNote" class="pri">存为标注 · 带出处</button></div></div>'
+      + '<div class="cmpai"><div class="h">AI 深析 <span>页面不能直接调模型，所以这一步交给你手上的 AI</span></div>'
+      + '<textarea id="cmpAI" placeholder="把 AI 的回复粘回这里，会存档到这条对照记录">' + esc(rec && rec.ai ? rec.ai : "") + '</textarea>'
+      + '<div class="row"><span class="h2">' + (rec && rec.ai ? "已有存档" : "还没有存过") + '</span>'
+      + '<button id="cmpCopy">复制提示词</button><button id="cmpAISave" class="pri">存 AI 结论</button></div></div>'
+      + '</div>';
+    rbody.style.display = "none";
+    rcmp.style.display = "block";
+    rcmp.innerHTML = html;
+    rcmp.scrollTop = 0;
+    cmpOpen = true;
+  }
+
+  function buildPrompt(){
+    var a = curSel, it = curItem, L = [];
+    L.push("我在读《" + DOC.title + "》，需要你做一次跨时间对照。");
+    L.push("");
+    L.push("【现在这句】" + paraOf(a.key) + "（" + DOC.title + "）");
+    L.push("> " + a.text);
+    L.push("");
+    L.push("【我以前划过的】" + fmtDate(it.ts) + "　《" + it.docTitle + "》" + it.para);
+    L.push("> " + it.quote);
+    if (it.note) L.push("我当时的批注：" + it.note);
+    L.push("");
+    L.push("【请这样做】");
+    L.push("1. 一句话判断：这两处是互补、修正，还是互相矛盾；");
+    L.push("2. 指出支撑判断的具体词句，不要泛泛而谈；");
+    L.push("3. 给一个我能立刻检验的下一步（读哪一节、找哪个反例、算哪个数）；");
+    L.push("4. 指出一处我没看到的盲点；");
+    L.push("5. 中文，400 字内，不要复述原文。");
+    return L.join("\n");
+  }
+
+  function copyText(t){
+    function fb(){
+      var ta = document.createElement("textarea");
+      ta.value = t; ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); } catch(e){}
+      ta.remove();
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(t).then(function(){ toast("提示词已复制，贴给我就行"); }, function(){ fb(); toast("提示词已复制，贴给我就行"); });
+    } else { fb(); toast("提示词已复制，贴给我就行"); }
+  }
+
+  /* ---------------- open / close ---------------- */
+  function openRecall(sel){
+    if (sel) curSel = sel;
+    if (!curSel && activeKey && byKey[activeKey]) {
+      curSel = { key: activeKey, start: 0, end: byKey[activeKey].textContent.length, text: byKey[activeKey].textContent.trim() };
+    }
+    libOpen = true; cmpOpen = false;
+    drawer.classList.add("on");
+    syncLib();
+    renderList();
+    setTimeout(function(){ var i = $("#rInput"); if (i) i.focus(); }, 140);
+  }
+  function closeRecall(){
+    libOpen = false; cmpOpen = false;
+    drawer.classList.remove("on");
+    rcmp.style.display = "none";
+    rbody.style.display = "block";
+    if (follow) pickActive();
+  }
+  function backToLib(){ cmpOpen = false; renderList(); }
+
+  function locate(it){
+    if (it.doc === DOC.id) {
+      var el = byKey[it.key];
+      if (!el) { toast("这一段不在这篇里"); return; }
+      closeRecall();
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+      setActive(it.key, { force: true, scroll: true });
+      var aid = it.id.split(":").pop();
+      var mk = el.querySelector('mark[data-aid="' + aid + '"]');
+      if (mk) {
+        mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px";
+        setTimeout(function(){ mk.style.outline = "none"; }, 1500);
+      }
+    } else {
+      window.open(it.docUrl, "_blank");
+      toast("已在新标签打开出处");
+    }
+  }
+
+  function saveCmpAnn(color, note){
+    if (!curSel || !curItem) return;
+    addAnn(color, note, {
+      doc: curItem.doc, docTitle: curItem.docTitle, key: curItem.key,
+      para: curItem.para, quote: curItem.quote
+    }, curSel);
+    syncLib();
+    toast(note ? "批注已保存 · 带出处" : "已划线 · 带出处");
+  }
+
+  /* ---------------- events ---------------- */
+  function initRecall(){
+    lib = jload(LIB_KEY, []);
+    if (!Array.isArray(lib)) lib = [];
+    cmps = jload(CMP_KEY, []);
+    if (!Array.isArray(cmps)) cmps = [];
+    libReady = true;
+    buildTerms();
+    syncLib();
+
+    $("#rClose").addEventListener("click", closeRecall);
+    $("#rInput").addEventListener("input", function(){ rQ = this.value; renderList(); });
+
+    $$(".rrow .rchip").forEach(function(c){
+      c.addEventListener("click", function(){
+        if (c.dataset.scope) {
+          rScope = c.dataset.scope;
+          $$(".rrow .rchip[data-scope]").forEach(function(x){ x.classList.toggle("on", x === c); });
+        } else if (c.dataset.sort) {
+          rSort = c.dataset.sort;
+          $$(".rrow .rchip[data-sort]").forEach(function(x){ x.classList.toggle("on", x === c); });
+        } else if (c.dataset.group) {
+          rGroup = c.dataset.group;
+          $$(".rrow .rchip[data-group]").forEach(function(x){ x.classList.toggle("on", x === c); });
+        }
+        renderList();
+      });
+    });
+
+    rbody.addEventListener("click", function(ev){
+      var tag = ev.target.closest("[data-tag]");
+      if (tag) { rQ = "#" + tag.dataset.tag; $("#rInput").value = rQ; renderList(); return; }
+      var cmp = ev.target.closest("[data-cmp]");
+      if (cmp) { var it0 = lib.filter(function(x){ return x.id === cmp.dataset.cmp; })[0]; if (it0) openCmp(it0); return; }
+      var loc = ev.target.closest("[data-loc]");
+      if (loc) { var it1 = lib.filter(function(x){ return x.id === loc.dataset.loc; })[0]; if (it1) locate(it1); return; }
+      var dc = ev.target.closest("[data-url]");
+      if (dc) { window.open(dc.dataset.url, "_blank"); return; }
+      if (ev.target.id === "impGo") { doImport(); }
+    });
+
+    rcmp.addEventListener("click", function(ev){
+      if (ev.target.closest("#cmpBack")) { backToLib(); return; }
+      var lay = ev.target.closest("[data-lay]");
+      if (lay) { layMode = lay.dataset.lay; jsave("wb_cmplay", layMode); renderCmp(); return; }
+      var hl = ev.target.closest("[data-hl]");
+      if (hl) { saveCmpAnn(hl.dataset.hl, ""); return; }
+      if (ev.target.closest("#cmpSaveNote")) {
+        var note = $("#cmpNote").value.trim();
+        saveCmpAnn("1", note);
+        $("#cmpNote").value = "";
+        return;
+      }
+      if (ev.target.closest("#cmpCopy")) { copyText(buildPrompt()); return; }
+      if (ev.target.closest("#cmpAISave")) {
+        var ai = $("#cmpAI").value.trim();
+        if (!ai) { toast("先把 AI 的回复粘进来"); return; }
+        var rec = getCmpRec();
+        if (!rec) {
+          rec = { id: cmpRecId(), ts: Date.now(), sel: { key: curSel.key, text: curSel.text },
+            item: { id: curItem.id, docTitle: curItem.docTitle, para: curItem.para, quote: curItem.quote }, ai: "" };
+          cmps.push(rec);
+        }
+        rec.ai = ai; rec.updated = Date.now();
+        jsave(CMP_KEY, cmps.slice(-200));
+        toast("AI 结论已存档");
+        return;
+      }
+    });
+
+    $("#recallBtn").addEventListener("click", function(){ libOpen ? closeRecall() : openRecall(null); });
+
+    document.addEventListener("keydown", function(ev){
+      if ((ev.metaKey || ev.ctrlKey) && (ev.key === "k" || ev.key === "K")) {
+        ev.preventDefault();
+        libOpen ? closeRecall() : openRecall(null);
+      } else if ((ev.metaKey || ev.ctrlKey) && (ev.key === "e" || ev.key === "E")) {
+        ev.preventDefault(); openExport();
+      } else if (ev.key === "Escape") {
+        var mo = $$(".modal.on");
+        if (mo.length) { mo.forEach(function(m){ m.classList.remove("on"); }); return; }
+        if ($("#wsMenu").classList.contains("on")) { menuClose(); return; }
+        if ($("#helpBox").classList.contains("on")) { helpToggle(false); return; }
+        if (cmpOpen) backToLib(); else if (libOpen) closeRecall();
+      }
+    });
+
+    /* 抽屉打开时，正文里换一句 → 当前句跟着换 */
+    document.addEventListener("mouseup", function(ev){
+      if (!libOpen) return;
+      if (ev.target.closest("#recall") || ev.target.closest("#selbar")) return;
+      setTimeout(function(){
+        var s = window.getSelection();
+        if (!s || s.isCollapsed) return;
+        var txt = s.toString().trim();
+        if (txt.length < 2) return;
+        var b = blockOf(s.anchorNode);
+        if (!b || b !== blockOf(s.focusNode)) return;
+        var st = offsetIn(b, s.anchorNode, s.anchorOffset);
+        var en = offsetIn(b, s.focusNode, s.focusOffset);
+        if (st > en) { var t2 = st; st = en; en = t2; }
+        curSel = { key: b.dataset.k, start: st, end: en, text: txt };
+        curSelChip();
+        if (cmpOpen && curItem) renderCmp(); else renderList();
+      }, 10);
+    });
+  }
+
+  function openCmp(it){
+    if (!curSel) { toast("先在正文里选中一句话"); return; }
+    curItem = it;
+    renderCmp();
+    curSelChip();
+  }
+
+  function doImport(){
+    var name = ($("#impDoc").value || "").trim();
+    var raw = ($("#impText").value || "").trim();
+    if (!raw) { toast("还没有内容"); return; }
+    var docTitle = name || "导入的标注";
+    var docId = "imp-" + docTitle.replace(/\s/g, "").slice(0, 12);
+    var rows = [];
+    if (raw.charAt(0) === "[" || raw.charAt(0) === "{") {
+      try {
+        var arr = JSON.parse(raw);
+        if (!Array.isArray(arr)) arr = [arr];
+        arr.forEach(function(o){
+          if (!o || !o.quote) return;
+          rows.push({ quote: o.quote, note: o.note || "", docTitle: o.docTitle || docTitle });
+        });
+      } catch(e){ toast("JSON 没解析成功"); return; }
+    } else {
+      raw.split(/\n+/).forEach(function(line){
+        var m = line.match(/[「"“]([^」"”]{4,})[」"”]/);
+        if (!m) return;
+        var rest = line.slice(line.indexOf(m[0]) + m[0].length).replace(/^[\s:：,，\-—]*/, "").replace(/^批注[:：]?/, "").trim();
+        rows.push({ quote: m[1], note: rest, docTitle: docTitle });
+      });
+    }
+    if (!rows.length) { toast("没认出可导入的句子"); return; }
+    rows.forEach(function(r, i){
+      lib.push({
+        id: docId + ":imp" + Date.now() + "-" + i, doc: docId, docTitle: r.docTitle, docUrl: "",
+        docAuthor: "", docOrg: "导入", key: "", para: "导入", quote: r.quote, note: r.note,
+        color: "1", ts: Date.now() - i * 1000, tags: keywords(r.quote + " " + r.note, 3)
+      });
+    });
+    jsave(LIB_KEY, lib);
+    $("#impText").value = ""; $("#impDoc").value = "";
+    renderList();
+    toast("导入 " + rows.length + " 条");
+  }
+
+  /* ============================================================
+     工作台 · 资料导航 / 新建 / 打开
+     ============================================================ */
+  var WSD = "wb_wsdocs_v1", WSTXT = "wb_wsdoc_txt_";
+  var NOWSPACE = "https://www.workbuddy.cn/space/d/nWWSMVm5GZcS2BCCrc4Qv6";
+  var KIND = { link: "链接", web: "网页", doc: "文档", folder: "文件夹" };
+  var localDocs = jload(WSD, []);
+  if (!Array.isArray(localDocs)) localDocs = [];
+  var curDoc = { id: DOC.id, title: DOC.title, sub: "DeepSeek Harness 团队 · 原文全文", local: false, url: DOC.url };
+  var homeSnap = null, cardsSnap = null, homeDoc = null;
+
+  function inCur(a){ return curDoc.local ? /^L/.test(a.key || "") : !/^L/.test(a.key || ""); }
+  function cleanText(el){
+    var c = el.cloneNode(true);
+    $$("sup.an", c).forEach(function(s){ s.remove(); });
+    return (c.textContent || "").replace(/\s+/g, " ").trim();
+  }
+  function docWords(){
+    var n = 0;
+    blocks.forEach(function(b){ n += cleanText(b).length; });
+    return n;
+  }
+  function cntOf(id, isCur){
+    if (isCur) return anns.filter(inCur).length;
+    return lib.filter(function(x){ return x.doc === id; }).length;
+  }
+
+  var WS_FOLD = "wb_wsfold_v1";
+  var wsFold = jload(WS_FOLD, { recent: false, lib: false });
+  var LIB_SHOW = 5, libExp = jload("wb_wslib_v1", false) === true;
+
+  function wsData(){
+    var out = [];
+    out.push({ key: "cur", g: "", items: [{ id: curDoc.id, title: curDoc.title, sub: curDoc.sub || "", local: curDoc.local, cur: true }] });
+
+    var loc = [];
+    localDocs.forEach(function(d){
+      if (d.id === curDoc.id) return;
+      loc.push({ id: d.id, title: d.title, sub: "本地 · " + ago(d.ts), local: true });
+    });
+    if (loc.length) out.push({ key: "recent", g: "最近打开", items: loc });
+
+    var libr = [];
+    DOCIDX.forEach(function(d){
+      if (d.u === curDoc.id || d.u === NOWSPACE) return;
+      libr.push({ id: d.u, title: d.t, sub: d.s + " · " + (KIND[d.k] || "文档"), kind: d.k, local: false });
+    });
+    if (libr.length) out.push({ key: "lib", g: "资料库", items: libr });
+    return out;
+  }
+
+  function wsItem(it){
+    var c = cntOf(it.id, it.cur);
+    return '<div class="wsc' + (it.cur ? " cur" : "") + '" data-id="' + esc(it.id) + '" data-local="' + (it.local ? "1" : "") + '" data-cur="' + (it.cur ? "1" : "") + '"'
+      + ' title="' + esc((it.sub ? it.sub + "　|　" : "") + it.title) + '">'
+      + '<span class="t">' + esc(it.title) + '</span>'
+      + (c ? '<span class="nb">' + c + '</span>' : '')
+      + '</div>';
+  }
+
+  var CHEV = '<svg class="cv" viewBox="0 0 12 12" width="10" height="10"><path d="M3 4.6 6 7.4 9 4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>';
+
+  function wsRender(){
+    var q = ($("#wsQ") && $("#wsQ").value || "").trim().toLowerCase();
+    var html = "", shown = 0, tot = 0;
+    wsData().forEach(function(g){
+      tot += g.items.length;
+      var items = g.items.filter(function(it){
+        return !q || (it.title + " " + (it.sub || "")).toLowerCase().indexOf(q) >= 0;
+      });
+      if (!items.length) return;
+      shown += items.length;
+      if (!g.g) { html += items.map(wsItem).join("") + '<div class="sepline"></div>'; return; }
+
+      var fold = !q && !!wsFold[g.key];
+      var limit = (g.key === "lib" && !libExp && !q) ? LIB_SHOW : items.length;
+      var vis = items.slice(0, limit);
+      var more = "";
+      if (items.length > limit) more = '<button class="wsmore" data-more="1">全部 ' + items.length + ' 篇</button>';
+      else if (g.key === "lib" && libExp && items.length > LIB_SHOW && !q) more = '<button class="wsmore" data-more="0">收起</button>';
+
+      html += '<div class="wsgrp' + (fold ? " fold" : "") + '">'
+        + '<button class="sbgh" data-fold="' + esc(g.key) + '" aria-expanded="' + (fold ? "false" : "true") + '">'
+        + CHEV + esc(g.g) + '<span class="cnt">' + items.length + '</span></button>'
+        + '<div class="sblist">' + vis.map(wsItem).join("") + more + '</div></div>';
+    });
+    if (!shown) html = '<div class="wempty">没有匹配的资料</div>';
+    var box = $("#wsDocs");
+    box.innerHTML = html;
+
+    $("#wsMeta").title = "工作台共 " + tot + " 篇资料" + (localDocs.length ? "，含本地 " + localDocs.length + " 篇" : "");
+
+    $$(".wsc", box).forEach(function(el){
+      el.setAttribute("role", "button");
+      el.tabIndex = 0;
+      el.addEventListener("click", function(){ wsOpenItem(el.dataset.id, el.dataset.local === "1", el.dataset.cur === "1"); });
+      el.addEventListener("keydown", function(ev){
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.click(); }
+      });
+    });
+    $$("[data-fold]", box).forEach(function(b){
+      b.addEventListener("click", function(){
+        var k = b.dataset.fold;
+        wsFold[k] = !wsFold[k];
+        jsave(WS_FOLD, wsFold);
+        wsRender();
+      });
+    });
+    $$("[data-more]", box).forEach(function(b){
+      b.addEventListener("click", function(){ libExp = b.dataset.more === "1"; jsave("wb_wslib_v1", libExp); wsRender(); });
+    });
+  }
+
+  function wsOpenItem(id, isLocal, isCur){
+    if (isCur) {
+      if (curDoc.local) { goHome(); toast("已切回原文"); }
+      else window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    if (isLocal) {
+      var t = jload(WSTXT + id, null);
+      if (t && t.text) { openText(id, t.title, t.text, t.meta); toast("已打开「" + t.title + "」"); }
+      else toast("这篇正文没留下来，重新打开一次文件吧");
+      return;
+    }
+    window.open(id, "_blank", "noopener");
+  }
+
+  /* ---------------- 文本 → 章节 ---------------- */
+  function parseDoc(text){
+    var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+    var secs = [], cur = { title: "正文", paras: [] };
+    lines.forEach(function(ln){
+      var t = ln.replace(/\s+$/, "");
+      var m = t.match(/^\s{0,3}(#{1,4})\s+(.+)$/);
+      if (m) {
+        if (cur.paras.length) secs.push(cur);
+        cur = { title: m[2].trim(), paras: [] };
+      } else if (t.trim()) {
+        cur.paras.push(t.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "").trim());
+      }
+    });
+    if (cur.paras.length || !secs.length) secs.push(cur);
+    return secs;
+  }
+  function parseHtmlDoc(h){
+    var doc = new DOMParser().parseFromString(String(h), "text/html");
+    $$("script,style,noscript,nav,footer", doc).forEach(function(e){ e.remove(); });
+    var secs = [], cur = { title: "正文", paras: [] };
+    $$("h1,h2,h3,p,li,blockquote", doc.body || doc.documentElement).forEach(function(el){
+      var t = (el.textContent || "").replace(/\s+/g, " ").trim();
+      if (!t) return;
+      if (/^H[123]$/.test(el.tagName)) {
+        if (cur.paras.length) secs.push(cur);
+        cur = { title: t.slice(0, 90), paras: [] };
+      } else if (t.length > 10) {
+        cur.paras.push(t);
+      }
+    });
+    if (cur.paras.length || !secs.length) secs.push(cur);
+    return secs;
+  }
+
+  /* ---------------- 目录 · 只展开当前章的小节 ---------------- */
+  function buildNav(){
+    secInfo = [];
+    nav.innerHTML = "";
+    $$(".art").forEach(function(sec){
+      var h2 = sec.querySelector("h2");
+      var sn = h2 && h2.querySelector(".sn") ? h2.querySelector(".sn").textContent.trim() : "";
+      var ti = h2 ? h2.textContent.replace(sn, "").trim() : "正文";
+      secInfo.push({ id: sec.id, num: sn, title: ti, el: sec });
+      var a = document.createElement("a");
+      a.href = "#" + sec.id; a.dataset.id = sec.id; a.className = "tsec";
+      a.title = ti;
+      a.innerHTML = '<span class="n">' + esc(sn) + '</span><span class="tt">' + esc(ti) + '</span>';
+      nav.appendChild(a);
+      var h3s = $$("h3", sec);
+      if (!h3s.length) return;
+      var box = document.createElement("div");
+      box.className = "navsubs"; box.dataset.for = sec.id;
+      h3s.forEach(function(h3, i){
+        var id = sec.id + "-h" + i;
+        h3.id = id;
+        var s2 = document.createElement("a");
+        s2.href = "#" + id;
+        s2.textContent = h3.textContent.trim().replace(/^(\d+(?:\.\d+)?)\s*/, "$1 ");
+        box.appendChild(s2);
+      });
+      nav.appendChild(box);
+    });
+    var tc = $("#tocCnt");
+    if (tc) tc.textContent = pad2(secInfo.length) + " 节";
+  }
+
+  /* ---------------- 渲染一篇文档 ---------------- */
+  function rebindDoc(){
+    blocks = []; byKey = {}; orig = {};
+    $$(".art p[data-k], .art li[data-k]").forEach(function(el){
+      var k = el.dataset.k;
+      blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
+    });
+    buildNav();
+    spy();
+  }
+
+  function snapHome(){
+    if (homeSnap) return;
+    var cp = $(".reader").cloneNode(true);
+    $$(".ann-note", cp).forEach(function(n){ n.remove(); });
+    $$("mark.hl", cp).forEach(function(m){
+      var p = m.parentNode;
+      while (m.firstChild) p.insertBefore(m.firstChild, m);
+      p.removeChild(m);
+    });
+    homeSnap = cp.innerHTML;
+    cardsSnap = cards.innerHTML;
+    homeDoc = { id: curDoc.id, title: curDoc.title, sub: curDoc.sub, local: false, url: curDoc.url };
+  }
+
+  function openText(id, title, text, meta){
+    snapHome();
+    var secs = parseDoc(text), words = 0;
+    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+    curDoc = { id: id, title: title || "未命名文档", local: true,
+      sub: (meta ? meta + "　" : "") + secs.length + " 节　｜　约 " + words + " 字" };
+
+    var html = '<div class="doc-head"><div class="kick">本地文档 · 可划线批注</div>'
+      + '<h1>' + esc(curDoc.title) + '</h1>'
+      + '<p>' + esc(curDoc.sub) + '　｜　' + secs.length + ' 节　｜　约 ' + words + ' 字</p>'
+      + '<div class="lead">已按段落切分，可以划线、批注、回查、导出。右侧<b>没有逐段分析</b>——这篇我没读过，不假装有。</div></div>';
+    secs.forEach(function(s, i){
+      html += '<section class="art" id="L' + (i + 1) + '"><h2><span class="sn">' + pad2(i + 1) + '</span>' + esc(s.title) + '</h2>';
+      s.paras.forEach(function(p, j){ html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>'; });
+      html += '</section>';
+    });
+    $(".reader").innerHTML = html;
+
+    cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
+      + '<div class="ah">这篇是本地打开的</div>'
+      + '<div class="ab"><p>它没有逐段分析，因为我没有读过它。能做的是：</p>'
+      + '<ul><li>划线 / 重点 / 疑问 / 批注，全部可用，也会进标注库与回查</li>'
+      + '<li>选中任意句 →「↺ 回查」，和以前划过的对照</li>'
+      + '<li>要图示和逐段解读，把标题发我，我读一遍再生成</li></ul></div></div></div>';
+
+    rebindDoc();
+    renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
+    var atx = $("#anchorTx");
+    if (atx) atx.textContent = "选中正文里的一句话，这里会显示对应的分析";
+    $("#anchorbar .mk").textContent = "¶";
+    $(".brand b").textContent = curDoc.title;
+    $(".brand span").textContent = curDoc.sub;
+    wsRender();
+    window.scrollTo({ top: 0 });
+  }
+
+  function goHome(){
+    if (!homeSnap) return;
+    $(".reader").innerHTML = homeSnap;
+    cards.innerHTML = cardsSnap;
+    curDoc = homeDoc || { id: DOC.id, title: DOC.title, sub: "DeepSeek Harness 团队 · 原文全文", local: false, url: DOC.url };
+    rebindDoc();
+    renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
+    setActive(blocks.length ? blocks[0].dataset.k : null, { scroll: false, force: true });
+    var atx2 = $("#anchorTx");
+    if (atx2) atx2.textContent = "选中正文里的一句话，这里会显示对应的分析";
+    $(".brand b").textContent = "Super-agent 研读台";
+    $(".brand span").textContent = "DeepSeek Harness · 架构思路探讨 · 2026-10-31";
+    wsRender();
+    window.scrollTo({ top: 0 });
+  }
+
+  function saveLocal(id, title, text){
+    var secs = parseDoc(text), words = 0;
+    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+    localDocs = localDocs.filter(function(d){ return d.id !== id; });
+    localDocs.unshift({ id: id, title: title, ts: Date.now(), secs: secs.length, words: words });
+    localDocs = localDocs.slice(0, 12);
+    jsave(WSD, localDocs);
+    try { localStorage.setItem(WSTXT + id, JSON.stringify({ title: title, text: text.slice(0, 400000), meta: "本地文档" })); } catch(e){}
+  }
+
+  /* ---------------- 弹层 ---------------- */
+  function openModal(id){ $("#" + id).classList.add("on"); }
+  function closeModal(id){ $("#" + id).classList.remove("on"); }
+  $$(".modal").forEach(function(m){
+    m.addEventListener("click", function(ev){
+      if (ev.target === m || (ev.target.dataset && ev.target.dataset.close)) m.classList.remove("on");
+    });
+  });
+
+  $("#wsNew").addEventListener("click", function(){ openModal("newModal"); setTimeout(function(){ $("#newTitle").focus(); }, 60); });
+  $("#wsExport").addEventListener("click", function(){ openExport(); });
+  $("#wsQ").addEventListener("input", wsRender);
+  $("#wsQ").addEventListener("keydown", function(ev){
+    if (ev.key === "Escape" && this.value) {
+      this.value = ""; wsRender(); ev.stopPropagation(); this.blur();
+    }
+  });
+
+  /* ⋯ 菜单 */
+  var wsMenu = $("#wsMenu"), wsMore = $("#wsMore");
+  function menuClose(){ wsMenu.classList.remove("on"); wsMore.setAttribute("aria-expanded", "false"); }
+  wsMore.addEventListener("click", function(ev){
+    ev.stopPropagation();
+    var on = wsMenu.classList.toggle("on");
+    wsMore.setAttribute("aria-expanded", on ? "true" : "false");
+  });
+  document.addEventListener("click", function(ev){
+    if (!wsMenu.classList.contains("on")) return;
+    if (ev.target.closest("#wsMenu") || ev.target.closest("#wsMore")) return;
+    menuClose();
+  });
+  $$("#wsMenu button").forEach(function(b){
+    b.addEventListener("click", function(){
+      var act = b.dataset.act;
+      menuClose();
+      if (act === "open") $("#fileIn").click();
+      else if (act === "export") openExport();
+      else if (act === "help") helpToggle(true);
+    });
+  });
+
+  /* 说明浮层 */
+  var helpBox = $("#helpBox");
+  function helpToggle(on){
+    helpBox.classList.toggle("on", on === undefined ? !helpBox.classList.contains("on") : !!on);
+  }
+  $("#helpBtn").addEventListener("click", function(ev){ ev.stopPropagation(); helpToggle(); });
+  document.addEventListener("click", function(ev){
+    if (!helpBox.classList.contains("on")) return;
+    if (ev.target.closest("#helpBox") || ev.target.closest("#helpBtn")) return;
+    helpToggle(false);
+  });
+
+  /* 目录折叠 */
+  $("#tocTog").addEventListener("click", function(){
+    var f = $("#sbtoc").classList.toggle("fold");
+    $("#tocTog").setAttribute("aria-expanded", f ? "false" : "true");
+  });
+
+  $("#fileIn").addEventListener("change", function(ev){
+    var f = ev.target.files && ev.target.files[0];
+    ev.target.value = "";
+    if (!f) return;
+    var fr = new FileReader();
+    fr.onload = function(){
+      var raw = String(fr.result || "");
+      var name = f.name.replace(/\.[^.]+$/, "");
+      var secs = /\.html?$/i.test(f.name) ? parseHtmlDoc(raw) : parseDoc(raw);
+      var words = 0;
+      secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+      if (!words) { toast("这个文件里没读到正文"); return; }
+      var id = "local-" + Date.now().toString(36);
+      var meta = "本地文件 · " + f.name;
+      saveLocal(id, name, raw);
+      openText(id, name, raw, meta);
+      toast("已打开 " + name + "（" + secs.length + " 节）");
+    };
+    fr.readAsText(f);
+  });
+
+  $("#newGo").addEventListener("click", function(){
+    var t = $("#newTitle").value.trim(), body = $("#newText").value.trim();
+    if (!body) { toast(t ? "还差正文：粘一段就能读" : "标题或正文至少给一个"); return; }
+    if (/^https?:\/\/\S+$/.test(body)) { toast("这是链接：点「复制成指令」发我，我来生成"); return; }
+    var id = "local-" + Date.now().toString(36);
+    var name = t || ("未命名 · " + fmtDate(Date.now()));
+    saveLocal(id, name, body);
+    $("#newTitle").value = ""; $("#newText").value = "";
+    closeModal("newModal");
+    openText(id, name, body, null);
+    toast("开始读吧，划线就能批注");
+  });
+
+  $("#newCopy").addEventListener("click", function(){
+    var t = $("#newTitle").value.trim(), body = $("#newText").value.trim();
+    var link = (body.match(/https?:\/\/\S+/) || [""])[0];
+    var txt = "用研读台读这篇" + (t ? "：《" + t + "》" : "") + (link ? " " + link : "") + "。\n"
+      + "要三栏：左目录 / 中原文全文 / 右你的逐段分析与图示；划线能批注、能回查以前标注；读完后能把我的标注汇总成图文摘要。\n"
+      + "然后把页面导入资料库，和原文放同一个空间。";
+    copyText(txt, "指令已复制，直接粘给我就行");
+  });
+
+  function copyText(txt, okMsg){
+    function ok(){ toast(okMsg || "已复制"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, function(){ fallback(); });
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = txt; ta.style.position = "fixed"; ta.style.left = "-9999px";
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); ok(); } catch(e){ toast("复制失败，手动选一下吧"); }
+      ta.remove();
+    }
+  }
+
+  /* ============================================================
+     导出 / 下载
+     ============================================================ */
+  var TAGN = { "1": "高亮", "2": "重点", "3": "疑问" };
+  var FONT = "-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
+
+  function grab(){
+    var secs = secInfo.map(function(si){
+      var secEl = document.getElementById(si.id);
+      var paras = [];
+      if (secEl) {
+        $$("p[data-k], li[data-k]", secEl).forEach(function(p){
+          paras.push({ k: p.dataset.k, text: cleanText(p) });
+        });
+      }
+      return { id: si.id, num: si.num, title: si.title, paras: paras };
+    });
+    var list = anns.filter(inCur).slice().sort(function(a, b){ return a.ts - b.ts; });
+    var title = curDoc.local ? curDoc.title : "Super-agent：一种面向持续在线的 Agent 架构";
+    var meta = curDoc.local ? (curDoc.sub || "本地文档") : "DeepSeek 产品部 · DeepSeek Harness 团队｜2026-10-31";
+    return { title: title, meta: meta, secs: secs, anns: list, words: docWords() };
+  }
+
+  function safeName(s){
+    return String(s).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 60) || "研读台";
+  }
+  function saveBlob(name, blob){
+    var a = document.createElement("a"), u = URL.createObjectURL(blob);
+    a.href = u; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(u); }, 2000);
+  }
+  function saveText(name, text, mime){
+    saveBlob(name, new Blob([text], { type: (mime || "text/plain") + ";charset=utf-8" }));
+  }
+
+  /* ---------------- markdown / txt / csv / json ---------------- */
+  function toMarkdown(){
+    var d = grab(), out = [];
+    out.push("# " + d.title, "");
+    out.push("> " + d.meta + "　｜　" + d.secs.length + " 节　｜　" + d.words + " 字　｜　" + d.anns.length + " 条标注（批注 " + d.anns.filter(function(a){ return a.note; }).length + " 条）", "");
+    d.secs.forEach(function(s){
+      out.push("## " + s.num + " " + s.title, "");
+      s.paras.forEach(function(p){ out.push(p.text, ""); });
+      var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
+      if (list.length) {
+        out.push("**我在这一节的标注**", "");
+        list.forEach(function(a){
+          out.push("- `" + TAGN[a.color] + "` 「" + a.text + "」");
+          if (a.note) out.push("  - 批注：" + a.note);
+          if (a.ref) out.push("  - 对照：" + a.ref.docTitle + " " + (a.ref.para || ""));
+        });
+        out.push("");
+      }
+    });
+    out.push("---", "", "_由「Super-agent 研读台」导出 · " + fmtDate(Date.now()) + "_");
+    return out.join("\n");
+  }
+
+  function toPlain(){
+    var d = grab(), out = [];
+    out.push(d.title, "=".repeat(Math.min(60, d.title.length * 2)), "", d.meta, "", "");
+    d.secs.forEach(function(s){
+      out.push("[" + s.num + "] " + s.title, "");
+      s.paras.forEach(function(p){ out.push(p.text, ""); });
+    });
+    return out.join("\n");
+  }
+
+  function toCsv(){
+    var d = grab(), rows = [["序号", "章节", "段号", "类型", "原句", "我的批注", "关联文档", "时间"]];
+    d.anns.forEach(function(a, i){
+      var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
+      rows.push([
+        String(i + 1),
+        si ? (si.num + " " + si.title) : String(a.sec || ""),
+        paraOf(a.key),
+        TAGN[a.color] || "高亮",
+        a.text || "",
+        a.note || "",
+        a.ref ? (a.ref.docTitle + " " + (a.ref.para || "")) : "",
+        fmtDate(a.ts)
+      ]);
+    });
+    return rows.map(function(r){
+      return r.map(function(c){
+        c = String(c == null ? "" : c);
+        return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c;
+      }).join(",");
+    }).join("\r\n");
+  }
+
+  function toJson(){
+    var d = grab();
+    return JSON.stringify({
+      app: "super-agent-study", exportedAt: new Date().toISOString(),
+      doc: { id: curDoc.id, title: d.title, meta: d.meta, secs: d.secs.length, words: d.words },
+      annotations: d.anns
+    }, null, 2);
+  }
+
+  /* ---------------- zip（store，无压缩） ---------------- */
+  var CRCT = (function(){
+    var t = [], c, n, k;
+    for (n = 0; n < 256; n++) {
+      c = n;
+      for (k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1);
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  function crc32(u8){
+    var c = 0xFFFFFFFF, i;
+    for (i = 0; i < u8.length; i++) c = CRCT[(c ^ u8[i]) & 0xFF] ^ (c >>> 8);
+    return (c ^ 0xFFFFFFFF) >>> 0;
+  }
+  function u8s(str){ return new TextEncoder().encode(str); }
+  function zipBlob(files){
+    var parts = [], cen = [], off = 0, i;
+    var dTime = (9 << 11) | (0 << 5) | 0, dDate = ((2026 - 1980) << 9) | (11 << 5) | 11;
+    for (i = 0; i < files.length; i++) {
+      var f = files[i], nm = u8s(f.name), data = f.data, crc = crc32(data), len = data.length;
+      var lh = new Uint8Array(30 + nm.length), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x0800, true);
+      lv.setUint16(8, 0, true); lv.setUint16(10, dTime, true); lv.setUint16(12, dDate, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, len, true); lv.setUint32(22, len, true);
+      lv.setUint16(26, nm.length, true); lv.setUint16(28, 0, true);
+      lh.set(nm, 30);
+      parts.push(lh, data);
+
+      var ch = new Uint8Array(46 + nm.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x0800, true); cv.setUint16(10, 0, true);
+      cv.setUint16(12, dTime, true); cv.setUint16(14, dDate, true);
+      cv.setUint32(16, crc, true); cv.setUint32(20, len, true); cv.setUint32(24, len, true);
+      cv.setUint16(28, nm.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true);
+      cv.setUint32(42, off, true); ch.set(nm, 46);
+      cen.push(ch);
+      off += lh.length + len;
+    }
+    var cenSize = 0;
+    cen.forEach(function(c){ cenSize += c.length; });
+    var end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, cenSize, true); ev.setUint32(16, off, true);
+    return new Blob(parts.concat(cen, [end]), { type: "application/octet-stream" });
+  }
+
+  /* ---------------- docx ---------------- */
+  function xesc(s){
+    return String(s == null ? "" : s)
+      .replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, "")
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function wP(text, style, o){
+    o = o || {};
+    var rpr = "";
+    if (o.bold || o.italic || o.color || o.size) {
+      rpr = "<w:rPr>" + (o.bold ? "<w:b/>" : "") + (o.italic ? "<w:i/>" : "")
+        + (o.color ? '<w:color w:val="' + o.color + '"/>' : "")
+        + (o.size ? '<w:sz w:val="' + o.size + '"/><w:szCs w:val="' + o.size + '"/>' : "") + "</w:rPr>";
+    }
+    return '<w:p><w:pPr>' + (style ? '<w:pStyle w:val="' + style + '"/>' : "") + '</w:pPr>'
+      + '<w:r>' + rpr + '<w:t xml:space="preserve">' + xesc(text) + "</w:t></w:r></w:p>";
+  }
+
+  function toDocx(){
+    var d = grab();
+    var body = [];
+    body.push(wP(d.title, "Title"));
+    body.push(wP(d.meta + "　｜　" + d.secs.length + " 节　｜　约 " + d.words + " 字　｜　" + d.anns.length + " 条标注", "Normal", { color: "666666", size: 20 }));
+    body.push(wP("导出于 " + fmtDate(Date.now()) + "　·　由「Super-agent 研读台」生成", "Normal", { color: "999999", size: 18 }));
+
+    d.secs.forEach(function(s){
+      body.push(wP(s.num + "　" + s.title, "Heading1"));
+      s.paras.forEach(function(p){ body.push(wP(p.text)); });
+      var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
+      if (list.length) {
+        body.push(wP("我在这一节的标注（" + list.length + "）", "Heading2"));
+        list.forEach(function(a){
+          body.push(wP("[" + (TAGN[a.color] || "高亮") + "] 「" + a.text + "」", "Quote"));
+          if (a.note) body.push(wP("批注：" + a.note, "Normal", { italic: true, color: "444444" }));
+          if (a.ref) body.push(wP("对照：" + a.ref.docTitle + " " + (a.ref.para || ""), "Normal", { size: 18, color: "888888" }));
+        });
+      }
+    });
+
+    var docXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>'
+      + body.join("")
+      + '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+      + '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="720" w:footer="720" w:gutter="0"/>'
+      + "</w:sectPr></w:body></w:document>";
+
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">'
+      + '<w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="宋体" w:cs="Calibri"/>'
+      + '<w:sz w:val="22"/><w:szCs w:val="22"/></w:rPr></w:rPrDefault>'
+      + '<w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
+      + '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+      + '<w:pPr><w:spacing w:before="0" w:after="200"/></w:pPr><w:rPr><w:b/><w:sz w:val="48"/><w:szCs w:val="48"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+      + '<w:pPr><w:keepNext/><w:spacing w:before="360" w:after="140"/><w:outlineLvl w:val="0"/></w:pPr>'
+      + '<w:rPr><w:b/><w:sz w:val="30"/><w:szCs w:val="30"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/>'
+      + '<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="100"/><w:outlineLvl w:val="1"/></w:pPr>'
+      + '<w:rPr><w:b/><w:sz w:val="24"/><w:szCs w:val="24"/></w:rPr></w:style>'
+      + '<w:style w:type="paragraph" w:styleId="Quote"><w:name w:val="Quote"/><w:basedOn w:val="Normal"/><w:qFormat/>'
+      + '<w:pPr><w:ind w:left="420"/><w:pBdr><w:left w:val="single" w:sz="12" w:space="8" w:color="D0D0D0"/></w:pBdr></w:pPr>'
+      + '<w:rPr><w:color w:val="555555"/></w:rPr></w:style>'
+      + "</w:styles>";
+
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+      + '<Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>'
+      + "</Types>";
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>'
+      + "</Relationships>";
+    var drels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
+      + "</Relationships>";
+
+    return zipBlob([
+      { name: "[Content_Types].xml", data: u8s(ct) },
+      { name: "_rels/.rels", data: u8s(rels) },
+      { name: "word/document.xml", data: u8s(docXml) },
+      { name: "word/styles.xml", data: u8s(styles) },
+      { name: "word/_rels/document.xml.rels", data: u8s(drels) }
+    ]);
+  }
+
+  /* ---------------- xlsx ---------------- */
+  function colName(n){
+    var s = "";
+    while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
+    return s;
+  }
+  function toXlsx(){
+    var d = grab();
+    var head = ["序号", "章节", "段号", "类型", "原句", "我的批注", "关联文档", "时间"];
+    var rows = [head];
+    if (d.anns.length) {
+      d.anns.forEach(function(a, i){
+        var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
+        rows.push([String(i + 1), si ? si.num + " " + si.title : String(a.sec || ""), paraOf(a.key),
+          TAGN[a.color] || "高亮", a.text || "", a.note || "",
+          a.ref ? a.ref.docTitle + " " + (a.ref.para || "") : "", fmtDate(a.ts)]);
+      });
+    } else {
+      d.secs.forEach(function(s, i){ rows.push([String(i + 1), s.num + " " + s.title, "", "章节", s.paras.length + " 段", "", "", ""]); });
+    }
+
+    var widths = [6, 26, 8, 8, 62, 42, 26, 18];
+    var cols = widths.map(function(w, i){ return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("");
+    var body = rows.map(function(r, ri){
+      return '<row r="' + (ri + 1) + '">' + r.map(function(c, ci){
+        var ref = colName(ci + 1) + (ri + 1);
+        return '<c r="' + ref + '" t="inlineStr"><is><t xml:space="preserve">' + xesc(c) + "</t></is></c>";
+      }).join("") + "</row>";
+    }).join("");
+
+    var sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+      + '<sheetPr><outlinePr summaryBelow="1" summaryRight="1"/></sheetPr>'
+      + "<cols>" + cols + "</cols>"
+      + '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+      + "<sheetData>" + body + "</sheetData></worksheet>";
+
+    var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
+      + '<sheets><sheet name="标注" sheetId="1" r:id="rId1"/></sheets></workbook>';
+    var wbrels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
+      + "</Relationships>";
+    var ct = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+      + '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+      + '<Default Extension="xml" ContentType="application/xml"/>'
+      + '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'
+      + '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>'
+      + "</Types>";
+    var rels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+      + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+      + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>'
+      + "</Relationships>";
+
+    return zipBlob([
+      { name: "[Content_Types].xml", data: u8s(ct) },
+      { name: "_rels/.rels", data: u8s(rels) },
+      { name: "xl/workbook.xml", data: u8s(wb) },
+      { name: "xl/_rels/workbook.xml.rels", data: u8s(wbrels) },
+      { name: "xl/worksheets/sheet1.xml", data: u8s(sheet) }
+    ]);
+  }
+
+  /* ---------------- xmind ---------------- */
+  function toXmind(){
+    var d = grab(), i = 0;
+    function nid(){ i++; return "tp" + i.toString(36) + Math.random().toString(36).slice(2, 6); }
+    function topic(title, notes, kids){
+      var t = { id: nid(), "class": "topic", title: title };
+      if (notes) t.notes = { plain: { content: notes } };
+      if (kids && kids.length) t.children = { attached: kids };
+      return t;
+    }
+    var secTopics = d.secs.map(function(s){
+      var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
+      var kids = list.map(function(a){
+        var note = (TAGN[a.color] || "高亮") + "　" + paraOf(a.key) + (a.note ? "\n批注：" + a.note : "");
+        return topic((a.text || "").slice(0, 40), note, null);
+      });
+      var sub = s.paras.length ? null : "（空节）";
+      return topic(s.num + " " + s.title, sub, kids);
+    });
+
+    var root = {
+      id: "root", "class": "topic", title: d.title,
+      structureClass: "org.xmind.ui.map.unbalanced",
+      children: { attached: secTopics }
+    };
+    var content = [{
+      id: "sheet1", "class": "sheet", title: "标注导图",
+      rootTopic: root, topicPositioning: "fixed", theme: { id: "colorful" }
+    }];
+    var meta = { creator: { name: "Super-agent 研读台", version: "1.0" }, activeSheetId: "sheet1", layoutEngineVersion: "2" };
+    var manifest = { "file-entries": { "content.json": {}, "metadata.json": {} } };
+
+    return zipBlob([
+      { name: "content.json", data: u8s(JSON.stringify(content)) },
+      { name: "metadata.json", data: u8s(JSON.stringify(meta)) },
+      { name: "manifest.json", data: u8s(JSON.stringify(manifest)) }
+    ]);
+  }
+
+  /* ---------------- png 阅读卡片 ---------------- */
+  function wrapLines(ctx, text, maxW){
+    var out = [], line = "", i, ch;
+    for (i = 0; i < text.length; i++) {
+      ch = text.charAt(i);
+      if (ctx.measureText(line + ch).width > maxW && line) { out.push(line); line = ch; }
+      else line += ch;
+    }
+    if (line) out.push(line);
+    return out;
+  }
+
+  function drawPng(ctx, W, d, dry){
+    var pad = 54, maxW = W - pad * 2, y = pad + 6;
+    function T(text, font, color, lh, max) {
+      ctx.font = font;
+      if (color && !dry) ctx.fillStyle = color;
+      var lines = wrapLines(ctx, text, max || maxW);
+      if (!dry) lines.forEach(function(l, i){ ctx.fillText(l, pad, y + lh * 0.78 + i * lh); });
+      y += lines.length * lh;
+      return lines.length;
+    }
+    /* 顶部色条 */
+    if (!dry) {
+      var g = ctx.createLinearGradient(0, 0, W, 0);
+      g.addColorStop(0, "#3d5afe"); g.addColorStop(.62, "#7b5bff"); g.addColorStop(1, "#0e7c6b");
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, 6);
+    }
+    T(d.title, "700 33px " + FONT, "#17191d", 46);
+    y += 6;
+    T(d.meta, "400 15px " + FONT, "#6b7078", 24);
+    y += 22;
+
+    /* 统计 */
+    var stats = [
+      [String(d.secs.length), "章"],
+      [String(d.anns.length), "标注"],
+      [String(d.anns.filter(function(a){ return a.note; }).length), "批注"],
+      [d.words > 999 ? (Math.round(d.words / 1000) + "k") : String(d.words), "字"]
+    ];
+    var bw = (maxW - 3 * 12) / 4, bx = pad, by = y;
+    stats.forEach(function(s, i){
+      var x = bx + i * (bw + 12);
+      if (!dry) {
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "#e7e2d8"; ctx.lineWidth = 1;
+        roundRect(ctx, x, by, bw, 66, 10); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#17191d"; ctx.font = "700 25px " + FONT;
+        ctx.fillText(s[0], x + 14, by + 32);
+        ctx.fillStyle = "#8b9099"; ctx.font = "400 12px " + FONT;
+        ctx.fillText(s[1], x + 14, by + 52);
+      }
+    });
+    y = by + 66 + 30;
+
+    /* 分布 */
+    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText("标注分布 · 在哪些节停下来过", pad, y); }
+    y += 20;
+    var withAnn = d.secs.filter(function(s){ return d.anns.some(function(a){ return String(a.key).split("-")[0] === s.id; }); });
+    var maxC = 1;
+    withAnn.forEach(function(s){ var c = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; }).length; if (c > maxC) maxC = c; });
+    withAnn.forEach(function(s){
+      var c = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; }).length;
+      var barMax = maxW - 190, w = Math.max(6, Math.round(c / maxC * barMax));
+      if (!dry) {
+        ctx.fillStyle = "#4a4f57"; ctx.font = "400 12px " + FONT;
+        ctx.fillText((s.num + " " + s.title).slice(0, 13), pad, y + 12);
+        ctx.fillStyle = "#3d5afe"; roundRect(ctx, pad + 160, y + 2, w, 13, 4); ctx.fill();
+        ctx.fillStyle = "#3d5afe"; ctx.font = "700 12px " + FONT;
+        ctx.fillText(String(c), pad + 160 + w + 6, y + 13);
+      }
+      y += 24;
+    });
+    y += 14;
+
+    /* 重点引文 */
+    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText("我划过的重点", pad, y); }
+    y += 18;
+    var picks = d.anns.slice(0, 7);
+    if (!picks.length) {
+      T("还没有标注。先读，再划。", "400 14px " + FONT, "#8b9099", 24);
+    }
+    picks.forEach(function(a){
+      var col = a.color === "2" ? "#e0526b" : (a.color === "3" ? "#2f7fd4" : "#c99a1a");
+      if (!dry) {
+        ctx.fillStyle = col; roundRect(ctx, pad, y + 4, 4, 15, 2); ctx.fill();
+        ctx.fillStyle = "#17191d"; ctx.font = "400 15px " + FONT;
+      }
+      ctx.font = "400 15px " + FONT;
+      var lines = wrapLines(ctx, "「" + (a.text || "").slice(0, 90) + "」", maxW - 22);
+      if (!dry) lines.forEach(function(l, i){ ctx.fillText(l, pad + 15, y + 17 + i * 24); });
+      y += lines.length * 24;
+      if (a.note) {
+        ctx.font = "400 13px " + FONT;
+        var nl = wrapLines(ctx, "批注：" + a.note, maxW - 26);
+        if (!dry) { ctx.fillStyle = "#6b7078"; nl.forEach(function(l, i){ ctx.fillText(l, pad + 20, y + 4 + i * 21); }); }
+        y += nl.length * 21;
+      }
+      y += 14;
+    });
+
+    y += 8;
+    if (!dry) {
+      ctx.fillStyle = "#d8d2c5"; ctx.fillRect(pad, y, maxW, 1);
+      ctx.fillStyle = "#8b9099"; ctx.font = "400 12px " + FONT;
+      ctx.fillText("Super-agent 研读台 · 由我的标注自动生成 · " + fmtDate(Date.now()), pad, y + 24);
+    }
+    return y + 46;
+  }
+  function roundRect(ctx, x, y, w, h, r){
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function toPng(){
+    var d = grab(), W = 1120, S = 2;
+    var probe = document.createElement("canvas").getContext("2d");
+    var H = Math.ceil(drawPng(probe, W, d, true)) + 20;
+    var cv = document.createElement("canvas");
+    cv.width = W * S; cv.height = H * S;
+    var ctx = cv.getContext("2d");
+    ctx.scale(S, S);
+    ctx.fillStyle = "#f7f5f0"; ctx.fillRect(0, 0, W, H);
+    drawPng(ctx, W, d, false);
+    cv.toBlob(function(b){
+      if (!b) { toast("这张图没画出来，换 PDF 试试"); return; }
+      saveBlob(safeName(d.title) + "-阅读卡片.png", b);
+      toast("已导出 PNG");
+    }, "image/png");
+  }
+
+  /* ---------------- pdf（浏览器打印） ---------------- */
+  function toPdf(){
+    var d = grab();
+    var old = document.getElementById("printAnn");
+    if (old) old.remove();
+    var box = document.createElement("div");
+    box.id = "printAnn";
+    var html = "<h2>我的标注（" + d.anns.length + " 条）</h2>";
+    if (!d.anns.length) html += '<div class="pa">还没有标注。</div>';
+    d.anns.forEach(function(a, i){
+      var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
+      html += '<div class="pa"><b>' + (i + 1) + ". " + (TAGN[a.color] || "高亮") + "　"
+        + (si ? si.num + " " + si.title + " " : "") + paraOf(a.key) + "</b><br>"
+        + "「" + esc(a.text || "") + "」"
+        + (a.note ? "<br>批注：" + esc(a.note) : "")
+        + (a.ref ? "<br>对照：" + esc(a.ref.docTitle + " " + (a.ref.para || "")) : "")
+        + "</div>";
+    });
+    box.innerHTML = html;
+    $(".reader").appendChild(box);
+    toast("在打印对话框里选「存储为 PDF」");
+    setTimeout(function(){
+      window.print();
+      setTimeout(function(){ var b = document.getElementById("printAnn"); if (b) b.remove(); }, 800);
+    }, 420);
+  }
+
+  /* ---------------- 导出面板 ---------------- */
+  var FMT = [
+    { id: "md", g: "doc", tag: "MD", c: "#3d5afe", t: "Markdown", d: "原文 + 分节标注，纯文本" },
+    { id: "docx", g: "doc", tag: "W", c: "#2b579a", t: "Word", d: ".docx，标题层级可改" },
+    { id: "pdf", g: "doc", tag: "PDF", c: "#c0392b", t: "PDF", d: "走浏览器打印，排版稳定" },
+    { id: "txt", g: "doc", tag: "TXT", c: "#6b7078", t: "纯文本", d: "只要正文，不要样式" },
+    { id: "png", g: "doc", tag: "PNG", c: "#7b5bff", t: "阅读卡片", d: "统计 + 重点句，贴笔记" },
+    { id: "xmind", g: "doc", tag: "XM", c: "#d2691e", t: "XMind", d: "按章节 + 标注生成导图" },
+    { id: "xlsx", g: "ann", tag: "XLS", c: "#1e7a4f", t: "Excel", d: "标注清单，可筛选排序" },
+    { id: "csv", g: "ann", tag: "CSV", c: "#5b8a72", t: "CSV", d: "最通用的表格格式" },
+    { id: "json", g: "ann", tag: "{ }", c: "#7b6a58", t: "JSON", d: "备份，可再导入回查库" }
+  ];
+
+  function expRender(){
+    var d = grab();
+    $("#expSub").textContent = d.title + " · " + d.secs.length + " 节 · " + d.anns.length
+      + " 条标注（批注 " + d.anns.filter(function(a){ return a.note; }).length + "）";
+    ["doc", "ann"].forEach(function(g){
+      var host = g === "doc" ? $("#expDoc") : $("#expAnn");
+      host.innerHTML = FMT.filter(function(f){ return f.g === g; }).map(function(f){
+        var dis = (g === "ann" && !d.anns.length) ? " disabled" : "";
+        return '<button class="fcard" data-f="' + f.id + '"' + dis + '>'
+          + '<span class="fi" style="background:' + f.c + '">' + f.tag + "</span>"
+          + "<div><b>" + f.t + "</b><span>" + f.d + "</span></div></button>";
+      }).join("");
+    });
+  }
+  function openExport(){ expRender(); openModal("exportModal"); }
+
+  document.addEventListener("click", function(ev){
+    var b = ev.target.closest && ev.target.closest("#expDoc .fcard, #expAnn .fcard");
+    if (!b) return;
+    var d = grab(), nm = safeName(d.title);
+    switch (b.dataset.f) {
+      case "md": saveText(nm + ".md", toMarkdown(), "text/markdown"); toast("已导出 Markdown"); break;
+      case "docx": saveBlob(nm + ".docx", toDocx()); toast("已导出 Word"); break;
+      case "pdf": toPdf(); break;
+      case "txt": saveText(nm + ".txt", toPlain(), "text/plain"); toast("已导出 TXT"); break;
+      case "png": toPng(); break;
+      case "xmind": saveBlob(nm + ".xmind", toXmind()); toast("已导出 XMind"); break;
+      case "xlsx": saveBlob(nm + ".xlsx", toXlsx()); toast("已导出 Excel"); break;
+      case "csv": saveText(nm + ".csv", "\ufeff" + toCsv(), "text/csv"); toast("已导出 CSV"); break;
+      case "json": saveText(nm + ".json", toJson(), "application/json"); toast("已导出 JSON 备份"); break;
+    }
+    closeModal("exportModal");
+  });
+
+
+  /* ---------------- init ---------------- */
+  initRecall();
+  renderMarks();
+  wsRender();
+  buildSummary();
+  switchTab("ana");
+  $("#expBtn").addEventListener("click", openExport);
+  setActive("s1-1", { scroll: false });
+  spy();
+  window.addEventListener("resize", function(){ if (window.innerWidth > 1220) closePanel(); });
+
+  /* ---------------- 网页采集箱（扩展特性） ---------------- */
+  (function(){
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+    var host = $("#wsDocs");
+    if (!host) return;
+    var box = document.createElement("div");
+    box.id = "captBox"; box.className = "captbox"; box.style.display = "none";
+    host.parentNode.insertBefore(box, host);
+    function render(){
+      chrome.storage.local.get({ inbox: [] }, function(r){
+        var inbox = Array.isArray(r.inbox) ? r.inbox : [];
+        box.innerHTML = "";
+        if (!inbox.length){ box.style.display = "none"; return; }
+        box.style.display = "block";
+        var head = document.createElement("div"); head.className = "capthead";
+        var b = document.createElement("b"); b.textContent = "网页采集";
+        var n = document.createElement("span"); n.textContent = inbox.length + " 条";
+        var clr = document.createElement("button"); clr.textContent = "清空";
+        head.appendChild(b); head.appendChild(n); head.appendChild(clr);
+        box.appendChild(head);
+        clr.addEventListener("click", function(){ chrome.storage.local.set({ inbox: [] }, render); });
+        inbox.slice().reverse().forEach(function(it){
+          var row = document.createElement("div"); row.className = "captrow";
+          var t = document.createElement("b"); t.textContent = (it.title || "未命名网页").slice(0, 30);
+          var s = document.createElement("span"); s.textContent = (it.text || "").replace(/\s+/g, " ").slice(0, 48);
+          row.appendChild(t); row.appendChild(s);
+          row.title = "点击导入为研读文档";
+          row.addEventListener("click", function(){
+            var md = (it.title ? "# " + it.title + "\n\n" : "") + "> 采集自：" + (it.url || "网页") + "\n\n" + it.text;
+            openText("cap-" + it.ts, it.title || "网页采集", md, "网页采集");
+            chrome.storage.local.get({ inbox: [] }, function(r2){
+              var a2 = Array.isArray(r2.inbox) ? r2.inbox : [];
+              a2 = a2.filter(function(x){ return x.ts !== it.ts; });
+              chrome.storage.local.set({ inbox: a2 }, function(){
+                try { chrome.action.setBadgeText({ text: a2.length ? String(a2.length) : "" }); } catch(e){}
+                render();
+              });
+            });
+          });
+          box.appendChild(row);
+        });
+      });
+    }
+    render();
+  })();
+})();

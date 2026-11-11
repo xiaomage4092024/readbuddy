@@ -1,0 +1,12 @@
+# macOS
+.DS_Store
+
+# Xcode 构建产物与用户数据
+**/xcuserdata/
+**/*.xcworkspace/xcuserdata/
+**/build/
+**/DerivedData/
+*.xcarchive
+
+# 中间产物
+body.frag.html

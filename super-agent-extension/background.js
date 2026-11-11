@@ -1,13 +1,81 @@
 /* Super-agent 研读台 — 后台服务（MV3 service worker）
- * 职责：点击工具栏图标打开研读台；右键菜单把网页选中文字送入研读台采集箱。
+ * 核心：点击工具栏图标 → 抓取当前页正文 → 带入研读台并打开。
  * 兼容 Chrome 与 Safari（WebExtension）。 */
 
-// 点击扩展图标 -> 打开独立研读台标签页
-chrome.action.onClicked.addListener(function () {
+// 抓取当前标签页的正文（在页面上下文里执行，函数必须自包含、可序列化）
+function extractArticle() {
+  var out = { title: (document.title || "").trim(), url: location.href, text: "" };
+  var lines = [];
+
+  function push(t, isHead) {
+    t = (t || "").replace(/\s+/g, " ").trim();
+    if (!t) return;
+    lines.push(isHead ? "# " + t : t);
+  }
+
+  // 1) 微信公众号正文（#js_content）
+  var js = document.querySelector("#js_content");
+  if (js) {
+    var blocks = js.querySelectorAll("h1, h2, h3, h4, p, li");
+    for (var i = 0; i < blocks.length; i++) {
+      var b = blocks[i], tag = b.tagName.toLowerCase();
+      var t = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
+      if (!t) continue;
+      push(t, tag.charAt(0) === "h");
+    }
+    out.text = lines.join("\n\n");
+    return out;
+  }
+
+  // 2) 通用网页：优先 <article>
+  var root = document.querySelector("article");
+  if (root) {
+    var ps = root.querySelectorAll("h1, h2, h3, h4, p, li");
+    for (var j = 0; j < ps.length; j++) {
+      var q = ps[j], tag2 = q.tagName.toLowerCase();
+      var t2 = (q.innerText || q.textContent || "").replace(/\s+/g, " ").trim();
+      if (!t2 || (tag2 === "p" && t2.length < 20)) continue;
+      push(t2, tag2.charAt(0) === "h");
+    }
+    if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
+    lines = [];
+  }
+
+  // 3) 兜底：全文档 p 标签
+  var all = document.querySelectorAll("p");
+  for (var k = 0; k < all.length; k++) {
+    var t3 = (all[k].innerText || all[k].textContent || "").replace(/\s+/g, " ").trim();
+    if (t3.length >= 20) push(t3, false);
+  }
+  out.text = lines.join("\n\n");
+  return out;
+}
+
+function openStudy() {
   chrome.tabs.create({ url: chrome.runtime.getURL("study.html") });
+}
+
+// 点击扩展图标：先抓正文，再打开研读台
+chrome.action.onClicked.addListener(function (tab) {
+  if (!tab || tab.id == null) { openStudy(); return; }
+  try {
+    chrome.scripting.executeScript(
+      { target: { tabId: tab.id }, func: extractArticle },
+      function (results) {
+        var a = results && results[0] && results[0].result;
+        if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
+          chrome.storage.local.set({ pendingArticle: a }, function () { openStudy(); });
+        } else {
+          openStudy();
+        }
+      }
+    );
+  } catch (e) {
+    openStudy();
+  }
 });
 
-// 安装/更新时注册右键菜单
+// 右键菜单：把选中文字送入研读台采集箱
 chrome.runtime.onInstalled.addListener(function () {
   try {
     chrome.contextMenus.removeAll(function () {
@@ -17,12 +85,9 @@ chrome.runtime.onInstalled.addListener(function () {
         contexts: ["selection"]
       });
     });
-  } catch (e) {
-    // Safari 等环境若无 contextMenus 则静默忽略
-  }
+  } catch (e) {}
 });
 
-// 点击右键菜单 -> 采集选中文字（标题 + 链接 + 正文 + 时间）
 chrome.contextMenus.onClicked.addListener(function (info, tab) {
   if (info.menuItemId !== "send-to-study") return;
   if (!info.selectionText) return;

@@ -1595,11 +1595,12 @@
     homeDoc = { id: curDoc.id, title: curDoc.title, sub: curDoc.sub, local: false, url: curDoc.url };
   }
 
-  function openText(id, title, text, meta){
+  function openText(id, title, text, meta, url){
     snapHome();
     var secs = parseDoc(text), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
     curDoc = { id: id, title: title || "未命名文档", local: true,
+      url: url || "",
       sub: (meta ? meta + "　" : "") + secs.length + " 节　｜　约 " + words + " 字" };
 
     var html = '<div class="doc-head"><div class="kick">本地文档 · 可划线批注</div>'
@@ -1613,12 +1614,14 @@
     });
     $(".reader").innerHTML = html;
 
+    var genBtn = '<button class="genana" data-url="' + esc(curDoc.url) + '">生成 AI 分析</button>';
     cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
-      + '<div class="ah">这篇是本地打开的</div>'
-      + '<div class="ab"><p>它没有逐段分析，因为我没有读过它。能做的是：</p>'
+      + '<div class="ah">这篇是带入的</div>'
+      + '<div class="ab"><p>正文已就位，可以划线、批注、回查、导出。右侧<b>逐段分析 + 图示</b>需要 WorkBuddy 读一遍才能生成。</p>'
       + '<ul><li>划线 / 重点 / 疑问 / 批注，全部可用，也会进标注库与回查</li>'
-      + '<li>选中任意句 →「↺ 回查」，和以前划过的对照</li>'
-      + '<li>要图示和逐段解读，把标题发我，我读一遍再生成</li></ul></div></div></div>';
+      + '<li>选中任意句 →「↺ 回查」，和以前划过的对照</li></ul>'
+      + genBtn
+      + '</div></div></div>';
 
     rebindDoc();
     renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
@@ -1790,6 +1793,21 @@
       ta.remove();
     }
   }
+
+  // 右侧占位卡里的「生成 AI 分析」按钮
+  document.addEventListener("click", function(ev){
+    var g = ev.target.closest && ev.target.closest(".genana");
+    if (!g) return;
+    var url = g.dataset.url || "";
+    var title = curDoc.title || "";
+    var txt = "用研读台读这篇文章《" + title + "》" + (url ? "：" + url : "") + "\n"
+      + "请生成三栏研读台页面：左目录 / 中原文全文 / 右你的逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n"
+      + "生成后把页面导入资料库。";
+    copyText(txt, null);
+    var old = g.textContent;
+    g.textContent = "已复制，去 WorkBuddy 粘贴";
+    setTimeout(function(){ g.textContent = old; }, 3000);
+  });
 
   /* ============================================================
      导出 / 下载
@@ -2400,5 +2418,19 @@
       });
     }
     render();
+  })();
+
+  /* ---------------- 点图标带入当前文章 ---------------- */
+  (function(){
+    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
+    chrome.storage.local.get({ pendingArticle: null }, function(r){
+      var a = r.pendingArticle;
+      if (a && a.text && a.text.replace(/\s+/g, "").length > 20) {
+        chrome.storage.local.set({ pendingArticle: null });
+        var title = a.title || "网页文章";
+        openText("web-" + Date.now().toString(36), title, a.text, "网页带入", a.url || "");
+        toast("已带入当前文章，划线就能批注");
+      }
+    });
   })();
 })();

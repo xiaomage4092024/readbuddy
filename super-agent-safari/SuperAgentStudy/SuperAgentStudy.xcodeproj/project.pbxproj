@@ -438,7 +438,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.superagentstudy.extension.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.superagentstudy.SuperAgentStudy.Extension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -472,7 +472,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.superagentstudy.extension.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.superagentstudy.SuperAgentStudy.Extension;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

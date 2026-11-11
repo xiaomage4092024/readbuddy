@@ -521,3 +521,8 @@
   .genana{display:inline-flex;align-items:center;gap:5px;margin-top:12px;font-size:12px;font-weight:650;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:8px 16px;cursor:pointer;font-family:inherit;transition:.15s}
   .genana:hover{background:#2f4ae0}
 
+  /* ---------------- 正文内嵌配图 ---------------- */
+  .figimg{margin:18px 0;text-align:center}
+  .figimg img{max-width:100%;border-radius:10px;border:1px solid var(--line);box-shadow:var(--shadow);display:block;margin:0 auto}
+  .figimg figcaption{margin-top:7px;font-size:11px;color:var(--ink3);text-align:center}
+

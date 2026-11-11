@@ -6,6 +6,7 @@
 function extractArticle() {
   var out = { title: (document.title || "").trim(), url: location.href, text: "" };
   var lines = [];
+  var seenImg = {};
 
   function push(t, isHead) {
     t = (t || "").replace(/\s+/g, " ").trim();
@@ -13,24 +14,41 @@ function extractArticle() {
     lines.push(isHead ? "# " + t : t);
   }
 
-  // 识别「小标题」：序号开头 / 加粗短句 / 极短无结尾标点
-  function looksLikeHead(t, tag, isStrong) {
+  // 识别「小标题」：只认强信号，避免把图注/提示语当标题
+  function looksLikeHead(t, isStrong) {
+    // 图片说明 / 提示语黑名单
+    if (/^(左右滑动查看|滑动查看|上下滑动|点击查看|查看大图|点击图片|长按识别|扫码|图片来源|图片说明)$/.test(t)) return false;
+    // 含"滑动/查看/扫码/识别/图片"等词的，不当标题
+    if (/(滑动|查看大图|扫码|识别二维码|图片来源)/.test(t)) return false;
+    // 序号标题：一、二、… / 1. 2. / 第X章
     if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) return true;
+    // 加粗短句（微信小标题常见形态）
     if (isStrong && t.length <= 40) return true;
-    if (tag === "p" && t.length <= 16 && !/[。；，！？]$/.test(t)) return true;
     return false;
+  }
+
+  function imgSrc(el) {
+    return el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src") || "";
+  }
+  function addImg(src) {
+    if (!/^https?:/.test(src)) return;
+    // 去微信图片的缩放参数，尽量用原图
+    if (seenImg[src]) return;
+    seenImg[src] = 1;
+    lines.push("[[IMG|" + src + "]]");
   }
 
   // 1) 微信公众号正文（#js_content）
   var js = document.querySelector("#js_content");
   if (js) {
-    var blocks = js.querySelectorAll("h1, h2, h3, h4, p, li");
+    var blocks = js.querySelectorAll("p, h1, h2, h3, h4, li, img");
     for (var i = 0; i < blocks.length; i++) {
       var b = blocks[i], tag = b.tagName.toLowerCase();
+      if (tag === "img") { addImg(imgSrc(b)); continue; }
       var t = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) continue;
       var isStrong = !!(b.querySelector && b.querySelector("strong, b"));
-      push(t, tag.charAt(0) === "h" || looksLikeHead(t, tag, isStrong));
+      push(t, tag.charAt(0) === "h" || looksLikeHead(t, isStrong));
     }
     out.text = lines.join("\n\n");
     return out;
@@ -39,13 +57,14 @@ function extractArticle() {
   // 2) 通用网页：优先 <article>
   var root = document.querySelector("article");
   if (root) {
-    var ps = root.querySelectorAll("h1, h2, h3, h4, p, li");
+    var ps = root.querySelectorAll("h1, h2, h3, h4, p, li, img");
     for (var j = 0; j < ps.length; j++) {
       var q = ps[j], tag2 = q.tagName.toLowerCase();
+      if (tag2 === "img") { addImg(imgSrc(q)); continue; }
       var t2 = (q.innerText || q.textContent || "").replace(/\s+/g, " ").trim();
       if (!t2 || (tag2 === "p" && t2.length < 20)) continue;
       var strong2 = !!(q.querySelector && q.querySelector("strong, b"));
-      push(t2, tag2.charAt(0) === "h" || looksLikeHead(t2, tag2, strong2));
+      push(t2, tag2.charAt(0) === "h" || looksLikeHead(t2, strong2));
     }
     if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
     lines = [];

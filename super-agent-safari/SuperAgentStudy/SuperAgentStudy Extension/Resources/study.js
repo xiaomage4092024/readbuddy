@@ -1609,7 +1609,14 @@
       + '<div class="lead">已按段落切分，可以划线、批注、回查、导出。右侧<b>没有逐段分析</b>——这篇我没读过，不假装有。</div></div>';
     secs.forEach(function(s, i){
       html += '<section class="art" id="L' + (i + 1) + '"><h2><span class="sn">' + pad2(i + 1) + '</span>' + esc(s.title) + '</h2>';
-      s.paras.forEach(function(p, j){ html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>'; });
+      s.paras.forEach(function(p, j){
+        var m = p.match(/^\[\[IMG\|(https?:[^\]]+)\]\]$/);
+        if (m) {
+          html += '<figure class="figimg"><img src="' + esc(m[1]) + '" referrerpolicy="no-referrer" loading="lazy" alt="原文配图"><figcaption>原文配图</figcaption></figure>';
+        } else {
+          html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
+        }
+      });
       html += '</section>';
     });
     $(".reader").innerHTML = html;

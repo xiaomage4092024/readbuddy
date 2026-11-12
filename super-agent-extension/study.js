@@ -722,6 +722,13 @@
   }
   document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#mmmenu")) mmMenuClose(); });
 
+  // 脑图模式：右栏扩宽为「脑图画布」（原文列收缩但不被覆盖）
+  function syncMmWide(){
+    var on = tabCur === "ann" && mindView === "map";
+    var sh = $(".shell");
+    if (sh) sh.classList.toggle("mm-wide", on);
+  }
+
   function setMindView(v){
     mindView = v;
     $("#viewList").classList.toggle("on", v === "list");
@@ -731,6 +738,7 @@
       $("#mindmap").style.display = v === "map" ? "block" : "none";
       if (v === "map") renderMindMap(); else renderAnnList();
     }
+    syncMmWide();
   }
   $("#viewList").addEventListener("click", function(){ setMindView("list"); });
   $("#viewMap").addEventListener("click", function(){ setMindView("map"); });
@@ -895,6 +903,7 @@
       $("#mindmap").style.display = "none";
       $("#alist").style.display = "";
     }
+    syncMmWide();
     $("#exportBtn").textContent = t === "sum" ? "导出摘要 md" : "导出标注 md";
   }
   $("#tabAna").addEventListener("click", function(){ switchTab("ana"); });

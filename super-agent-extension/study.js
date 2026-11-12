@@ -13,7 +13,17 @@
 
   /* ---------------- blocks ---------------- */
   var blocks = [], byKey = {}, orig = {};
-  $$(".art p[data-k], .art li[data-k]").forEach(function(el){
+  function assignTitleKeys(){
+    $$(".art").forEach(function(sec){
+      var h2 = sec.querySelector("h2");
+      if (h2 && !h2.dataset.k) h2.dataset.k = sec.id + "-t";
+      $$("h3", sec).forEach(function(h3, i){
+        if (!h3.dataset.k) h3.dataset.k = sec.id + "-h" + i;
+      });
+    });
+  }
+  assignTitleKeys();
+  $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]").forEach(function(el){
     var k = el.dataset.k;
     blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
   });
@@ -150,7 +160,7 @@
   }, { passive: true });
 
   document.addEventListener("click", function(ev){
-    var p = ev.target.closest(".art p[data-k], .art li[data-k]");
+    var p = ev.target.closest(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]");
     if (p && !ev.target.closest("mark.hl")) setActive(p.dataset.k, { open: true });
   });
 
@@ -2022,7 +2032,8 @@
   /* ---------------- 渲染一篇文档 ---------------- */
   function rebindDoc(){
     blocks = []; byKey = {}; orig = {};
-    $$(".art p[data-k], .art li[data-k]").forEach(function(el){
+    assignTitleKeys();
+    $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]").forEach(function(el){
       var k = el.dataset.k;
       blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
     });

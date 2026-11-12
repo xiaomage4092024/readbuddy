@@ -469,6 +469,76 @@
     });
   }
 
+  /* ---------------- 脑图（主题 × 高亮 本地规则关联） ---------------- */
+  var mindView = "list";
+  function buildMindMap(){
+    var topics = anns.filter(function(a){ return a.color === "2"; });
+    var highlights = anns.filter(function(a){ return a.color !== "2"; });
+    var used = {};
+    var map = topics.map(function(t){
+      var kids = highlights.filter(function(h){
+        if (used[h.id]) return false;
+        if (h.sec !== t.sec) return false;
+        var overlap = (t.tags || []).some(function(k){ return (h.tags || []).indexOf(k) >= 0; });
+        return overlap;
+      });
+      kids.forEach(function(h){ used[h.id] = 1; });
+      return { topic: t, kids: kids };
+    });
+    var orphans = highlights.filter(function(h){ return !used[h.id]; });
+    return { map: map, orphans: orphans };
+  }
+
+  function renderMindMap(){
+    var box = $("#mindmap");
+    var m = buildMindMap();
+    if (!m.map.length && !m.orphans.length) {
+      box.innerHTML = '<div class="empty">还没有主题。<br>选中一句论点，点「主题」建脑图骨架；<br>同章节相关的「高亮」会自动挂到主题下。</div>';
+      return;
+    }
+    var html = '<div class="mm root">' + esc(curDoc.title || "本文") + '</div>';
+    m.map.forEach(function(item){
+      var t = item.topic;
+      html += '<div class="mm topic" data-id="' + t.id + '"><span class="lb">主题</span>' + esc((t.text || "").slice(0, 40)) + '<span class="x" data-del="' + t.id + '">×</span></div>';
+      item.kids.forEach(function(k){
+        html += '<div class="mm kid" data-id="' + k.id + '"><span class="lb">高亮</span>' + esc((k.text || "").slice(0, 40))
+          + (k.note ? '<div class="nt">' + esc(k.note) + '</div>' : '') + '<span class="x" data-del="' + k.id + '">×</span></div>';
+      });
+    });
+    if (m.orphans.length) {
+      html += '<div class="mm orphan" style="font-weight:650">未归类高亮</div>';
+      m.orphans.forEach(function(h){
+        html += '<div class="mm kid" data-id="' + h.id + '"><span class="lb">高亮</span>' + esc((h.text || "").slice(0, 40)) + '<span class="x" data-del="' + h.id + '">×</span></div>';
+      });
+    }
+    box.innerHTML = html;
+    $$(".mm[data-id]", box).forEach(function(el){
+      el.addEventListener("click", function(ev){
+        if (ev.target.dataset.del) return;
+        var x = anns.filter(function(a){ return a.id === el.dataset.id; })[0];
+        if (!x) return;
+        var p = byKey[x.key];
+        if (!p) return;
+        closePanel();
+        p.scrollIntoView({ behavior: "smooth", block: "center" });
+        setActive(x.key, { force: true, scroll: true });
+      });
+    });
+  }
+
+  function setMindView(v){
+    mindView = v;
+    $("#viewList").classList.toggle("on", v === "list");
+    $("#viewMap").classList.toggle("on", v === "map");
+    if (tabCur === "ann") {
+      $("#alist").style.display = v === "list" ? "block" : "none";
+      $("#mindmap").style.display = v === "map" ? "block" : "none";
+      if (v === "map") renderMindMap(); else renderAnnList();
+    }
+  }
+  $("#viewList").addEventListener("click", function(){ setMindView("list"); });
+  $("#viewMap").addEventListener("click", function(){ setMindView("map"); });
+
   /* ---------------- summary ---------------- */
   var COST = ["代价","但","然而","瓶颈","风险","隐患","问题","牺牲","难以","泄露","攻击","限制","长尾","过高","遗漏","不足","崩"];
   var GAIN = ["提升","节省","更快","降低","减少","稳定","避免","复用","收敛","高效","下降","缓解","保障","自愈"];
@@ -619,6 +689,16 @@
     $("#summary").classList.toggle("on", t === "sum");
     $("#anchorbar").style.display = t === "ana" ? "flex" : "none";
     $("#afoot").classList.toggle("hide", t === "ana");
+    $("#viewbar").style.display = t === "ann" ? "flex" : "none";
+    if (t === "ann") {
+      var map = mindView === "map";
+      $("#alist").style.display = map ? "none" : "block";
+      $("#mindmap").style.display = map ? "block" : "none";
+      if (map) renderMindMap(); else renderAnnList();
+    } else {
+      $("#mindmap").style.display = "none";
+      $("#alist").style.display = "";
+    }
     $("#exportBtn").textContent = t === "sum" ? "导出摘要 md" : "导出标注 md";
   }
   $("#tabAna").addEventListener("click", function(){ switchTab("ana"); });
@@ -2571,15 +2651,32 @@
       if (kids && kids.length) t.children = { attached: kids };
       return t;
     }
-    var secTopics = d.secs.map(function(s){
-      var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
-      var kids = list.map(function(a){
-        var note = (TAGN[a.color] || "高亮") + "　" + paraOf(a.key) + (a.note ? "\n批注：" + a.note : "");
-        return topic((a.text || "").slice(0, 40), note, null);
+    var secTopics;
+    var mind = buildMindMap();
+    if (mind.map.length) {
+      // 有主题 → 导出脑图层级：主题 → 关联高亮
+      secTopics = mind.map.map(function(item){
+        var kids = item.kids.map(function(k){
+          return topic((k.text || "").slice(0, 40), "高亮 · " + paraOf(k.key) + (k.note ? "\n批注：" + k.note : ""), null);
+        });
+        return topic("★ " + (item.topic.text || "").slice(0, 40), "主题 · " + paraOf(item.topic.key), kids);
       });
-      var sub = s.paras.length ? null : "（空节）";
-      return topic(s.num + " " + s.title, sub, kids);
-    });
+      if (mind.orphans.length) {
+        secTopics.push(topic("未归类高亮", null, mind.orphans.map(function(h){
+          return topic((h.text || "").slice(0, 40), "高亮 · " + paraOf(h.key), null);
+        })));
+      }
+    } else {
+      // 无主题 → 退回章节结构
+      secTopics = d.secs.map(function(s){
+        var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
+        var kids = list.map(function(a){
+          var note = (TAGN[a.color] || "高亮") + "　" + paraOf(a.key) + (a.note ? "\n批注：" + a.note : "");
+          return topic((a.text || "").slice(0, 40), note, null);
+        });
+        return topic(s.num + " " + s.title, null, kids);
+      });
+    }
 
     var root = {
       id: "root", "class": "topic", title: d.title,

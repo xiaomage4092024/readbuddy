@@ -208,6 +208,25 @@
   .kwbar{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 10px}
   .kwbar i{font-style:normal;font-size:10px;color:var(--ink2);background:#fff;border:1px solid var(--line2);border-radius:99px;padding:2px 8px;cursor:pointer}
   .kwbar i.on{color:#fff;background:var(--accent);border-color:var(--accent)}
+
+  /* ---------------- 标注视图切换 + 脑图 ---------------- */
+  .viewbar{display:flex;gap:4px;margin:2px 0 10px}
+  .viewbar button{font-size:11px;padding:4px 12px;border:1px solid var(--line2);border-radius:99px;background:#fff;color:var(--ink3);cursor:pointer;font-family:inherit}
+  .viewbar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .mindmap{display:flex;flex-direction:column;gap:1px;padding:4px 2px;overflow:auto}
+  .mm{position:relative;padding:6px 9px 6px 20px;border-left:2px solid var(--line2);font-size:12px;line-height:1.55;cursor:pointer;border-radius:6px}
+  .mm:hover{background:#f3f0e9}
+  .mm .x{position:absolute;right:7px;top:7px;color:var(--ink3);font-size:13px;opacity:0;cursor:pointer;line-height:1}
+  .mm:hover .x{opacity:1}
+  .mm .lb{font-size:9px;font-weight:700;padding:0 5px;border-radius:4px;margin-right:5px;vertical-align:1px}
+  .mm.root{padding-left:9px;border-left:none;font-weight:750;color:var(--ink);background:linear-gradient(90deg,var(--accent-w),transparent)}
+  .mm.topic{margin-left:10px;border-left-color:var(--purple);color:var(--purple);font-weight:650;background:linear-gradient(90deg,var(--purple-w),transparent)}
+  .mm.topic .lb{background:var(--purple);color:#fff}
+  .mm.kid{margin-left:24px;border-left-color:var(--hl1);color:var(--ink2)}
+  .mm.kid .lb{background:var(--hl1);color:#6b5200}
+  .mm.orphan{margin-left:10px;border-left-color:var(--line2);color:var(--ink3)}
+  .mm.orphan .lb{background:#eee9df;color:var(--ink2)}
+  .mm .nt{font-size:11px;color:var(--ink3);margin-top:2px;padding-left:6px;border-left:2px solid #e2b93b}
   .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:99px;z-index:120;opacity:0;pointer-events:none;transition:.22s}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   .lightbox{position:fixed;inset:0;z-index:110;background:rgba(20,22,26,.72);display:none;align-items:center;justify-content:center;padding:40px;backdrop-filter:blur(3px)}

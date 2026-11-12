@@ -1963,17 +1963,31 @@
   }
 
   /* ---------------- 文本 → 章节 ---------------- */
+  // 结尾标记（-FIN- / END / 全文完 等），不应成为章节或正文段落
+  function isJunkLine(t){
+    if (!t || t.length > 16) return false;
+    return /^[-—–_·\s]*(FIN|END|THE\s*END|完|全文完|全文结束|本文完|（完）|【完】|\/完\/|剧终)[-—–_·\s]*$/i.test(t);
+  }
+  // 作者/来源署名（编辑｜xx、记者：xx、文/xx 等），不应成为章节标题
+  function isBylineLine(t){
+    if (!t || t.length > 40) return false;
+    return /^(编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
+  }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
-    var secs = [], cur = { title: "正文", paras: [] };
+    var secs = [], cur = { title: "", paras: [] };
     lines.forEach(function(ln){
       var t = ln.replace(/\s+$/, "");
       var m = t.match(/^\s{0,3}(#{1,4})\s+(.+)$/);
       if (m) {
+        var h = m[2].trim();
+        if (isJunkLine(h) || isBylineLine(h)) return;   // 伪标题（FIN/署名）跳过
         if (cur.paras.length) secs.push(cur);
-        cur = { title: m[2].trim(), paras: [] };
+        cur = { title: h, paras: [] };
       } else if (t.trim()) {
-        cur.paras.push(t.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "").trim());
+        var p = t.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "").trim();
+        if (isJunkLine(p)) return;                        // 结尾标记跳过
+        cur.paras.push(p);
       }
     });
     if (cur.paras.length || !secs.length) secs.push(cur);
@@ -1982,14 +1996,16 @@
   function parseHtmlDoc(h){
     var doc = new DOMParser().parseFromString(String(h), "text/html");
     $$("script,style,noscript,nav,footer", doc).forEach(function(e){ e.remove(); });
-    var secs = [], cur = { title: "正文", paras: [] };
+    var secs = [], cur = { title: "", paras: [] };
     $$("h1,h2,h3,p,li,blockquote", doc.body || doc.documentElement).forEach(function(el){
       var t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) return;
       if (/^H[123]$/.test(el.tagName)) {
+        if (isJunkLine(t) || isBylineLine(t)) return;      // 伪标题跳过
         if (cur.paras.length) secs.push(cur);
         cur = { title: t.slice(0, 90), paras: [] };
       } else if (t.length > 10) {
+        if (isJunkLine(t)) return;
         cur.paras.push(t);
       }
     });
@@ -2005,7 +2021,8 @@
       var h2 = sec.querySelector("h2");
       var sn = h2 && h2.querySelector(".sn") ? h2.querySelector(".sn").textContent.trim() : "";
       var ti = h2 ? h2.textContent.replace(sn, "").trim() : "正文";
-      secInfo.push({ id: sec.id, num: sn, title: ti, el: sec });
+      secInfo.push({ id: sec.id, num: sn, title: ti, el: sec, noHead: !h2 });
+      if (!h2) return;                    // 无标题章节（文章开头）不进目录
       var a = document.createElement("a");
       a.href = "#" + sec.id; a.dataset.id = sec.id; a.className = "tsec";
       a.title = ti;
@@ -2026,7 +2043,8 @@
       nav.appendChild(box);
     });
     var tc = $("#tocCnt");
-    if (tc) tc.textContent = pad2(secInfo.length) + " 节";
+    var titled = secInfo.filter(function(s){ return !s.noHead; }).length;
+    if (tc) tc.textContent = pad2(titled) + " 节";
   }
 
   /* ---------------- 渲染一篇文档 ---------------- */
@@ -2055,21 +2073,28 @@
     homeDoc = { id: curDoc.id, title: curDoc.title, sub: curDoc.sub, local: false, url: curDoc.url };
   }
 
-  function openText(id, title, text, meta, url){
+  function openText(id, title, text, meta, url, byline){
     snapHome();
     var secs = parseDoc(text), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+    var titled = secs.filter(function(s){ return s.title; }).length;
+    var secCnt = titled > 0 ? titled : (secs.length || 1);
     curDoc = { id: id, title: title || "未命名文档", local: true,
       url: url || "",
-      sub: (meta ? meta + "　" : "") + secs.length + " 节　｜　约 " + words + " 字" };
+      sub: (meta ? meta + "　" : "") + secCnt + " 节　｜　约 " + words + " 字" };
 
     var html = '<div class="doc-head"><div class="kick">本地文档 · 可划线批注</div>'
       + '<h1>' + esc(curDoc.title) + '</h1>'
-      + '<p>' + esc(curDoc.sub) + '　｜　' + secs.length + ' 节　｜　约 ' + words + ' 字</p>'
+      + (byline ? '<div class="byline">' + esc(byline) + '</div>' : '')
+      + '<p>' + esc(curDoc.sub) + '</p>'
       + '<div class="lead">已按段落切分，可以划线、批注、回查、导出。右侧<b>没有逐段分析</b>——这篇我没读过，不假装有。</div></div>';
     var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
+    var secNo = 0;
     secs.forEach(function(s, i){
-      html += '<section class="art" id="L' + (i + 1) + '"><h2><span class="sn">' + pad2(i + 1) + '</span>' + esc(s.title) + '</h2>';
+      var hasHead = !!s.title;
+      if (hasHead) secNo++;
+      html += '<section class="art" id="L' + (i + 1) + '">'
+        + (hasHead ? '<h2><span class="sn">' + pad2(secNo) + '</span>' + esc(s.title) + '</h2>' : '');
       var j = 0;
       while (j < s.paras.length) {
         var p = s.paras[j];
@@ -3191,7 +3216,7 @@
       if (a && a.text && a.text.replace(/\s+/g, "").length > 20) {
         chrome.storage.local.set({ pendingArticle: null });
         var title = a.title || "网页文章";
-        openText("web-" + Date.now().toString(36), title, a.text, "网页带入", a.url || "");
+        openText("web-" + Date.now().toString(36), title, a.text, "网页带入", a.url || "", a.byline || "");
         toast("已带入当前文章，划线就能批注");
       }
     });

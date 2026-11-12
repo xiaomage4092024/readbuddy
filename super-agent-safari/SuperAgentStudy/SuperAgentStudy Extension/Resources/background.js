@@ -4,20 +4,40 @@
 
 // 抓取当前标签页的正文（在页面上下文里执行，函数必须自包含、可序列化）
 function extractArticle() {
-  var out = { title: (document.title || "").trim(), url: location.href, text: "" };
+  var out = { title: (document.title || "").trim(), url: location.href, text: "", byline: "" };
   var lines = [];
   var seenImg = {};
+  var startedBody = false; // 进入正文（首个长段落）后，不再把短行当作者署名
 
   // 图注 / 交互提示语（不是正文内容，跳过，避免当假段落显示）
   function isHint(t) {
     return /^(左右滑动查看|左右滑动查看更多|请左右滑动|左右滑动|滑动查看|上下滑动查看|上下滑动|点击查看|点击查看大图|查看大图|点击图片|点击放大|长按识别|长按识别二维码|扫码|扫码查看|扫码识别)$/.test(t);
   }
 
+  // 作者 / 来源署名行（编辑｜xxx、记者：xxx、文/xxx 等），不是正文也不是标题
+  function isByline(t) {
+    if (!t || t.length > 40) return false;
+    return /^(编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
+  }
+
+  // 结尾标记（-FIN- / FIN / END / 全文完 等）
+  function isEndMark(t) {
+    if (!t || t.length > 16) return false;
+    return /^[-—–_·\s]*(FIN|END|THE\s*END|完|全文完|全文结束|本文完|（完）|【完】|\/完\/|剧终)[-—–_·\s]*$/i.test(t);
+  }
+
   function push(t, isHead) {
     t = (t || "").replace(/\s+/g, " ").trim();
     if (!t) return;
     if (isHint(t)) return;
+    if (isEndMark(t)) return;                 // 结尾标记：跳过
+    if (!startedBody && isByline(t)) {         // 文章开头的署名：归入 byline，不进正文
+      if (out.byline) out.byline += "　";
+      out.byline += t;
+      return;
+    }
     lines.push(isHead ? "# " + t : t);
+    if (!isHead && t.length > 50) startedBody = true;
   }
 
   // 识别「小标题」：只认强信号，避免把图注/提示语当标题
@@ -68,7 +88,9 @@ function extractArticle() {
       var q = ps[j], tag2 = q.tagName.toLowerCase();
       if (tag2 === "img") { addImg(imgSrc(q)); continue; }
       var t2 = (q.innerText || q.textContent || "").replace(/\s+/g, " ").trim();
-      if (!t2 || (tag2 === "p" && t2.length < 20)) continue;
+      if (!t2) continue;
+      // 短段落：跳过图注/碎片，但正文前的作者署名（编辑｜xx 等）放行给 push 提取 byline
+      if (tag2 === "p" && t2.length < 20 && !(!startedBody && isByline(t2))) continue;
       var strong2 = !!(q.querySelector && q.querySelector("strong, b"));
       push(t2, tag2.charAt(0) === "h" || looksLikeHead(t2, strong2));
     }

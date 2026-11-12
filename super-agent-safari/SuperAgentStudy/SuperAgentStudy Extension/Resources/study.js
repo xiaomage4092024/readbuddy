@@ -170,7 +170,7 @@
     return Math.max(0, r.toString().length - skip);
   }
   document.addEventListener("mouseup", function(ev){
-    if (ev.target.closest("#selbar") || ev.target.closest("#notecard") || ev.target.closest(".analysis")) return;
+    if (ev.target.closest("#selbar") || ev.target.closest("#notecard") || ev.target.closest("#dictcard") || ev.target.closest(".analysis")) return;
     setTimeout(function(){
       var sel = window.getSelection();
       if (!sel || sel.isCollapsed) { hideBar(); return; }
@@ -198,6 +198,7 @@
   function hideBar(){ selbar.classList.remove("show"); }
   document.addEventListener("mousedown", function(ev){
     if (!ev.target.closest("#selbar") && !ev.target.closest("#notecard")) hideBar();
+    if (!ev.target.closest("#dictcard")) $("#dictcard").classList.remove("show");
   });
 
   /* ---------------- note editor ---------------- */
@@ -244,7 +245,132 @@
       hideBar();
       return;
     }
+    if (b.dataset.k === "dict") { dictLookup(pending); hideBar(); return; }
     addAnn(b.dataset.k, ""); hideBar();
+  });
+
+  /* ---------------- 字典取词（AI 翻译 + 本地词典兜底） ---------------- */
+  var DICT_LOCAL = {
+    "agent": "智能体；能自主执行任务的 AI 实体",
+    "super-agent": "超级智能体；跨会话保持上下文、并行推进多任务的连续实体",
+    "router": "路由器/路由层；此处指统一承接交互与全局协调的常驻层",
+    "worker": "工作进程；此处指上下文隔离、并发执行具体任务的会话",
+    "session": "会话；一次对话或任务的上下文环境",
+    "thread": "线程/话题；此处指同一事件流（同一 PR、同一话题）下的连续事件",
+    "trigger": "触发器；驱动系统行动的环境事件",
+    "context": "上下文；模型处理时可见的相关信息",
+    "latency": "延迟；从请求到响应的时间",
+    "throughput": "吞吐量；单位时间处理的任务量",
+    "trade-off": "权衡；在相互制约的目标之间取舍",
+    "batching": "批处理；把多条请求合并成一批处理",
+    "sharding": "分片；把数据或任务水平切分到多个实例",
+    "daemon": "守护进程；后台常驻、无状态的轻量进程",
+    "watchdog": "看门狗；独立于主系统的监控与自愈回路",
+    "recall": "召回；按需检索相关上下文",
+    "memory": "记忆；长期保存的上下文",
+    "inference": "推理；模型根据输入生成输出的过程",
+    "model": "模型；此处指大语言模型",
+    "智能体": "agent；能自主感知环境并执行任务的实体",
+    "上下文": "context；模型处理时可见的相关信息",
+    "会话": "session；一次对话或任务的上下文环境",
+    "延迟": "latency；从请求到响应的时间",
+    "吞吐": "throughput；单位时间处理的任务量",
+    "权衡": "trade-off；在相互制约的目标之间取舍",
+    "批处理": "batching；把多条请求合并成一批处理",
+    "分片": "sharding；把数据或任务水平切分到多个实例",
+    "召回": "recall；按需检索相关上下文",
+    "推理": "inference；模型根据输入生成输出的过程"
+  };
+  var lastDict = null;
+
+  function dictLocalFind(word){
+    var w = String(word || "").trim();
+    if (DICT_LOCAL[w]) return DICT_LOCAL[w];
+    var lw = w.toLowerCase().replace(/[^\w\u4e00-\u9fa5\s-]/g, "").trim();
+    if (DICT_LOCAL[lw]) return DICT_LOCAL[lw];
+    return null;
+  }
+
+  function dictLookup(sel){
+    var word = (sel.text || "").trim();
+    if (!word) return;
+    if (word.length > 50) { toast("字典仅支持词/短语，请选中更短的内容"); return; }
+    var card = $("#dictcard");
+    $("#dcWord").textContent = word;
+    $("#dcBody").innerHTML = '<div class="loading">正在查询…</div>';
+    $("#dcSrc").textContent = "AI";
+    $("#dcSrc").className = "src";
+    var r = sel.rect;
+    card.classList.add("show");
+    card.style.top = ((r ? r.bottom + window.scrollY + 8 : window.scrollY + 120)) + "px";
+    var left = r ? r.left + Math.min(r.width / 2, 150) : window.innerWidth / 2;
+    left = Math.max(160, Math.min(window.innerWidth - 160, left));
+    card.style.left = (left + window.scrollX) + "px";
+
+    var localHit = dictLocalFind(word);
+    var c = aiCfg();
+    if (c && c.apiKey && c.provider) dictViaAI(word, localHit);
+    else dictShowLocal(word, localHit);
+  }
+
+  function dictViaAI(word, localHit){
+    var c = aiCfg();
+    var prov = provOf(c.provider);
+    if (!prov) { dictShowLocal(word, localHit); return; }
+    var isEn = /^[a-zA-Z]/.test(word);
+    var sys = "你是词典助手。对用户给出的词或短语，只输出一个 JSON 对象：{\"trans\":\"译文\",\"def\":\"简要释义（含词性，1-2句）\"}。"
+      + (isEn ? "这是英文，译成中文并解释。" : "这是中文，给出英文翻译并解释。")
+      + "只输出 JSON，不要任何其他文字。";
+    fetch(prov.base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.apiKey },
+      body: JSON.stringify({ model: c.model, messages: [{ role: "system", content: sys }, { role: "user", content: word }], temperature: 0.2, stream: false })
+    }).then(function(r){ return r.json(); }).then(function(j){
+      var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+      var m = content.match(/\{[\s\S]*\}/), obj = null;
+      if (m) { try { obj = JSON.parse(m[0]); } catch(e){} }
+      if (obj && obj.trans) {
+        lastDict = { word: word, trans: obj.trans, def: obj.def || "" };
+        dictRender(false);
+      } else {
+        dictShowLocal(word, localHit);
+      }
+    }).catch(function(){ dictShowLocal(word, localHit); });
+  }
+
+  function dictRender(isLocal){
+    var d = lastDict || { word: $("#dcWord").textContent, trans: "", def: "" };
+    $("#dcSrc").textContent = isLocal ? "本地词典" : "AI";
+    $("#dcSrc").className = "src" + (isLocal ? " local" : "");
+    var html = "";
+    if (d.trans) html += '<div class="tr">' + esc(d.trans) + '</div>';
+    if (d.def) html += '<div>' + esc(d.def) + '</div>';
+    if (isLocal) html += '<div class="ex">未匹配到 AI 结果，已用本地词典兜底。配置模型后可获得完整翻译释义。</div>';
+    $("#dcBody").innerHTML = html;
+  }
+
+  function dictShowLocal(word, localHit){
+    if (localHit) {
+      lastDict = { word: word, trans: localHit, def: "" };
+      dictRender(true);
+    } else {
+      lastDict = { word: word, trans: "（本地词典未收录）", def: "" };
+      dictRender(true);
+    }
+  }
+
+  $("#dcClose").addEventListener("click", function(){ $("#dictcard").classList.remove("show"); });
+  $("#dcCopy").addEventListener("click", function(){
+    var d = lastDict;
+    if (!d) return;
+    copyText(d.word + "：" + (d.trans || "") + (d.def ? "（" + d.def + "）" : ""), "已复制");
+  });
+  $("#dcSaveNote").addEventListener("click", function(){
+    var d = lastDict;
+    if (!d || !pending) return;
+    var note = "【词典】" + d.word + " → " + (d.trans || "") + (d.def ? "｜" + d.def : "");
+    addAnn("1", note);
+    $("#dictcard").classList.remove("show");
   });
   function addAnn(color, note, ref, sel){
     var s0 = sel || pending;
@@ -274,25 +400,53 @@
   });
 
   /* ---------------- annotation list ---------------- */
+  var kwFilter = null;
   function renderAnnList(){
     var box = $("#alist");
     if (!anns.length) {
       box.innerHTML = '<div class="empty">还没有标注。<br>选中正文一句话，划线或写批注，<br>它们会汇总在这里，并进入「摘要」。</div>';
       return;
     }
-    box.innerHTML = "";
-    anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
+    // 关键词聚合
+    var kcnt = {};
+    anns.forEach(function(x){ (x.tags || []).forEach(function(t){ kcnt[t] = (kcnt[t] || 0) + 1; }); });
+    var kws = Object.keys(kcnt).sort(function(a, b){ return kcnt[b] - kcnt[a]; });
+    if (kwFilter && !kcnt[kwFilter]) kwFilter = null;
+
+    var html = '';
+    if (kws.length) {
+      html += '<div class="kwbar"><i class="' + (kwFilter ? '' : 'on') + '" data-kw="">全部</i>';
+      kws.slice(0, 12).forEach(function(k){
+        html += '<i class="' + (kwFilter === k ? 'on' : '') + '" data-kw="' + esc(k) + '">' + esc(k) + ' ' + kcnt[k] + '</i>';
+      });
+      html += '</div>';
+    }
+
+    var items = anns.slice().sort(function(p, q){ return q.ts - p.ts; });
+    if (kwFilter) items = items.filter(function(x){ return (x.tags || []).indexOf(kwFilter) >= 0; });
+
+    items.forEach(function(x){
       var secEl = document.getElementById(x.sec);
       var nm = secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "";
-      var d = document.createElement("div");
-      d.className = "aitem";
-      d.innerHTML = '<div class="st">' + esc(nm) + ' · ¶' + esc(x.key.replace("s", "").replace("-", "·"))
-        + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》' + esc(x.ref.para || "") + '</span>' : '') + '</div>'
+      var tag = TAGN[x.color] || "高亮";
+      var tagCls = x.color === "2" ? "topic" : "";
+      html += '<div class="aitem" data-id="' + x.id + '">'
+        + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + ' · ¶' + esc(x.key.replace("s", "").replace("-", "·"))
+        + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
-        + '<span class="del" data-del="' + x.id + '">×</span>';
+        + ((x.tags && x.tags.length) ? '<div class="tags">' + x.tags.map(function(t){ return '<i data-kw="' + esc(t) + '">' + esc(t) + '</i>'; }).join("") + '</div>' : '')
+        + '<span class="del" data-del="' + x.id + '">×</span>'
+        + '</div>';
+    });
+    box.innerHTML = html;
+
+    $$(".aitem", box).forEach(function(d){
       d.addEventListener("click", function(ev){
         if (ev.target.dataset.del) return;
+        if (ev.target.closest(".tags i")) { ev.stopPropagation(); return; }
+        var x = anns.filter(function(a){ return a.id === d.dataset.id; })[0];
+        if (!x) return;
         var el = byKey[x.key];
         if (!el) return;
         closePanel();
@@ -304,7 +458,14 @@
           setTimeout(function(){ mk.style.outline = "none"; }, 1400);
         }
       });
-      box.appendChild(d);
+    });
+
+    $$("[data-kw]", box).forEach(function(t){
+      t.addEventListener("click", function(ev){
+        ev.stopPropagation();
+        kwFilter = t.dataset.kw || null;
+        renderAnnList();
+      });
     });
   }
 
@@ -1305,6 +1466,8 @@
         if (mo.length) { mo.forEach(function(m){ m.classList.remove("on"); }); return; }
         if ($("#wsMenu").classList.contains("on")) { menuClose(); return; }
         if ($("#helpBox").classList.contains("on")) { helpToggle(false); return; }
+        if ($("#dictcard").classList.contains("show")) { $("#dictcard").classList.remove("show"); return; }
+        if ($("#notecard").classList.contains("show")) { closeNote(); return; }
         if (cmpOpen) backToLib(); else if (libOpen) closeRecall();
       }
     });
@@ -2097,7 +2260,7 @@
   /* ============================================================
      导出 / 下载
      ============================================================ */
-  var TAGN = { "1": "高亮", "2": "重点", "3": "疑问" };
+  var TAGN = { "1": "高亮", "2": "主题", "3": "疑问" };
   var FONT = "-apple-system,BlinkMacSystemFont,'PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif";
 
   function grab(){

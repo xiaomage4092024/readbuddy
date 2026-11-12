@@ -100,6 +100,7 @@
     $("#annCnt").textContent = anns.length;
     $("#tabAnnCnt").textContent = anns.length;
     renderAnnList();
+    if (mindView === "map") renderMindMap();
   }
 
   /* ---------------- active / follow ---------------- */
@@ -496,32 +497,88 @@
       box.innerHTML = '<div class="empty">还没有主题。<br>选中一句论点，点「主题」建脑图骨架；<br>同章节相关的「高亮」会自动挂到主题下。</div>';
       return;
     }
-    var html = '<div class="mm root">' + esc(curDoc.title || "本文") + '</div>';
+
+    // 构建树：root → 主题(紫) → 关联高亮(黄)；未归类作为灰色分组节点
+    var root = { id: "__root", type: "root", label: curDoc.title || "本文", kids: [] };
     m.map.forEach(function(item){
-      var t = item.topic;
-      html += '<div class="mm topic" data-id="' + t.id + '"><span class="lb">主题</span>' + esc((t.text || "").slice(0, 40)) + '<span class="x" data-del="' + t.id + '">×</span></div>';
-      item.kids.forEach(function(k){
-        html += '<div class="mm kid" data-id="' + k.id + '"><span class="lb">高亮</span>' + esc((k.text || "").slice(0, 40))
-          + (k.note ? '<div class="nt">' + esc(k.note) + '</div>' : '') + '<span class="x" data-del="' + k.id + '">×</span></div>';
-      });
+      var tn = { id: item.topic.id, type: "topic", label: item.topic.text, kids: [] };
+      item.kids.forEach(function(k){ tn.kids.push({ id: k.id, type: "kid", label: k.text, note: k.note, kids: [] }); });
+      root.kids.push(tn);
     });
     if (m.orphans.length) {
-      html += '<div class="mm orphan" style="font-weight:650">未归类高亮</div>';
-      m.orphans.forEach(function(h){
-        html += '<div class="mm kid" data-id="' + h.id + '"><span class="lb">高亮</span>' + esc((h.text || "").slice(0, 40)) + '<span class="x" data-del="' + h.id + '">×</span></div>';
-      });
+      var on = { id: "__orphan", type: "orphan", label: "未归类高亮", kids: [] };
+      m.orphans.forEach(function(h){ on.kids.push({ id: h.id, type: "kid", label: h.text, note: h.note, kids: [] }); });
+      root.kids.push(on);
     }
+
+    // XMind「逻辑图」式布局：左→右三列，正交连线，父节点垂直居中于子节点块
+    var NW = 148, NH = 46, GX = 44, GY = 12, PAD = 16;
+    function maxDepth(n){ if (!n.kids.length) return 0; var d = 0; n.kids.forEach(function(c){ d = Math.max(d, maxDepth(c)); }); return d + 1; }
+    var D = maxDepth(root);
+    function xOf(lv){ return PAD + lv * (NW + GX); }
+    function subH(n){
+      if (!n.kids.length) return NH;
+      var s = 0; n.kids.forEach(function(c){ s += subH(c); });
+      s += GY * (n.kids.length - 1);
+      return Math.max(NH, s);
+    }
+    var totalH = subH(root) + PAD * 2;
+    function place(n, lv, top){
+      var sh = subH(n);
+      n.x = xOf(lv); n.y = top + (sh - NH) / 2;
+      if (n.kids.length) {
+        var kt = 0; n.kids.forEach(function(c){ kt += subH(c); });
+        kt += GY * (n.kids.length - 1);
+        var cy = top + (sh - kt) / 2;
+        n.kids.forEach(function(c){ place(c, lv + 1, cy); cy += subH(c) + GY; });
+      }
+    }
+    place(root, 0, PAD);
+
+    var nodes = [];
+    (function collect(n){ nodes.push(n); n.kids.forEach(collect); })(root);
+
+    var CW = xOf(D) + NW + PAD;
+    var LINE = { topic: "#9a8cf0", kid: "#e0b347", orphan: "#b6bcc6" };
+
+    // 正交肘型连线（XMind 逻辑图风格）
+    var svg = '<svg class="mmlines" xmlns="http://www.w3.org/2000/svg" width="' + CW + '" height="' + totalH + '">';
+    function elbow(p, c, color, w){
+      var px = p.x + NW, py = p.y + NH / 2, cx = c.x, cy = c.y + NH / 2, mx = (px + cx) / 2;
+      svg += '<path d="M' + px + ' ' + py + ' H' + mx + ' V' + cy + ' H' + cx + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linejoin="round"/>';
+    }
+    root.kids.forEach(function(t){
+      elbow(root, t, LINE.topic, 1.8);
+      t.kids.forEach(function(k){ elbow(t, k, t.type === "orphan" ? LINE.orphan : LINE.kid, 1.4); });
+    });
+    svg += '</svg>';
+
+    var html = '<div class="mmcanvas" style="width:' + CW + 'px;height:' + totalH + 'px">' + svg;
+    nodes.forEach(function(n){
+      var cls = "mmn " + n.type;
+      var lbl = n.type === "root" ? "全文" : (n.type === "topic" ? "主题" : (n.type === "orphan" ? "分组" : "高亮"));
+      var noteIc = n.note ? '<i class="nnote" title="' + esc(n.note) + '">✎</i>' : "";
+      var del = (n.type === "topic" || n.type === "kid") ? '<span class="x" data-del="' + esc(n.id) + '">×</span>' : "";
+      html += '<div class="' + cls + '" data-id="' + esc(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
+        + '<span class="lbl">' + lbl + '</span><span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + del + '</div>';
+    });
+    html += '</div>';
     box.innerHTML = html;
-    $$(".mm[data-id]", box).forEach(function(el){
+
+    $$(".mmn[data-id]", box).forEach(function(el){
       el.addEventListener("click", function(ev){
-        if (ev.target.dataset.del) return;
-        var x = anns.filter(function(a){ return a.id === el.dataset.id; })[0];
+        if (ev.target.closest("[data-del]")) return;
+        var id = el.dataset.id;
+        if (id === "__root" || id === "__orphan") return;
+        var x = anns.filter(function(a){ return a.id === id; })[0];
         if (!x) return;
         var p = byKey[x.key];
         if (!p) return;
         closePanel();
         p.scrollIntoView({ behavior: "smooth", block: "center" });
         setActive(x.key, { force: true, scroll: true });
+        var mk = p.querySelector('mark[data-aid="' + x.id + '"]');
+        if (mk) { mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px"; setTimeout(function(){ mk.style.outline = "none"; }, 1400); }
       });
     });
   }

@@ -470,23 +470,52 @@
     });
   }
 
-  /* ---------------- 脑图（主题 × 高亮 本地规则关联） ---------------- */
+  /* ---------------- 脑图（主题 × 高亮 手动/自动关联） ---------------- */
   var mindView = "list";
+  var MM_KEY = "wb_mindmap_v1";
+  var RELS = [
+    { id: "support",  name: "支撑" },
+    { id: "cause",    name: "因果" },
+    { id: "contrast", name: "对比" },
+    { id: "parallel", name: "并列" }
+  ];
+  function relName(id){ for (var i = 0; i < RELS.length; i++) if (RELS[i].id === id) return RELS[i].name; return "支撑"; }
+  function mmStore(){ var m = jload(MM_KEY, null); return (m && m.rels) ? m : { rels: {} }; }
+  function mmSave(m){ jsave(MM_KEY, m); }
+  function mmSetRel(hid, parent, rel){
+    var s = mmStore();
+    if (parent == null && rel == null) { delete s.rels[hid]; }
+    else { s.rels[hid] = { parent: parent, rel: rel || "support" }; }
+    mmSave(s);
+  }
+  function mmRel(hid){ var s = mmStore(); return (s.rels && s.rels[hid]) || null; }
+
   function buildMindMap(){
     var topics = anns.filter(function(a){ return a.color === "2"; });
     var highlights = anns.filter(function(a){ return a.color !== "2"; });
+    var rels = mmStore().rels;
     var used = {};
     var map = topics.map(function(t){
-      var kids = highlights.filter(function(h){
-        if (used[h.id]) return false;
-        if (h.sec !== t.sec) return false;
+      var kids = [];
+      highlights.forEach(function(h){
+        if (used[h.id]) return;
+        var r = rels[h.id];
+        if (r) {
+          if (r.parent === t.id) { used[h.id] = 1; kids.push({ ann: h, rel: r.rel || "support" }); }
+          return; // 手动指定了别的父主题或 null（未归类）
+        }
+        if (h.sec !== t.sec) return;
         var overlap = (t.tags || []).some(function(k){ return (h.tags || []).indexOf(k) >= 0; });
-        return overlap;
+        if (overlap) { used[h.id] = 1; kids.push({ ann: h, rel: "support" }); }
       });
-      kids.forEach(function(h){ used[h.id] = 1; });
       return { topic: t, kids: kids };
     });
-    var orphans = highlights.filter(function(h){ return !used[h.id]; });
+    var orphans = [];
+    highlights.forEach(function(h){
+      if (used[h.id]) return;
+      var r = rels[h.id];
+      orphans.push({ ann: h, rel: (r && r.rel) || "support" });
+    });
     return { map: map, orphans: orphans };
   }
 
@@ -502,12 +531,12 @@
     var root = { id: "__root", type: "root", label: curDoc.title || "本文", kids: [] };
     m.map.forEach(function(item){
       var tn = { id: item.topic.id, type: "topic", label: item.topic.text, kids: [] };
-      item.kids.forEach(function(k){ tn.kids.push({ id: k.id, type: "kid", label: k.text, note: k.note, kids: [] }); });
+      item.kids.forEach(function(k){ tn.kids.push({ id: k.ann.id, type: "kid", label: k.ann.text, note: k.ann.note, rel: k.rel, kids: [] }); });
       root.kids.push(tn);
     });
     if (m.orphans.length) {
       var on = { id: "__orphan", type: "orphan", label: "未归类高亮", kids: [] };
-      m.orphans.forEach(function(h){ on.kids.push({ id: h.id, type: "kid", label: h.text, note: h.note, kids: [] }); });
+      m.orphans.forEach(function(h){ on.kids.push({ id: h.ann.id, type: "kid", label: h.ann.text, note: h.ann.note, rel: h.rel, kids: [] }); });
       root.kids.push(on);
     }
 
@@ -541,15 +570,18 @@
     var CW = xOf(D) + NW + PAD;
     var LINE = { topic: "#9a8cf0", kid: "#e0b347", orphan: "#b6bcc6" };
 
-    // 正交肘型连线（XMind 逻辑图风格）
+    // 正交肘型连线（XMind 逻辑图风格），关系类型标注在连线中点
     var svg = '<svg class="mmlines" xmlns="http://www.w3.org/2000/svg" width="' + CW + '" height="' + totalH + '">';
-    function elbow(p, c, color, w){
+    function elbow(p, c, color, w, relLabel){
       var px = p.x + NW, py = p.y + NH / 2, cx = c.x, cy = c.y + NH / 2, mx = (px + cx) / 2;
       svg += '<path d="M' + px + ' ' + py + ' H' + mx + ' V' + cy + ' H' + cx + '" fill="none" stroke="' + color + '" stroke-width="' + w + '" stroke-linejoin="round"/>';
+      if (relLabel) {
+        svg += '<text x="' + mx + '" y="' + (cy - 4) + '" text-anchor="middle" font-size="9" font-weight="600" fill="#8a6a1a" stroke="#fff" stroke-width="3" paint-order="stroke">' + esc(relLabel) + '</text>';
+      }
     }
     root.kids.forEach(function(t){
       elbow(root, t, LINE.topic, 1.8);
-      t.kids.forEach(function(k){ elbow(t, k, t.type === "orphan" ? LINE.orphan : LINE.kid, 1.4); });
+      t.kids.forEach(function(k){ elbow(t, k, t.type === "orphan" ? LINE.orphan : LINE.kid, 1.4, relName(k.rel)); });
     });
     svg += '</svg>';
 
@@ -558,16 +590,17 @@
       var cls = "mmn " + n.type;
       var lbl = n.type === "root" ? "全文" : (n.type === "topic" ? "主题" : (n.type === "orphan" ? "分组" : "高亮"));
       var noteIc = n.note ? '<i class="nnote" title="' + esc(n.note) + '">✎</i>' : "";
-      var del = (n.type === "topic" || n.type === "kid") ? '<span class="x" data-del="' + esc(n.id) + '">×</span>' : "";
-      html += '<div class="' + cls + '" data-id="' + esc(n.id) + '" style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
-        + '<span class="lbl">' + lbl + '</span><span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + del + '</div>';
+      var draggable = n.type === "kid" ? ' draggable="true"' : "";
+      var menuBtn = (n.type === "topic" || n.type === "kid") ? '<span class="mmbtn" data-mmbtn="' + esc(n.id) + '">⋯</span>' : "";
+      html += '<div class="' + cls + '" data-id="' + esc(n.id) + '"' + draggable + ' style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
+        + '<span class="lbl">' + lbl + '</span><span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + menuBtn + '</div>';
     });
     html += '</div>';
     box.innerHTML = html;
 
     $$(".mmn[data-id]", box).forEach(function(el){
       el.addEventListener("click", function(ev){
-        if (ev.target.closest("[data-del]")) return;
+        if (ev.target.closest("[data-mmbtn]")) { openMmMenu(el.dataset.id, ev); return; }
         var id = el.dataset.id;
         if (id === "__root" || id === "__orphan") return;
         var x = anns.filter(function(a){ return a.id === id; })[0];
@@ -580,8 +613,114 @@
         var mk = p.querySelector('mark[data-aid="' + x.id + '"]');
         if (mk) { mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px"; setTimeout(function(){ mk.style.outline = "none"; }, 1400); }
       });
+
+      // 拖拽：高亮(kid) 作为源
+      el.addEventListener("dragstart", function(ev){
+        if (!el.classList.contains("kid")) { ev.preventDefault(); return; }
+        ev.dataTransfer.setData("text/plain", el.dataset.id);
+        ev.dataTransfer.effectAllowed = "move";
+      });
+
+      // 拖拽目标：主题 / 未归类分组
+      if (el.classList.contains("topic") || el.classList.contains("orphan")) {
+        el.addEventListener("dragover", function(ev){ ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; el.classList.add("drop"); });
+        el.addEventListener("dragleave", function(){ el.classList.remove("drop"); });
+        el.addEventListener("drop", function(ev){
+          ev.preventDefault(); ev.stopPropagation();
+          el.classList.remove("drop");
+          var hid = ev.dataTransfer.getData("text/plain");
+          if (!hid) return;
+          var target = el.dataset.id === "__orphan" ? null : el.dataset.id;
+          mmSetRel(hid, target, null);
+          renderMindMap();
+          toast(target ? "已挂到该主题下" : "已移到未归类");
+        });
+      }
+    });
+
+    // 拖到画布空白处 → 移到未归类
+    box.addEventListener("dragover", function(ev){ ev.preventDefault(); });
+    box.addEventListener("drop", function(ev){
+      ev.preventDefault();
+      var hid = ev.dataTransfer.getData("text/plain");
+      if (!hid) return;
+      mmSetRel(hid, null, null);
+      renderMindMap();
+      toast("已移到未归类");
     });
   }
+
+  /* ---- 脑图节点操作菜单（重命名 / 升降级 / 关系类型 / 删除） ---- */
+  function openMmMenu(id, ev){
+    mmMenuClose();
+    var ann = anns.filter(function(a){ return a.id === id; })[0];
+    if (!ann) return;
+    var isTopic = ann.color === "2";
+    var menu = document.createElement("div");
+    menu.className = "mmmenu"; menu.id = "mmmenu";
+    var items = [];
+    items.push({ k: "rename", t: "✏ 重命名" });
+    items.push(isTopic ? { k: "demote", t: "⇩ 降级为高亮" } : { k: "promote", t: "⇧ 升级为主题" });
+    if (!isTopic) {
+      var cur = mmRel(id) ? (mmRel(id).rel || "support") : "support";
+      RELS.forEach(function(r){
+        items.push({ k: "rel:" + r.id, t: (cur === r.id ? "● " : "○ ") + "关系 · " + r.name });
+      });
+    }
+    items.push({ k: "del", t: "✕ 删除" });
+    menu.innerHTML = items.map(function(it){ return '<div class="mmmi" data-k="' + esc(it.k) + '">' + it.t + '</div>'; }).join("");
+    document.body.appendChild(menu);
+    var r = ev.target.getBoundingClientRect();
+    menu.style.top = Math.min(r.bottom + 4, window.innerHeight - menu.offsetHeight - 8) + "px";
+    menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + "px";
+    menu.addEventListener("click", function(e2){
+      var mi = e2.target.closest(".mmmi");
+      if (!mi) return;
+      var k = mi.dataset.k;
+      mmMenuClose();
+      if (k === "rename") mmRename(id);
+      else if (k === "promote") mmSetColor(id, "2");
+      else if (k === "demote") mmSetColor(id, "1");
+      else if (k === "del") mmDel(id);
+      else if (k.indexOf("rel:") === 0) mmChangeRel(id, k.slice(4));
+    });
+  }
+  function mmMenuClose(){ var m = $("#mmmenu"); if (m) m.remove(); }
+  function mmRename(id){
+    var ann = anns.filter(function(a){ return a.id === id; })[0];
+    if (!ann) return;
+    var v = prompt("重命名节点", ann.text || "");
+    if (v == null) return;
+    v = v.trim(); if (!v) return;
+    ann.text = v;
+    ann.tags = keywords(v + " " + (ann.note || "") + " " + (secTitleOf(ann.key) || ""), 4);
+    save(); renderMarks(); buildSummary();
+    toast("已重命名");
+  }
+  function mmSetColor(id, color){
+    var ann = anns.filter(function(a){ return a.id === id; })[0];
+    if (!ann) return;
+    ann.color = color;
+    save(); renderMarks(); buildSummary();
+    toast(color === "2" ? "已升级为主题" : "已降级为高亮");
+  }
+  function mmDel(id){
+    anns = anns.filter(function(a){ return a.id !== id; });
+    mmSetRel(id, null, null);
+    save(); renderMarks(); buildSummary();
+    toast("已删除");
+  }
+  function mmChangeRel(id, rel){
+    var m = buildMindMap(), parent = null, found = false;
+    m.map.forEach(function(item){
+      item.kids.forEach(function(k){ if (k.ann.id === id) { parent = item.topic.id; found = true; } });
+    });
+    if (!found) parent = null;
+    mmSetRel(id, parent, rel);
+    renderMindMap();
+    toast("关系已设为「" + relName(rel) + "」");
+  }
+  document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#mmmenu")) mmMenuClose(); });
 
   function setMindView(v){
     mindView = v;
@@ -1605,6 +1744,7 @@
         if ($("#helpBox").classList.contains("on")) { helpToggle(false); return; }
         if ($("#dictcard").classList.contains("show")) { $("#dictcard").classList.remove("show"); return; }
         if ($("#notecard").classList.contains("show")) { closeNote(); return; }
+        if ($("#mmmenu")) { mmMenuClose(); return; }
         if (cmpOpen) backToLib(); else if (libOpen) closeRecall();
       }
     });
@@ -2711,16 +2851,17 @@
     var secTopics;
     var mind = buildMindMap();
     if (mind.map.length) {
-      // 有主题 → 导出脑图层级：主题 → 关联高亮
+      // 有主题 → 导出脑图层级：主题 → 关联高亮（带关系类型）
       secTopics = mind.map.map(function(item){
         var kids = item.kids.map(function(k){
-          return topic((k.text || "").slice(0, 40), "高亮 · " + paraOf(k.key) + (k.note ? "\n批注：" + k.note : ""), null);
+          var rel = relName(k.rel);
+          return topic((k.ann.text || "").slice(0, 40), "〔" + rel + "〕 高亮 · " + paraOf(k.ann.key) + (k.ann.note ? "\n批注：" + k.ann.note : ""), null);
         });
         return topic("★ " + (item.topic.text || "").slice(0, 40), "主题 · " + paraOf(item.topic.key), kids);
       });
       if (mind.orphans.length) {
         secTopics.push(topic("未归类高亮", null, mind.orphans.map(function(h){
-          return topic((h.text || "").slice(0, 40), "高亮 · " + paraOf(h.key), null);
+          return topic((h.ann.text || "").slice(0, 40), "〔" + relName(h.rel) + "〕 高亮 · " + paraOf(h.ann.key), null);
         })));
       }
     } else {

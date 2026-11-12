@@ -237,6 +237,17 @@
   .mmn.orphan{background:linear-gradient(135deg,#f6f7f9,#edeff3);border-color:#cfd4dd}
   .mmn.orphan .lbl{background:#9aa1ad;color:#fff}
   .mmn.orphan .txt{color:#5c6270}
+  .mmn[kid="1"], .mmn[draggable="true"]{cursor:grab}
+  .mmn[draggable="true"]:active{cursor:grabbing}
+  .mmn.drop{box-shadow:0 0 0 2px #7b5bff, 0 8px 20px -8px rgba(123,91,255,.5);transform:translateY(-1px)}
+  .mmn .mmbtn{position:absolute;right:4px;top:3px;font-size:12px;color:rgba(0,0,0,.4);opacity:0;line-height:1;padding:1px 3px;border-radius:4px;transition:opacity .12s}
+  .mmn:hover .mmbtn{opacity:1}
+  .mmn .mmbtn:hover{background:rgba(0,0,0,.08);color:#222}
+  .mmmenu{position:fixed;z-index:180;min-width:150px;background:#fff;border:1px solid var(--line2);border-radius:10px;box-shadow:0 18px 50px -20px rgba(23,25,29,.5);padding:4px;font-size:12px}
+  .mmmi{padding:6px 10px;border-radius:7px;color:var(--ink2);cursor:pointer;white-space:nowrap;line-height:1.5}
+  .mmmi:hover{background:#f0ece3;color:var(--ink)}
+  .mmmi[data-k="del"]{color:#d64545}
+  .mmmi[data-k="del"]:hover{background:#fdeaea;color:#c0392b}
   .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,16px);background:var(--ink);color:#fff;font-size:12.5px;padding:8px 16px;border-radius:99px;z-index:120;opacity:0;pointer-events:none;transition:.22s}
   .toast.on{opacity:1;transform:translate(-50%,0)}
   .lightbox{position:fixed;inset:0;z-index:110;background:rgba(20,22,26,.72);display:none;align-items:center;justify-content:center;padding:40px;backdrop-filter:blur(3px)}

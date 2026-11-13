@@ -1,0 +1,138 @@
+/* ================================================================
+   theme.css — Super-agent 研读台 · 视觉设计单元（独立维护）
+   ----------------------------------------------------------------
+   只放「视觉层」：design token（颜色 / 圆角 / 阴影 / 过渡 / 字体）
+   + 三个主题色板（cold / warm / dark）。
+   · 视觉升级只改本文件，不动 study.css（结构）/ study.js（逻辑）。
+   · 主题切换：<html data-theme="cold|warm|dark">
+   ================================================================ */
+
+:root{
+  /* —— 结构 token（主题无关）—— */
+  --r-xs:5px; --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-full:999px;
+  --t-fast:.14s; --t-med:.22s; --t-slow:.3s;
+  --ease:cubic-bezier(.3,.85,.3,1);
+  --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --meas:35em; /* 正文测量宽度 */
+
+  /* ===== 默认主题 · 中性冷灰（cold）===== */
+  --bg:#f6f7f9;
+  --bg-card:#ffffff;
+  --bg-soft:#fafbfc;
+  --bg-hover:#f0f2f5;
+  --bg-inset:#f4f5f7;
+  --bg-blur:rgba(246,247,249,.86);   /* 顶栏毛玻璃底 */
+
+  --text-1:#16181d;
+  --text-2:#3f444d;
+  --text-3:#848a95;
+  --text-4:#adb2bc;
+
+  --border:#e4e7eb;
+  --border-strong:#d3d7dd;
+
+  --accent:#3b5bfd;
+  --accent-strong:#2f4ae0;
+  --accent-weak:#eef1ff;
+  --accent-border:#ccd6ff;
+
+  --purple:#7b5bff;  --purple-weak:#f1edff;  --purple-border:#d9d0ff;
+  --teal:#0e8a70;    --teal-weak:#ecf7f3;    --teal-border:#c3e6d9;
+  --amber:#b4690e;   --amber-weak:#fdf6ec;   --amber-border:#ecd9ba;
+  --danger:#d64545;  --danger-weak:#fdeaea;
+
+  --fill-strong:#1a1d21;       /* 强填充底（黑按钮/工具条/toast） */
+  --fill-strong-text:#ffffff;
+
+  --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
+
+  --sh-xs:0 1px 2px rgba(16,20,28,.05);
+  --sh-sm:0 1px 3px rgba(16,20,28,.06),0 4px 12px -6px rgba(16,20,28,.10);
+  --sh-md:0 2px 6px rgba(16,20,28,.05),0 12px 28px -12px rgba(16,20,28,.16);
+  --sh-lg:0 4px 12px rgba(16,20,28,.07),0 24px 60px -20px rgba(16,20,28,.28);
+
+  /* 脑图节点色 */
+  --mm-root-bg:linear-gradient(135deg,#2c3340,#1f2329); --mm-root-border:#1f2329; --mm-root-text:#fff;
+  --mm-topic-bg:linear-gradient(135deg,#f6f2ff,#ece4ff); --mm-topic-border:#c9b7f4; --mm-topic-text:#4a2fb0;
+  --mm-kid-bg:linear-gradient(135deg,#fffaf0,#fff3d9); --mm-kid-border:#f0ce7c; --mm-kid-text:#7a5c00;
+  --mm-orphan-bg:linear-gradient(135deg,#f6f7f9,#edeff3); --mm-orphan-border:#cfd4dd; --mm-orphan-text:#5c6270;
+}
+
+/* ===== 暖纸（warm）===== */
+:root[data-theme="warm"]{
+  --bg:#f7f4ee;
+  --bg-card:#fffdfa;
+  --bg-soft:#fbf8f3;
+  --bg-hover:#efeae0;
+  --bg-inset:#f4f0e8;
+  --bg-blur:rgba(247,244,238,.88);
+
+  --text-1:#1b1914;
+  --text-2:#48443a;
+  --text-3:#8a8477;
+  --text-4:#b0aa9c;
+
+  --border:#e6dfd1;
+  --border-strong:#d5ccbc;
+
+  --accent:#3d5afe;  --accent-strong:#2f4ae0; --accent-weak:#f2f4ff; --accent-border:#c9d3ff;
+  --purple:#7b5bff;  --purple-weak:#f1edff;   --purple-border:#d9d0ff;
+  --teal:#0e7c6b;    --teal-weak:#f1f8f5;    --teal-border:#bfded4;
+  --amber:#b4690e;   --amber-weak:#fdf7ee;   --amber-border:#e8d6ba;
+  --danger:#c94343;  --danger-weak:#fdeaea;
+
+  --fill-strong:#1b1914;
+  --fill-strong-text:#ffffff;
+
+  --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
+
+  --sh-xs:0 1px 2px rgba(59,48,24,.05);
+  --sh-sm:0 1px 3px rgba(59,48,24,.06),0 4px 12px -6px rgba(59,48,24,.10);
+  --sh-md:0 2px 6px rgba(59,48,24,.05),0 12px 28px -12px rgba(59,48,24,.16);
+  --sh-lg:0 4px 12px rgba(59,48,24,.07),0 24px 60px -20px rgba(59,48,24,.28);
+
+  --mm-root-bg:linear-gradient(135deg,#3a332a,#2a251f); --mm-root-border:#2a251f; --mm-root-text:#fff;
+  --mm-topic-bg:linear-gradient(135deg,#f6f2ff,#ece4ff); --mm-topic-border:#c9b7f4; --mm-topic-text:#4a2fb0;
+  --mm-kid-bg:linear-gradient(135deg,#fffaf0,#fff3d9); --mm-kid-border:#f0ce7c; --mm-kid-text:#7a5c00;
+  --mm-orphan-bg:linear-gradient(135deg,#f7f4ec,#ede8dc); --mm-orphan-border:#d7cfc0; --mm-orphan-text:#6a6255;
+}
+
+/* ===== 深色（dark）===== */
+:root[data-theme="dark"]{
+  --bg:#101215;
+  --bg-card:#191c21;
+  --bg-soft:#1e2127;
+  --bg-hover:#24272e;
+  --bg-inset:#1d2026;
+  --bg-blur:rgba(16,18,21,.82);
+
+  --text-1:#e7e9ed;
+  --text-2:#b9bec7;
+  --text-3:#8c929c;
+  --text-4:#636970;
+
+  --border:#2a2f37;
+  --border-strong:#3a4049;
+
+  --accent:#6d8aff;  --accent-strong:#8aa1ff; --accent-weak:rgba(109,138,255,.14); --accent-border:rgba(109,138,255,.36);
+  --purple:#a58cff;  --purple-weak:rgba(165,140,255,.16); --purple-border:rgba(165,140,255,.4);
+  --teal:#3ec9a6;    --teal-weak:rgba(62,201,166,.14);   --teal-border:rgba(62,201,166,.34);
+  --amber:#e0a63c;   --amber-weak:rgba(224,166,60,.14);  --amber-border:rgba(224,166,60,.34);
+  --danger:#e5646a;  --danger-weak:rgba(229,100,106,.16);
+
+  --fill-strong:#2e333c;
+  --fill-strong-text:#ffffff;
+
+  --hl1:rgba(255,209,92,.24); --hl2:rgba(255,120,150,.24); --hl3:rgba(96,178,255,.24);
+
+  --sh-xs:0 1px 2px rgba(0,0,0,.35);
+  --sh-sm:0 1px 3px rgba(0,0,0,.4),0 4px 12px -6px rgba(0,0,0,.5);
+  --sh-md:0 2px 8px rgba(0,0,0,.45),0 12px 30px -12px rgba(0,0,0,.6);
+  --sh-lg:0 6px 16px rgba(0,0,0,.5),0 28px 70px -20px rgba(0,0,0,.7);
+
+  --mm-root-bg:linear-gradient(135deg,#2a2f38,#22262d); --mm-root-border:#3a4049; --mm-root-text:#fff;
+  --mm-topic-bg:rgba(165,140,255,.14); --mm-topic-border:rgba(165,140,255,.4); --mm-topic-text:#b7a3ff;
+  --mm-kid-bg:rgba(224,166,60,.13);   --mm-kid-border:rgba(224,166,60,.36);  --mm-kid-text:#e8c06a;
+  --mm-orphan-bg:rgba(148,156,168,.12); --mm-orphan-border:rgba(148,156,168,.3); --mm-orphan-text:#a6adb8;
+}

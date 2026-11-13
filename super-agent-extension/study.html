@@ -4,6 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Super-agent 研读台：原文 · 逐段分析 · 跨篇回查</title>
+<script>
+  // 尽早应用主题，避免首屏闪烁（视觉单元 theme.css 切换用）
+  try { var _t = localStorage.getItem("sa2_theme_v1"); if (_t && /^(cold|warm|dark)$/.test(_t)) document.documentElement.setAttribute("data-theme", _t); } catch (e) {}
+</script>
+<link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="study.css">
 </head>
 <body>
@@ -30,7 +35,15 @@
       <button class="sbico" id="wsNew" title="新建一篇研读台" aria-label="新建研读台">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
       </button>
+      <button class="sbico" id="themeBtn" title="切换视觉主题" aria-label="切换视觉主题" aria-haspopup="menu" aria-expanded="false">
+        <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="8" cy="8" r="3.1"/><path d="M8 1.6v1.5M8 12.9v1.5M1.6 8h1.5M12.9 8h1.5M3.5 3.5l1.1 1.1M11.4 11.4l1.1 1.1M12.5 3.5l-1.1 1.1M4.6 11.4l-1.1 1.1"/></svg>
+      </button>
       <button class="sbico" id="wsMore" title="打开 / 导出 / 说明" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false">⋯</button>
+    </div>
+    <div class="themmenu" id="themeMenu" role="menu" aria-label="视觉主题">
+      <button data-theme="cold" role="menuitemradio" aria-checked="true">中性冷灰<span class="ok">✓</span></button>
+      <button data-theme="warm" role="menuitemradio" aria-checked="false">暖纸</button>
+      <button data-theme="dark" role="menuitemradio" aria-checked="false">深色</button>
     </div>
     <div class="sbmenu" id="wsMenu" role="menu">
       <button data-act="open" role="menuitem">打开本地文件…</button>

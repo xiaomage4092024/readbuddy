@@ -2210,6 +2210,40 @@
     });
   });
 
+  /* 主题切换（视觉单元 theme.css：cold / warm / dark） */
+  var themeMenu = $("#themeMenu"), themeBtn = $("#themeBtn");
+  var THEME_LS = "sa2_theme_v1", THEMES = ["cold", "warm", "dark"];
+  function curTheme(){ return document.documentElement.getAttribute("data-theme") || "cold"; }
+  function themeSync(){
+    var t = curTheme();
+    $$("#themeMenu button").forEach(function(b){
+      var on = b.dataset.theme === t;
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-checked", on ? "true" : "false");
+    });
+  }
+  function themeSet(t){
+    if (THEMES.indexOf(t) < 0) return;
+    document.documentElement.setAttribute("data-theme", t);
+    try { localStorage.setItem(THEME_LS, t); } catch(e){}
+    themeSync(); themeClose();
+  }
+  function themeClose(){ themeMenu.classList.remove("on"); themeBtn.setAttribute("aria-expanded", "false"); }
+  themeBtn.addEventListener("click", function(ev){
+    ev.stopPropagation();
+    var on = themeMenu.classList.toggle("on");
+    themeBtn.setAttribute("aria-expanded", on ? "true" : "false");
+  });
+  document.addEventListener("click", function(ev){
+    if (!themeMenu.classList.contains("on")) return;
+    if (ev.target.closest("#themeMenu") || ev.target.closest("#themeBtn")) return;
+    themeClose();
+  });
+  $$("#themeMenu button").forEach(function(b){
+    b.addEventListener("click", function(){ themeSet(b.dataset.theme); });
+  });
+  themeSync();
+
   /* 说明浮层 */
   var helpBox = $("#helpBox");
   function helpToggle(on){

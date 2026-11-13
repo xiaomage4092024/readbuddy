@@ -2213,7 +2213,7 @@
   /* 主题切换（视觉单元 theme.css：cold / warm / dark） */
   var themeMenu = $("#themeMenu"), themeBtn = $("#themeBtn");
   var THEME_LS = "sa2_theme_v1", THEMES = ["cold", "warm", "dark"];
-  function curTheme(){ return document.documentElement.getAttribute("data-theme") || "cold"; }
+  function curTheme(){ return document.documentElement.getAttribute("data-theme") || "warm"; }
   function themeSync(){
     var t = curTheme();
     $$("#themeMenu button").forEach(function(b){

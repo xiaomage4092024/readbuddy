@@ -1,35 +1,51 @@
 /* ================================================================
    theme.css — Super-agent 研读台 · 视觉设计单元（独立维护）
    ----------------------------------------------------------------
-   只放「视觉层」：design token（颜色 / 圆角 / 阴影 / 过渡 / 字体）
-   + 三个主题色板（cold / warm / dark）。
-   · 视觉升级只改本文件，不动 study.css（结构）/ study.js（逻辑）。
-   · 主题切换：<html data-theme="cold|warm|dark">
+   只放「视觉层」：design token + 三套设计语言。
+   · 冷灰 cold  → Linear 工具风（无边框、明暗分层、紧字距、单一强调色）
+   · 暖纸 warm  → Readwise 阅读风（衬线标题、大留白、宽松行高、克制配色）
+   · 深色 dark  → Notion 中性风（中性深灰、轻边框、清晰层级、去阴影）
+   视觉升级只改本文件；结构在 study.css，逻辑在 study.js。
+   主题切换：<html data-theme="cold|warm|dark">
    ================================================================ */
 
 :root{
-  /* —— 结构 token（主题无关）—— */
-  --r-xs:5px; --r-sm:8px; --r-md:12px; --r-lg:16px; --r-xl:20px; --r-full:999px;
-  --t-fast:.14s; --t-med:.22s; --t-slow:.3s;
+  /* —— 通用结构（主题无关）—— */
+  --r-xs:5px; --r-sm:8px; --r-md:10px; --r-lg:14px; --r-xl:18px; --r-full:999px;
+  --t-fast:.14s; --t-med:.2s; --t-slow:.3s;
   --ease:cubic-bezier(.3,.85,.3,1);
   --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --meas:35em; /* 正文测量宽度 */
 
-  /* ===== 默认主题 · 中性冷灰（cold）===== */
-  --bg:#f6f7f9;
+  /* ============================================================
+     cold · Linear 工具风
+     ============================================================ */
+  --font-display:var(--font-sans);          /* 标题：无衬线，紧字距 */
+  --fs-body:16px; --fs-h1:25px; --fs-h2:19px; --fs-h3:15px;
+  --lh-body:1.75; --lh-head:1.32;
+  --ls-head:-.02em; --ls-body:0;
+  --para-gap:1.2em;
+
+  --card-radius:10px; --card-pad:24px 30px;
+  --card-shadow:0 1px 2px rgba(16,20,28,.04), 0 1px 3px rgba(16,20,28,.05);
+  --card-border:1px solid #eceef0;
+  --sn-color:var(--accent);
+  --sep-style:solid;
+
+  --bg:#f7f8f9;
   --bg-card:#ffffff;
   --bg-soft:#fafbfc;
   --bg-hover:#f0f2f5;
   --bg-inset:#f4f5f7;
-  --bg-blur:rgba(246,247,249,.86);   /* 顶栏毛玻璃底 */
+  --bg-blur:rgba(247,248,249,.86);
 
-  --text-1:#16181d;
+  --text-1:#171a1e;
   --text-2:#3f444d;
   --text-3:#848a95;
   --text-4:#adb2bc;
 
-  --border:#e4e7eb;
+  --border:#e5e8ec;
   --border-strong:#d3d7dd;
 
   --accent:#3b5bfd;
@@ -42,7 +58,7 @@
   --amber:#b4690e;   --amber-weak:#fdf6ec;   --amber-border:#ecd9ba;
   --danger:#d64545;  --danger-weak:#fdeaea;
 
-  --fill-strong:#1a1d21;       /* 强填充底（黑按钮/工具条/toast） */
+  --fill-strong:#1a1d21;
   --fill-strong-text:#ffffff;
 
   --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
@@ -52,29 +68,42 @@
   --sh-md:0 2px 6px rgba(16,20,28,.05),0 12px 28px -12px rgba(16,20,28,.16);
   --sh-lg:0 4px 12px rgba(16,20,28,.07),0 24px 60px -20px rgba(16,20,28,.28);
 
-  /* 脑图节点色 */
   --mm-root-bg:linear-gradient(135deg,#2c3340,#1f2329); --mm-root-border:#1f2329; --mm-root-text:#fff;
   --mm-topic-bg:linear-gradient(135deg,#f6f2ff,#ece4ff); --mm-topic-border:#c9b7f4; --mm-topic-text:#4a2fb0;
   --mm-kid-bg:linear-gradient(135deg,#fffaf0,#fff3d9); --mm-kid-border:#f0ce7c; --mm-kid-text:#7a5c00;
   --mm-orphan-bg:linear-gradient(135deg,#f6f7f9,#edeff3); --mm-orphan-border:#cfd4dd; --mm-orphan-text:#5c6270;
 }
 
-/* ===== 暖纸（warm）===== */
+/* ============================================================
+   warm · Readwise 阅读风
+   ============================================================ */
 :root[data-theme="warm"]{
-  --bg:#f7f4ee;
-  --bg-card:#fffdfa;
-  --bg-soft:#fbf8f3;
-  --bg-hover:#efeae0;
-  --bg-inset:#f4f0e8;
-  --bg-blur:rgba(247,244,238,.88);
+  --font-display:Georgia,"Songti SC","STSong","Noto Serif SC",serif; /* 衬线标题 */
+  --fs-body:17px; --fs-h1:29px; --fs-h2:22px; --fs-h3:16px;
+  --lh-body:1.9; --lh-head:1.4;
+  --ls-head:-.01em; --ls-body:.005em;
+  --para-gap:1.6em;
 
-  --text-1:#1b1914;
-  --text-2:#48443a;
-  --text-3:#8a8477;
-  --text-4:#b0aa9c;
+  --card-radius:16px; --card-pad:30px 40px;
+  --card-shadow:0 1px 3px rgba(59,48,24,.04), 0 14px 36px -22px rgba(59,48,24,.18);
+  --card-border:1px solid #efe9dd;
+  --sn-color:var(--text-4);
+  --sep-style:dashed;
 
-  --border:#e6dfd1;
-  --border-strong:#d5ccbc;
+  --bg:#fbfaf6;
+  --bg-card:#fffdfb;
+  --bg-soft:#faf7f1;
+  --bg-hover:#f2ede2;
+  --bg-inset:#f5f1e8;
+  --bg-blur:rgba(251,250,246,.9);
+
+  --text-1:#23201a;
+  --text-2:#4c473d;
+  --text-3:#8c8578;
+  --text-4:#b2ab9c;
+
+  --border:#e8e1d3;
+  --border-strong:#d7cfbf;
 
   --accent:#3d5afe;  --accent-strong:#2f4ae0; --accent-weak:#f2f4ff; --accent-border:#c9d3ff;
   --purple:#7b5bff;  --purple-weak:#f1edff;   --purple-border:#d9d0ff;
@@ -82,7 +111,7 @@
   --amber:#b4690e;   --amber-weak:#fdf7ee;   --amber-border:#e8d6ba;
   --danger:#c94343;  --danger-weak:#fdeaea;
 
-  --fill-strong:#1b1914;
+  --fill-strong:#2b2620;
   --fill-strong-text:#ffffff;
 
   --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
@@ -98,30 +127,44 @@
   --mm-orphan-bg:linear-gradient(135deg,#f7f4ec,#ede8dc); --mm-orphan-border:#d7cfc0; --mm-orphan-text:#6a6255;
 }
 
-/* ===== 深色（dark）===== */
+/* ============================================================
+   dark · Notion 中性风
+   ============================================================ */
 :root[data-theme="dark"]{
-  --bg:#101215;
-  --bg-card:#191c21;
-  --bg-soft:#1e2127;
-  --bg-hover:#24272e;
-  --bg-inset:#1d2026;
-  --bg-blur:rgba(16,18,21,.82);
+  --font-display:var(--font-sans);
+  --fs-body:16px; --fs-h1:25px; --fs-h2:19px; --fs-h3:15px;
+  --lh-body:1.8; --lh-head:1.32;
+  --ls-head:-.015em; --ls-body:0;
+  --para-gap:1.3em;
 
-  --text-1:#e7e9ed;
-  --text-2:#b9bec7;
-  --text-3:#8c929c;
-  --text-4:#636970;
+  --card-radius:8px; --card-pad:22px 26px;
+  --card-shadow:none;                      /* Notion：去阴影，靠边框分层 */
+  --card-border:1px solid #2e2e2e;
+  --sn-color:var(--accent);
+  --sep-style:solid;
 
-  --border:#2a2f37;
-  --border-strong:#3a4049;
+  --bg:#191919;
+  --bg-card:#1f1f1f;
+  --bg-soft:#242424;
+  --bg-hover:#2a2a2a;
+  --bg-inset:#222222;
+  --bg-blur:rgba(25,25,25,.82);
 
-  --accent:#6d8aff;  --accent-strong:#8aa1ff; --accent-weak:rgba(109,138,255,.14); --accent-border:rgba(109,138,255,.36);
+  --text-1:#e6e6e6;
+  --text-2:#b8b8b8;
+  --text-3:#8a8a8a;
+  --text-4:#616161;
+
+  --border:#2f2f2f;
+  --border-strong:#3d3d3d;
+
+  --accent:#5b8def;  --accent-strong:#7aa2f2; --accent-weak:rgba(91,141,239,.16); --accent-border:rgba(91,141,239,.4);
   --purple:#a58cff;  --purple-weak:rgba(165,140,255,.16); --purple-border:rgba(165,140,255,.4);
   --teal:#3ec9a6;    --teal-weak:rgba(62,201,166,.14);   --teal-border:rgba(62,201,166,.34);
   --amber:#e0a63c;   --amber-weak:rgba(224,166,60,.14);  --amber-border:rgba(224,166,60,.34);
   --danger:#e5646a;  --danger-weak:rgba(229,100,106,.16);
 
-  --fill-strong:#2e333c;
+  --fill-strong:#2e2e2e;
   --fill-strong-text:#ffffff;
 
   --hl1:rgba(255,209,92,.24); --hl2:rgba(255,120,150,.24); --hl3:rgba(96,178,255,.24);
@@ -131,7 +174,7 @@
   --sh-md:0 2px 8px rgba(0,0,0,.45),0 12px 30px -12px rgba(0,0,0,.6);
   --sh-lg:0 6px 16px rgba(0,0,0,.5),0 28px 70px -20px rgba(0,0,0,.7);
 
-  --mm-root-bg:linear-gradient(135deg,#2a2f38,#22262d); --mm-root-border:#3a4049; --mm-root-text:#fff;
+  --mm-root-bg:linear-gradient(135deg,#2a2a2a,#242424); --mm-root-border:#3d3d3d; --mm-root-text:#fff;
   --mm-topic-bg:rgba(165,140,255,.14); --mm-topic-border:rgba(165,140,255,.4); --mm-topic-text:#b7a3ff;
   --mm-kid-bg:rgba(224,166,60,.13);   --mm-kid-border:rgba(224,166,60,.36);  --mm-kid-text:#e8c06a;
   --mm-orphan-bg:rgba(148,156,168,.12); --mm-orphan-border:rgba(148,156,168,.3); --mm-orphan-text:#a6adb8;

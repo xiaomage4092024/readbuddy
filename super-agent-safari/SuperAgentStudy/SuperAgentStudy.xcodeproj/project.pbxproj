@@ -24,6 +24,7 @@
 		3DD7143330A4199100B4C6F6 /* study.js in Resources */ = {isa = PBXBuildFile; fileRef = 3DD7142C30A4199100B4C6F6 /* study.js */; };
 		3DD7143430A4199100B4C6F6 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 3DD7142D30A4199100B4C6F6 /* manifest.json */; };
 		3DD7143530A4199100B4C6F6 /* study.html in Resources */ = {isa = PBXBuildFile; fileRef = 3DD7142E30A4199100B4C6F6 /* study.html */; };
+		8B7FFB71EB1F915679442231 /* theme-init.js in Resources */ = {isa = PBXBuildFile; fileRef = 6AC09FD0B24010C014B5991F /* theme-init.js */; };
 		EA18DA37F1A47351C6EE11EB /* theme.css in Resources */ = {isa = PBXBuildFile; fileRef = B62D67D08E617233D114F47A /* theme.css */; };
 /* End PBXBuildFile section */
 
@@ -70,6 +71,7 @@
 		3DD7142C30A4199100B4C6F6 /* study.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = study.js; path = Resources/study.js; sourceTree = "<group>"; };
 		3DD7142D30A4199100B4C6F6 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = Resources/manifest.json; sourceTree = "<group>"; };
 		3DD7142E30A4199100B4C6F6 /* study.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = study.html; path = Resources/study.html; sourceTree = "<group>"; };
+		6AC09FD0B24010C014B5991F /* theme-init.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = theme-init.js; path = Resources/theme-init.js; sourceTree = "<group>"; };
 		B62D67D08E617233D114F47A /* theme.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = theme.css; path = Resources/theme.css; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -149,6 +151,7 @@
 				3DD7142C30A4199100B4C6F6 /* study.js */,
 				3DD7142D30A4199100B4C6F6 /* manifest.json */,
 				3DD7142E30A4199100B4C6F6 /* study.html */,
+				6AC09FD0B24010C014B5991F /* theme-init.js */,
 				B62D67D08E617233D114F47A /* theme.css */,
 			);
 			name = Resources;
@@ -252,6 +255,7 @@
 				3DD7143430A4199100B4C6F6 /* manifest.json in Resources */,
 				3DD7142F30A4199100B4C6F6 /* study.css in Resources */,
 				3DD7143530A4199100B4C6F6 /* study.html in Resources */,
+				8B7FFB71EB1F915679442231 /* theme-init.js in Resources */,
 				EA18DA37F1A47351C6EE11EB /* theme.css in Resources */,
 			);
 		};

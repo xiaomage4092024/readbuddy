@@ -198,7 +198,19 @@
   /* ---------------- 标注关键词标签 ---------------- */
   .aitem .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
   .aitem .tags i{font-style:normal;font-size:9.5px;color:var(--accent);background:var(--accent-weak);border:1px solid var(--accent-border);border-radius:99px;padding:1px 6px;cursor:pointer}
-  .aitem .tags i.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .aitem .tags i[data-del-tag]:hover{background:var(--danger);color:#fff;border-color:var(--danger)}
+  .aitem .tags i.tadd{background:transparent;color:var(--text-3);border:1px dashed var(--border-strong);cursor:pointer}
+  .aitem .tags i.tadd:hover{color:var(--accent);border-color:var(--accent)}
+  .tagpop{position:fixed;z-index:400;background:var(--bg-card);border:1px solid var(--border);border-radius:12px;box-shadow:var(--sh-lg);padding:11px 12px;width:252px}
+  .tagpop .tph{font-size:11px;font-weight:700;color:var(--text-1);margin-bottom:8px}
+  .tagpop .tpsugg{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+  .tagpop .tpsugg i{font-style:normal;font-size:10px;color:var(--accent);background:var(--accent-weak);border:1px solid var(--accent-border);border-radius:99px;padding:2px 8px;cursor:pointer}
+  .tagpop .tpsugg i:hover{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .tagpop .tpsugg.empty{font-size:10px;color:var(--text-3)}
+  .tagpop .tpin{display:flex;gap:6px}
+  .tagpop .tpin input{flex:1;min-width:0;font-size:11px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text-1);outline:none}
+  .tagpop .tpin input:focus{border-color:var(--accent)}
+  .tagpop .tpin button{font-size:11px;padding:5px 11px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;cursor:pointer}
   .kwbar{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 10px}
   .kwbar i{font-style:normal;font-size:10px;color:var(--text-2);background:var(--bg-card);border:1px solid var(--border-strong);border-radius:99px;padding:2px 8px;cursor:pointer}
   .kwbar i.on{color:#fff;background:var(--accent);border-color:var(--accent)}

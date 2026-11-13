@@ -389,7 +389,7 @@
       id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
       key: s0.key, start: s0.start, end: s0.end, text: s0.text,
       color: color, note: note || "", ts: Date.now(), sec: secOf(s0.key), ref: ref || null,
-      tags: keywords(s0.text + " " + (note || "") + " " + (secTitleOf(s0.key) || ""), 4)
+      tags: []
     });
     save(); renderMarks(); buildSummary();
     toast(note ? "批注已保存" : "已划线");
@@ -446,7 +446,10 @@
         + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
-        + ((x.tags && x.tags.length) ? '<div class="tags">' + x.tags.map(function(t){ return '<i data-kw="' + esc(t) + '">' + esc(t) + '</i>'; }).join("") + '</div>' : '')
+        + '<div class="tags">'
+        + (x.tags || []).map(function(t){ return '<i data-del-tag="' + x.id + '|' + esc(t) + '" title="点击移除">' + esc(t) + '</i>'; }).join("")
+        + '<i class="tadd" data-tadd="' + x.id + '">+ 标签</i>'
+        + '</div>'
         + '<span class="del" data-del="' + x.id + '">×</span>'
         + '</div>';
     });
@@ -455,6 +458,10 @@
     $$(".aitem", box).forEach(function(d){
       d.addEventListener("click", function(ev){
         if (ev.target.dataset.del) return;
+        var tadd = ev.target.closest(".tadd");
+        if (tadd) { openTagPopover(tadd.dataset.tadd, tadd); return; }
+        var dtag = ev.target.closest("[data-del-tag]");
+        if (dtag) { var sp = dtag.dataset.delTag.split("|"); delTag(sp[0], sp[1]); return; }
         if (ev.target.closest(".tags i")) { ev.stopPropagation(); return; }
         var x = anns.filter(function(a){ return a.id === d.dataset.id; })[0];
         if (!x) return;
@@ -479,6 +486,51 @@
       });
     });
   }
+
+  /* ---------------- 标签（人工 + AI 建议协同） ---------------- */
+  function delTag(id, tag){
+    var a = anns.filter(function(x){ return x.id === id; })[0];
+    if (!a) return;
+    a.tags = (a.tags || []).filter(function(t){ return t !== tag; });
+    save(); renderAnnList(); buildSummary();
+  }
+  function addTag(id, tag){
+    tag = (tag || "").trim();
+    if (!tag) return;
+    var a = anns.filter(function(x){ return x.id === id; })[0];
+    if (!a) return;
+    a.tags = a.tags || [];
+    if (a.tags.indexOf(tag) < 0) a.tags.push(tag);
+    save(); renderAnnList(); buildSummary();
+  }
+  function tagPopClose(){ var p = $("#tagpop"); if (p) p.remove(); }
+  function openTagPopover(id, anchor){
+    tagPopClose();
+    var a = anns.filter(function(x){ return x.id === id; })[0];
+    if (!a) return;
+    var sugg = keywords(a.text + " " + (a.note || "") + " " + (secTitleOf(a.key) || ""), 3)
+      .filter(function(t){ return (a.tags || []).indexOf(t) < 0; });
+    var pop = document.createElement("div");
+    pop.id = "tagpop"; pop.className = "tagpop";
+    pop.innerHTML = '<div class="tph">为这条标注添加标签</div>'
+      + (sugg.length
+        ? '<div class="tpsugg">' + sugg.map(function(t){ return '<i data-sugg="' + esc(t) + '">' + esc(t) + '</i>'; }).join("") + '</div>'
+        : '<div class="tpsugg empty">暂无建议，可在下方直接输入</div>')
+      + '<div class="tpin"><input id="tagInput" placeholder="其他关键词…" maxlength="12"><button id="tagAdd" type="button">添加</button></div>';
+    document.body.appendChild(pop);
+    var r = anchor.getBoundingClientRect(), pw = 252;
+    pop.style.top = Math.max(8, r.bottom + 6) + "px";
+    pop.style.left = Math.min(r.left, Math.max(8, window.innerWidth - pw - 12)) + "px";
+    $$("#tagpop [data-sugg]").forEach(function(el){
+      el.addEventListener("click", function(){ addTag(id, el.dataset.sugg); tagPopClose(); });
+    });
+    $("#tagAdd").addEventListener("click", function(){ addTag(id, $("#tagInput").value); tagPopClose(); });
+    $("#tagInput").addEventListener("keydown", function(ev){
+      if (ev.key === "Enter") { addTag(id, ev.target.value); tagPopClose(); }
+    });
+    setTimeout(function(){ var i = $("#tagInput"); if (i) i.focus(); }, 40);
+  }
+  document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#tagpop")) tagPopClose(); });
 
   /* ---------------- 脑图（主题 × 高亮 手动/自动关联） ---------------- */
   var mindView = "list";
@@ -703,7 +755,6 @@
     if (v == null) return;
     v = v.trim(); if (!v) return;
     ann.text = v;
-    ann.tags = keywords(v + " " + (ann.note || "") + " " + (secTitleOf(ann.key) || ""), 4);
     save(); renderMarks(); buildSummary();
     toast("已重命名");
   }
@@ -2087,7 +2138,7 @@
       + '<h1>' + esc(curDoc.title) + '</h1>'
       + (byline ? '<div class="byline">' + esc(byline) + '</div>' : '')
       + '<p>' + esc(curDoc.sub) + '</p>'
-      + '<div class="lead">已按段落切分，可以划线、批注、回查、导出。右侧<b>没有逐段分析</b>——这篇我没读过，不假装有。</div></div>';
+      + '<div class="lead">选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。</div></div>';
     var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
     var secNo = 0;
     secs.forEach(function(s, i){

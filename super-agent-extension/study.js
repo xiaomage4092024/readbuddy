@@ -2114,6 +2114,11 @@
     if (!t || t.length > 40) return false;
     return /^(编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
   }
+  // 小数编号标题（如 "3.1 小节"、"3.1.1"）→ 二级小节；"03." 整数编号不在此列
+  function isSubNumber(t){
+    if (!t || t.length > 40) return false;
+    return /^\d{1,3}\.\d{1,3}(?:[.\s、．、）)]|$)/.test(t);
+  }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
     var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
@@ -2127,7 +2132,7 @@
       if (m) {
         var level = m[1].length, h = m[2].trim();
         if (isJunkLine(h) || isBylineLine(h)) return;   // 伪标题（FIN/署名）跳过
-        if (level >= 3) {                               // ### / #### → 二级小节
+        if (level >= 3 || (level === 2 && isSubNumber(h))) {  // ### / #### 或 ## 3.1 → 二级小节
           sub = { title: h, paras: [] };
           cur.subs.push(sub);
         } else {                                        // # / ## → 一级章节
@@ -2157,12 +2162,12 @@
       var t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) return;
       var tag = el.tagName;
-      if (tag === "H1" || tag === "H2") {
+      if (tag === "H1" || (tag === "H2" && !isSubNumber(t))) {
         if (isJunkLine(t) || isBylineLine(t)) return;      // 伪标题跳过
         endSec();
         cur = { title: t.slice(0, 90), paras: [], subs: [] };
         sub = null;
-      } else if (tag === "H3") {
+      } else if (tag === "H3" || (tag === "H2" && isSubNumber(t))) {
         if (isJunkLine(t) || isBylineLine(t)) return;
         sub = { title: t.slice(0, 90), paras: [] };
         cur.subs.push(sub);

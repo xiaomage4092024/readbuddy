@@ -26,7 +26,7 @@ function extractArticle() {
     return /^[-—–_·\s]*(FIN|END|THE\s*END|完|全文完|全文结束|本文完|（完）|【完】|\/完\/|剧终)[-—–_·\s]*$/i.test(t);
   }
 
-  function push(t, isHead) {
+  function push(t, level) {
     t = (t || "").replace(/\s+/g, " ").trim();
     if (!t) return;
     if (isHint(t)) return;
@@ -36,21 +36,27 @@ function extractArticle() {
       out.byline += t;
       return;
     }
-    lines.push(isHead ? "# " + t : t);
-    if (!isHead && t.length > 50) startedBody = true;
+    if (level >= 1) {
+      lines.push((level >= 3 ? "### " : (level === 2 ? "## " : "# ")) + t);
+    } else {
+      lines.push(t);
+    }
+    if (level === 0 && t.length > 50) startedBody = true;
   }
 
-  // 识别「小标题」：只认强信号，避免把图注/提示语当标题
-  function looksLikeHead(t, isStrong) {
+  // 返回标题层级：0=段落 1=h1 2=h2/章节 3=h3/小节
+  function headLevel(tag, t, isStrong) {
     // 图片说明 / 提示语黑名单
-    if (/^(左右滑动查看|滑动查看|上下滑动|点击查看|查看大图|点击图片|长按识别|扫码|图片来源|图片说明)$/.test(t)) return false;
+    if (/^(左右滑动查看|滑动查看|上下滑动|点击查看|查看大图|点击图片|长按识别|扫码|图片来源|图片说明)$/.test(t)) return 0;
     // 含"滑动/查看/扫码/识别/图片"等词的，不当标题
-    if (/(滑动|查看大图|扫码|识别二维码|图片来源)/.test(t)) return false;
-    // 序号标题：一、二、… / 1. 2. / 第X章
-    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) return true;
-    // 加粗短句（微信小标题常见形态）
-    if (isStrong && t.length <= 40) return true;
-    return false;
+    if (/(滑动|查看大图|扫码|识别二维码|图片来源)/.test(t)) return 0;
+    if (tag === "h1") return 1;
+    if (tag === "h2") return 2;
+    if (tag === "h3" || tag === "h4") return 3;
+    // 无 h 标签 → 启发式识别：序号标题（一、/1./第X章）当章节；加粗短句当小节
+    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) return 2;
+    if (isStrong && t.length <= 40) return 3;
+    return 0;
   }
 
   function imgSrc(el) {
@@ -74,7 +80,7 @@ function extractArticle() {
       var t = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) continue;
       var isStrong = !!(b.querySelector && b.querySelector("strong, b"));
-      push(t, tag.charAt(0) === "h" || looksLikeHead(t, isStrong));
+      push(t, headLevel(tag, t, isStrong));
     }
     out.text = lines.join("\n\n");
     return out;
@@ -92,7 +98,7 @@ function extractArticle() {
       // 短段落：跳过图注/碎片，但正文前的作者署名（编辑｜xx 等）放行给 push 提取 byline
       if (tag2 === "p" && t2.length < 20 && !(!startedBody && isByline(t2))) continue;
       var strong2 = !!(q.querySelector && q.querySelector("strong, b"));
-      push(t2, tag2.charAt(0) === "h" || looksLikeHead(t2, strong2));
+      push(t2, headLevel(tag2, t2, strong2));
     }
     if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
     lines = [];

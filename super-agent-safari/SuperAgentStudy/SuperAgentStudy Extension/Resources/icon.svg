@@ -1,11 +1,39 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#3d5afe"/>
-      <stop offset="0.58" stop-color="#7b5bff"/>
-      <stop offset="1" stop-color="#0e7c6b"/>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1b3c"/>
+      <stop offset="0.52" stop-color="#3b2d7f"/>
+      <stop offset="1" stop-color="#0c6b5c"/>
+    </linearGradient>
+    <linearGradient id="page" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="1" stop-color="#e9edf8"/>
+    </linearGradient>
+    <linearGradient id="spark" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe38a"/>
+      <stop offset="1" stop-color="#ffb84d"/>
     </linearGradient>
   </defs>
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="url(#g)"/>
-  <text x="64" y="82" font-family="PingFang SC, Helvetica Neue, sans-serif" font-size="56" font-weight="700" fill="#ffffff" text-anchor="middle">研</text>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+
+  <!-- 打开的书 -->
+  <g>
+    <path d="M512 515 C 464 489 306 489 256 537 L 274 745 C 324 701 468 701 512 775 Z" fill="url(#page)"/>
+    <path d="M512 515 C 560 489 718 489 768 537 L 750 745 C 700 701 556 701 512 775 Z" fill="url(#page)"/>
+    <line x1="512" y1="517" x2="512" y2="765" stroke="#c3cde4" stroke-width="8" stroke-linecap="round"/>
+    <g stroke="#b6c1dc" stroke-width="11" stroke-linecap="round">
+      <path d="M320 561 L468 553"/>
+      <path d="M310 609 L470 601"/>
+      <path d="M302 657 L472 649"/>
+      <path d="M704 561 L556 553"/>
+      <path d="M714 609 L554 601"/>
+      <path d="M722 657 L552 649"/>
+    </g>
+  </g>
+
+  <!-- AI 星光 sparkle（大） -->
+  <path d="M512 235 L543 283 L627 330 L543 377 L512 425 L481 377 L397 330 L481 283 Z" fill="url(#spark)"/>
+  <!-- 小 sparkle -->
+  <path d="M700 213 L714 235 L740 241 L714 247 L700 269 L686 247 L660 241 L686 235 Z" fill="#ffe9b0"/>
 </svg>

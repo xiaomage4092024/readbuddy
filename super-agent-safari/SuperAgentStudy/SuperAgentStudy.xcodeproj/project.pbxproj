@@ -71,7 +71,7 @@
 		3DD7142C30A4199100B4C6F6 /* study.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = study.js; path = Resources/study.js; sourceTree = "<group>"; };
 		3DD7142D30A4199100B4C6F6 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = manifest.json; path = Resources/manifest.json; sourceTree = "<group>"; };
 		3DD7142E30A4199100B4C6F6 /* study.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; name = study.html; path = Resources/study.html; sourceTree = "<group>"; };
-		6AC09FD0B24010C014B5991F /* theme-init.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = theme-init.js; path = Resources/theme-init.js; sourceTree = "<group>"; };
+		6AC09FD0B24010C014B5991F /* theme-init.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "theme-init.js"; path = "Resources/theme-init.js"; sourceTree = "<group>"; };
 		B62D67D08E617233D114F47A /* theme.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = theme.css; path = Resources/theme.css; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -427,8 +427,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = A373B54535;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MHBKVQF9DB;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -462,8 +462,8 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = A373B54535;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MHBKVQF9DB;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_USER_SELECTED_FILES = readonly;
@@ -499,9 +499,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = A373B54535;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MHBKVQF9DB;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -542,9 +542,9 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = A373B54535;
 				COMBINE_HIDPI_IMAGES = YES;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = MHBKVQF9DB;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;

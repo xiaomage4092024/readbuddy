@@ -11,7 +11,7 @@
 | App 名称       | 伴读                                         |
 | Bundle ID    | `com.bandu.reader`                         |
 | 扩展 Bundle ID | `com.bandu.reader.Extension`               |
-| 签名 Team ID   | `A373B54535`（Apple Development）            |
+| 签名 Team ID   | `MHBKVQF9DB`（Apple Development）            |
 | 主分类          | 生产力 / 效率（public.app-category.productivity） |
 | 版权           | © 2026 伴读                                  |
 | 版本号          | 1.0.0（MARKETING_VERSION 1.0 / BUILD 1）     |
@@ -150,7 +150,7 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 3. 菜单 **Product → Archive**（或 `xcodebuild archive`）；
 4. 归档完成后会自动打开 **Organizer**，找到刚才的归档；
 5. 点 **Distribute App → App Store Connect → Upload**；
-6. Xcode 会自动用你的 Apple 账号签名（Team `A373B54535`），生成分发证书并上传；
+6. Xcode 会自动用你的 Apple 账号签名（Team `MHBKVQF9DB`），生成分发证书并上传；
 7. 上传成功后，构建会出现在 App Store Connect 的「TestFlight / App Store」里，状态为「处理中」，几分钟后变为可用。
 
 > 注：首次上传前，Xcode 可能提示「没有 Apple Distribution 证书」，让它自动创建即可；个人开发者账号支持 Mac App 上架。
@@ -181,7 +181,7 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 ## 七、上架检查清单
 
 - [ ] 工程 Bundle ID = `com.bandu.reader` ✅（已改）
-- [ ] 签名 Team = `A373B54535` ✅（已配）
+- [ ] 签名 Team = `MHBKVQF9DB` ✅（已配）
 - [ ] App 名称 = 伴读 ✅（已改）
 - [ ] 图标 = 书 + AI 星光，1024px 无透明 ✅（已生成）
 - [ ] 扩展 Bundle ID 一致 = `com.bandu.reader.Extension` ✅（已改，含 ViewController.swift）

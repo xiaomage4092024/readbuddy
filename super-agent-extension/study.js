@@ -107,7 +107,6 @@
       rendered[k] = 1;
       addNotes(el, k, g[k]);
     });
-    $("#annCnt").textContent = anns.length;
     $("#tabAnnCnt").textContent = anns.length;
     renderAnnList();
     if (mindView === "map") renderMindMap();
@@ -985,7 +984,8 @@
   var fbtn = $("#followBtn");
   fbtn.addEventListener("click", function(){
     follow = !follow;
-    fbtn.classList.toggle("off", !follow);
+    fbtn.classList.toggle("on", follow);
+    fbtn.setAttribute("aria-pressed", follow ? "true" : "false");
     toast(follow ? "跟随阅读：开" : "跟随阅读：关");
     if (follow) pickActive();
   });

@@ -87,6 +87,10 @@
   .aiset svg{flex:0 0 auto}
   .tabclose{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;background:transparent;color:var(--text-4);border-radius:8px;cursor:pointer;transition:.15s;flex:0 0 auto}
   .tabclose:hover{background:var(--bg-hover);color:var(--text-1)}
+  .tabic{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:0;background:transparent;color:var(--text-4);border-radius:8px;cursor:pointer;transition:.15s;flex:0 0 auto}
+  .tabic:hover{background:var(--bg-hover);color:var(--text-1)}
+  .tabic.on{color:var(--accent)}
+  .tabic.off{color:var(--text-4)}
   .anchorbar{margin-top:8px;display:flex;gap:7px;align-items:flex-start;min-height:34px}
   .anchorbar .mk{font-size:10px;color:#fff;background:var(--accent);border-radius:6px;padding:1px 4px;flex:0 0 auto;margin-top:2px;font-variant-numeric:tabular-nums;font-family:ui-monospace,Menlo,monospace}
   .anchorbar .tx{font-size:12px;color:var(--text-2);line-height:1.6;max-height:2.9em;overflow:hidden}
@@ -128,7 +132,7 @@
   .aitem{border:1px solid var(--border);border-radius:12px;padding:12px 13px;margin-bottom:8px;background:var(--bg-card);cursor:pointer;position:relative}
   .aitem:hover{box-shadow:var(--sh-md)}
   .aitem .st{font-size:10px;color:var(--accent);font-weight:700}
-  .aitem .st .ty{font-style:normal;font-size:10px;font-weight:700;padding:0 5px;border-radius:6px;margin-right:5px;background:var(--hl1);color:var(--amber);border:1px solid var(--amber-border);vertical-align:1px}
+  .aitem .st .ty{font-style:normal;font-size:10px;font-weight:600;padding:1px 7px;border-radius:99px;margin-right:5px;background:var(--hl1);color:var(--amber);border:1px solid var(--amber-border);vertical-align:1px}
   .aitem .st .ty.topic{background:var(--purple-weak);color:var(--purple);border-color:var(--purple-border)}
   .aitem .qtx{font-size:12px;color:var(--text-2);line-height:1.6;margin-top:3px;max-height:3.2em;overflow:hidden}
   .aitem .nt{font-size:12px;color:var(--text-2);line-height:1.7;margin-top:5px;padding-left:8px;border-left:2px solid var(--amber)}
@@ -222,7 +226,7 @@
   .tagpop .tpin button{font-size:11px;padding:5px 11px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;cursor:pointer}
 
   /* ---------------- 标注视图切换 + 脑图 ---------------- */
-  .viewbar{display:flex;gap:4px;margin:2px 0 10px}
+  .viewbar{display:flex;gap:4px;margin:12px 0 10px;padding:0 14px}
   .viewbar button{font-size:11px;padding:4px 12px;border:1px solid var(--border-strong);border-radius:99px;background:var(--bg-card);color:var(--text-3);cursor:pointer;font-family:inherit}
   .viewbar button.on{background:var(--accent);color:#fff;border-color:var(--accent)}
   .mindmap{flex:1;min-height:0;display:none;overflow:auto;padding:6px 2px 10px;position:relative}

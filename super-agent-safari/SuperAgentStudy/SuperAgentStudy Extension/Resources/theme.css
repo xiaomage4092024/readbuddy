@@ -17,6 +17,9 @@
   --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --meas:35em; /* 正文测量宽度 */
+  --side-bg:transparent; --side-text:var(--text-2); --side-dim:var(--text-4);
+  --side-hover:var(--bg-hover); --side-active:var(--bg-hover);
+  --side-line:var(--border); --side-accent:var(--accent);
 
   /* ============================================================
      cold · Linear 工具风
@@ -126,6 +129,9 @@
   --mm-topic-bg:linear-gradient(135deg,#e5def8,#dcd1f5); --mm-topic-border:#cdc1ef; --mm-topic-text:#4a3aa8;
   --mm-kid-bg:linear-gradient(135deg,#fff2d4,#ffe9b8); --mm-kid-border:#ecd9ba; --mm-kid-text:#7a5c00;
   --mm-orphan-bg:linear-gradient(135deg,#fbfaf8,#f1eee8); --mm-orphan-border:#e1dede; --mm-orphan-text:#6f7073;
+  --side-bg:#012620; --side-text:#e7efe9; --side-dim:#93a99f;
+  --side-hover:rgba(255,255,255,.08); --side-active:rgba(111,224,184,.2);
+  --side-line:rgba(255,255,255,.1); --side-accent:#7be7c0;
 }
 
 /* ============================================================
@@ -180,4 +186,7 @@
   --mm-topic-bg:rgba(101,51,246,.18); --mm-topic-border:rgba(101,51,246,.42); --mm-topic-text:#b39cff;
   --mm-kid-bg:rgba(240,108,70,.16);   --mm-kid-border:rgba(240,108,70,.4);   --mm-kid-text:#f0936e;
   --mm-orphan-bg:rgba(148,156,168,.12); --mm-orphan-border:rgba(148,156,168,.3); --mm-orphan-text:#a6adb8;
+  --side-bg:#16181d; --side-text:#e0e3e8; --side-dim:#8a8f97;
+  --side-hover:rgba(255,255,255,.06); --side-active:rgba(101,51,246,.22);
+  --side-line:#262a31; --side-accent:#b9a2ff;
 }

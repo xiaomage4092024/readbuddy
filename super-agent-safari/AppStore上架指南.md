@@ -57,7 +57,7 @@
 ### 英文名称（English Name）
 
 ```
-Bandu: AI Reading Companion
+Readbuddy: AI Reading Companion
 ```
 
 ### 英文副标题（English Subtitle，≤30 字符）
@@ -69,7 +69,7 @@ Highlight, annotate & AI-read any webpage
 ### 英文描述（English Description）
 
 ```
-Bandu turns any webpage into a study workspace. Grab the article in one click, get an auto-generated outline, and read it side-by-side with AI-powered, paragraph-by-paragraph explanations.
+Readbuddy turns any webpage into a study workspace. Grab the article in one click, get an auto-generated outline, and read it side-by-side with AI-powered, paragraph-by-paragraph explanations.
 
 · Three-pane reading: outline on the left, original text in the center, AI analysis on the right
 · Highlight & annotate: select any text to highlight, tag as a topic, or look up words — annotations auto-collect
@@ -90,7 +90,7 @@ reading,annotation,highlight,note,mindmap,AI,study,reader,research
 
 ### 隐私政策网址（Privacy Policy URL，必填）
 
-先按「第四节」发布隐私政策，再把得到的 URL 填到这里（例如 `https://你的用户名.github.io/bandu/privacy.html`）。
+先按「第四节」发布隐私政策，再把得到的 URL 填到这里（例如 `https://你的用户名.github.io/readbuddy/privacy.html`）。
 
 ---
 
@@ -167,10 +167,10 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 
 ## 四、隐私政策 URL 发布方案（用 GitHub Pages，免费）
 
-1. 登录 GitHub，新建一个公开仓库，例如 `bandu`；
+1. 登录 GitHub，新建一个公开仓库，例如 `readbuddy`；
 2. 把上面的 `privacy.html` 上传到仓库根目录；
 3. 进入仓库 **Settings → Pages**，在「Build and deployment」里 Source 选 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存；
-4. 等待 1–2 分钟，隐私政策地址即为：`https://<你的用户名>.github.io/bandu/privacy.html`；
+4. 等待 1–2 分钟，隐私政策地址即为：`https://<你的用户名>.github.io/readbuddy/privacy.html`；
 5. 把这个 URL 填到 App Store Connect 的「隐私政策网址」。
 
 ---

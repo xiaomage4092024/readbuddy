@@ -2383,7 +2383,7 @@
     var atx2 = $("#anchorTx");
     if (atx2) atx2.textContent = window.t("选中正文里的一句话，这里会显示对应的分析");
     $(".brand b").textContent = "伴读";
-    $(".brand span").textContent = "Bandu";
+    $(".brand span").textContent = "Readbuddy";
     wsRender();
     window.scrollTo({ top: 0 });
     bindDocHeadEdit();

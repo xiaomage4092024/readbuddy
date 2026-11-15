@@ -440,7 +440,7 @@
     "按关键词": "By keyword",
 
     /* ---- 页面标题 ---- */
-    "伴读：原文 · 逐段分析 · 跨篇回查": "Bandu · Full text · Paragraph analysis · Cross-article recall",
+    "伴读：原文 · 逐段分析 · 跨篇回查": "Readbuddy · Full text · Paragraph analysis · Cross-article recall",
     "研读台：原文 · 逐段分析 · 跨篇回查": "Study Desk · Full text · Paragraph analysis · Cross-article recall",
 
     /* ---- 导出 md（右栏按钮生成的内容标签） ---- */

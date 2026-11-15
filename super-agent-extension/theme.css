@@ -80,7 +80,7 @@
 :root[data-theme="warm"]{
   /* Workable「常青绿 x 暖亚麻」：无衬线、粉彩卡片、扁平(几乎无阴影)、靠填充色与色差分层的现代 SaaS 暖色 */
   --font-display:var(--font-sans);
-  --fs-body:16.5px; --fs-h1:26px; --fs-h2:20px; --fs-h3:15px;
+  --fs-body:17px; --fs-h1:26px; --fs-h2:20px; --fs-h3:15px;
   --lh-body:1.85; --lh-head:1.35;
   --ls-head:-.015em; --ls-body:0;
   --para-gap:1.4em;

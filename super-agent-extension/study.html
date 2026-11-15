@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Super-agent 研读台：原文 · 逐段分析 · 跨篇回查</title>
 <script src="theme-init.js"></script>
+<script src="i18n.js"></script>
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="study.css">
 </head>
@@ -18,11 +19,14 @@
     <span>Super-agent</span>
   </div>
   <div class="spacer"></div>
-  <button class="chip" id="followBtn" title="跟随模式：滚动正文时右侧分析自动跟随当前段落"><span class="dot"></span>跟随模式</button>
-  <button class="chip" id="expBtn" title="导出 / 下载（⌘E）"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.5 6.7 8 10.2l3.5-3.5M3 13h10"/></svg>导出</button>
-  <button class="chip mob" id="mobAnaBtn">分析面板</button>
+  <button class="chip" id="followBtn" title="跟随模式：滚动正文时右侧分析自动跟随当前段落"><span class="dot"></span><span data-i18n="跟随模式">跟随模式</span></button>
+  <button class="chip" id="expBtn" title="导出 / 下载（⌘E）"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.5 6.7 8 10.2l3.5-3.5M3 13h10"/></svg><span data-i18n="导出">导出</span></button>
+  <button class="chip mob" id="mobAnaBtn" data-i18n="分析面板">分析面板</button>
   <button class="chip" id="aiSetBtn" title="模型配置：选模型 / 登录方式">
-    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path d="M13.4 8.6a5 5 0 0 0 0-1.2l1.5-1.1a.4.4 0 0 0 .1-.5l-1.4-2.5a.4.4 0 0 0-.5-.2l-1.8.7a5.4 5.4 0 0 0-1-0.6L9.9 1.3a.4.4 0 0 0-.4-.3H6.5a.4.4 0 0 0-.4.3l-.4 1.9c-.4.1-.7.3-1 .6l-1.8-.7a.4.4 0 0 0-.5.2l-1.4 2.5a.4.4 0 0 0 .1.5l1.5 1.1a5 5 0 0 0 0 1.2l-1.5 1.1a.4.4 0 0 0-.1.5l1.4 2.5c.1.2.3.3.5.2l1.8-.7c.3.3.7.5 1 .6l.4 1.9c0 .2.2.3.4.3h3c.2 0 .4-.1.4-.3l.4-1.9c.4-.1.7-.3 1-.6l1.8.7c.2.1.4 0 .5-.2l1.4-2.5a.4.4 0 0 0-.1-.5l-1.5-1.1zM8 10.3a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6z" fill="currentColor"/></svg>模型配置
+    <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true">    <path d="M13.4 8.6a5 5 0 0 0 0-1.2l1.5-1.1a.4.4 0 0 0 .1-.5l-1.4-2.5a.4.4 0 0 0-.5-.2l-1.8.7a5.4 5.4 0 0 0-1-0.6L9.9 1.3a.4.4 0 0 0-.4-.3H6.5a.4.4 0 0 0-.4.3l-.4 1.9c-.4.1-.7.3-1 .6l-1.8-.7a.4.4 0 0 0-.5.2l-1.4 2.5a.4.4 0 0 0 .1.5l1.5 1.1a5 5 0 0 0 0 1.2l-1.5 1.1a.4.4 0 0 0-.1.5l1.4 2.5c.1.2.3.3.5.2l1.8-.7c.3.3.7.5 1 .6l.4 1.9c0 .2.2.3.4.3h3c.2 0 .4-.1.4-.3l.4-1.9c.4-.1.7-.3 1-.6l1.8.7c.2.1.4 0 .5-.2l1.4-2.5a.4.4 0 0 0-.1-.5l-1.5-1.1zM8 10.3a2.3 2.3 0 1 1 0-4.6 2.3 2.3 0 0 1 0 4.6z" fill="currentColor"/></svg><span data-i18n="模型配置">模型配置</span>
+  </button>
+  <button class="chip" id="langBtn" title="切换语言 / Switch language">
+    <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="6.2"/><path d="M2.5 8h11M8 1.8c2 2.1 3 4.1 3 6.2s-1 4.1-3 6.2M8 1.8C6 3.9 5 5.9 5 8s1 4.1 3 6.2"/></svg><span id="langLabel">EN</span>
   </button>
   </div>
 </header>
@@ -30,7 +34,7 @@
 <div class="shell">
   <aside class="side" id="side">
     <div class="sbhead">
-      <span class="sbws" id="wsMeta" title="工作台资料">工作台</span>
+      <span class="sbws" id="wsMeta" data-i18n="工作台" data-i18n-title="工作台资料">工作台</span>
       <span class="sp"></span>
       <button class="sbico" id="wsNew" title="新建一篇研读台" aria-label="新建研读台">
         <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M8 3.2v9.6M3.2 8h9.6"/></svg>
@@ -41,31 +45,31 @@
       <button class="sbico" id="wsMore" title="打开 / 导出 / 说明" aria-label="更多操作" aria-haspopup="menu" aria-expanded="false">⋯</button>
     </div>
     <div class="themmenu" id="themeMenu" role="menu" aria-label="视觉主题">
-      <button data-theme="cold" role="menuitemradio" aria-checked="false">中性冷灰</button>
-      <button data-theme="warm" role="menuitemradio" aria-checked="true">暖纸<span class="ok">✓</span></button>
-      <button data-theme="dark" role="menuitemradio" aria-checked="false">深色</button>
+      <button data-theme="cold" role="menuitemradio" aria-checked="false" data-i18n="中性冷灰">中性冷灰</button>
+      <button data-theme="warm" role="menuitemradio" aria-checked="true"><span data-i18n="暖纸">暖纸</span><span class="ok">✓</span></button>
+      <button data-theme="dark" role="menuitemradio" aria-checked="false" data-i18n="深色">深色</button>
     </div>
     <div class="sbmenu" id="wsMenu" role="menu">
-      <button data-act="open" role="menuitem">打开本地文件…</button>
-      <button data-act="export" role="menuitem">导出 / 下载<span class="kk">⌘E</span></button>
+      <button data-act="open" role="menuitem" data-i18n="打开本地文件…">打开本地文件…</button>
+      <button data-act="export" role="menuitem"><span data-i18n="导出 / 下载">导出 / 下载</span><span class="kk">⌘E</span></button>
       <div class="hl"></div>
-      <button data-act="help" role="menuitem">使用说明与快捷键</button>
+      <button data-act="help" role="menuitem" data-i18n="使用说明与快捷键">使用说明与快捷键</button>
     </div>
     <label class="sbsearch">
       <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="7.1" cy="7.1" r="4.4"/><path d="M10.5 10.5 14 14"/></svg>
-      <input id="wsQ" placeholder="搜索资料" autocomplete="off">
+      <input id="wsQ" data-i18n-ph="搜索资料" placeholder="搜索资料" autocomplete="off">
     </label>
     <div class="sblist" id="wsDocs"></div>
     <div class="sbtoc" id="sbtoc">
       <button class="sbgh" id="tocTog" aria-expanded="true">
         <svg class="cv" viewBox="0 0 12 12" width="10" height="10"><path d="M3 4.6 6 7.4 9 4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
-        本篇目录<span class="cnt" id="tocCnt"></span>
+        <span data-i18n="本篇目录">本篇目录</span><span class="cnt" id="tocCnt"></span>
       </button>
       <nav class="nav" id="nav"></nav>
     </div>
     <div class="sbfoot">
-      <button id="wsExport" title="导出 / 下载（⌘E）"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.5 6.7 8 10.2l3.5-3.5M3 13h10"/></svg>导出</button>
-      <button id="helpBtn" title="使用说明与快捷键">说明</button>
+      <button id="wsExport" title="导出 / 下载（⌘E）"><svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.5 6.7 8 10.2l3.5-3.5M3 13h10"/></svg><span data-i18n="导出">导出</span></button>
+      <button id="helpBtn" title="使用说明与快捷键"><span data-i18n="说明">说明</span></button>
     </div>
     <div class="helpbox" id="helpBox">
       <h6>怎么读</h6>
@@ -78,7 +82,7 @@
 
   <main class="reader">
     <div class="doc-head">
-      <div class="kick">原文全文 · 逐段对照</div>
+      <div class="kick" data-i18n="原文全文 · 逐段对照">原文全文 · 逐段对照</div>
       <h1>Super-agent</h1>
       <p class="docmeta">DeepSeek 产品部 · DeepSeek Harness 团队　｜　2026-10-31　｜　全文约 9,000 字</p>
       <div class="lead">本文是一篇面向工程实践的架构思路探讨，并非对 DeepSeek Harness 现有产品功能的介绍。</div>
@@ -393,10 +397,10 @@
   <aside class="analysis" id="analysis">
     <div class="ahead-top">
       <div class="tabs">
-        <div class="tab on" id="tabAna">AI伴读</div>
-        <div class="tab" id="tabAnn">我的标注<span class="cnt" id="tabAnnCnt">0</span></div>
-        <div class="tab" id="tabRecall">回查</div>
-        <div class="tab" id="tabSum">摘要</div>
+        <div class="tab on" id="tabAna" data-i18n="AI伴读">AI伴读</div>
+        <div class="tab" id="tabAnn"><span data-i18n="我的标注">我的标注</span><span class="cnt" id="tabAnnCnt">0</span></div>
+        <div class="tab" id="tabRecall" data-i18n="回查">回查</div>
+        <div class="tab" id="tabSum" data-i18n="摘要">摘要</div>
         <div class="spacer"></div>
         <button class="tabclose" id="tabClose" title="收起右栏" aria-label="收起右栏">
           <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
@@ -404,7 +408,7 @@
       </div>
       <div class="anchorbar" id="anchorbar">
         <span class="mk">¶</span>
-        <span class="tx" id="anchorTx">选中正文里的一句话，这里会显示对应的分析</span>
+        <span class="tx" id="anchorTx" data-i18n="选中正文里的一句话，这里会显示对应的分析">选中正文里的一句话，这里会显示对应的分析</span>
         <span class="figjump" id="figjump">本节图 ↑</span>
       </div>
     </div>
@@ -1097,40 +1101,40 @@
 
     </div>
     <div class="viewbar" id="viewbar">
-      <button class="on" id="viewList">列表</button>
-      <button id="viewMap">脑图</button>
+      <button class="on" id="viewList" data-i18n="列表">列表</button>
+      <button id="viewMap" data-i18n="脑图">脑图</button>
     </div>
     <div class="alist" id="alist"></div>
     <div class="mindmap" id="mindmap" style="display:none"></div>
     <div class="alist" id="summary"></div>
     <div class="afoot" id="afoot">
-      <button id="exportBtn">导出标注 md</button>
-      <button id="clearBtn">清空</button>
+      <button id="exportBtn" data-i18n="导出标注 md">导出标注 md</button>
+      <button id="clearBtn" data-i18n="清空">清空</button>
     </div>
   </aside>
 </div>
 
 <aside class="recall" id="recall">
   <div class="rh">
-    <b>回查</b><span class="sub">把我以前划过的，调到你眼前</span>
+    <b data-i18n="回查">回查</b><span class="sub" data-i18n="把我以前划过的，调到你眼前">把我以前划过的，调到你眼前</span>
     <span class="x" id="rClose">×</span>
   </div>
   <div class="rcur">
-    <span class="lb">当前</span>
-    <div class="q" id="rcurQ">在正文里选中一句话，或点一下某个段落</div>
+    <span class="lb" data-i18n="当前">当前</span>
+    <div class="q" id="rcurQ" data-i18n="在正文里选中一句话，或点一下某个段落">在正文里选中一句话，或点一下某个段落</div>
   </div>
   <div class="rsearch">
     <div class="rbox">
       <span style="color:#8b9099;font-size:12px">⌕</span>
-      <input id="rInput" placeholder="搜标注库 / 资料库：关键词、#标签、作者、机构、段号">
+      <input id="rInput" data-i18n-ph="搜标注库 / 资料库：关键词、#标签、作者、机构、段号" placeholder="搜标注库 / 资料库：关键词、#标签、作者、机构、段号">
       <span class="kbd">esc</span>
     </div>
     <div class="rrow">
-      <span class="rchip on" data-scope="all">全部</span>
-      <span class="rchip" data-scope="ann">标注库</span>
-      <span class="rchip" data-scope="doc">资料库</span>
+      <span class="rchip on" data-scope="all" data-i18n="全部">全部</span>
+      <span class="rchip" data-scope="ann" data-i18n="标注库">标注库</span>
+      <span class="rchip" data-scope="doc" data-i18n="资料库">资料库</span>
       <span class="sp"></span>
-      <span class="rchip on" data-sort="rel">最相关</span>
+      <span class="rchip on" data-sort="rel" data-i18n="最相关">最相关</span>
       <span class="rchip" data-sort="time">按时间</span>
     </div>
     <div class="rrow" style="margin-top:6px">
@@ -1146,13 +1150,13 @@
 </aside>
 
 <div class="selbar" id="selbar">
-  <button data-k="1"><i class="sw" style="background:#ffe9a3"></i>高亮</button>
-  <button data-k="2"><i class="sw" style="background:#7b5bff"></i>主题</button>
-  <button data-k="dict"><i class="sw" style="background:#14b8a6"></i>字典</button>
+  <button data-k="1"><i class="sw" style="background:#ffe9a3"></i><span data-i18n="高亮">高亮</span></button>
+  <button data-k="2"><i class="sw" style="background:#7b5bff"></i><span data-i18n="主题">主题</span></button>
+  <button data-k="dict"><i class="sw" style="background:#14b8a6"></i><span data-i18n="字典">字典</span></button>
   <span class="div"></span>
-  <button data-k="note">＋ 批注</button>
+  <button data-k="note">＋ <span data-i18n="批注">批注</span></button>
   <span class="div"></span>
-  <button data-k="recall" class="rec">↺ 回查</button>
+  <button data-k="recall" class="rec">↺ <span data-i18n="回查">回查</span></button>
 </div>
 
 <div class="dictcard" id="dictcard">
@@ -1163,18 +1167,18 @@
   </div>
   <div class="db" id="dcBody"></div>
   <div class="df">
-    <button id="dcCopy">复制</button>
-    <button id="dcSaveNote">存为批注</button>
+    <button id="dcCopy" data-i18n="复制">复制</button>
+    <button id="dcSaveNote" data-i18n="存为批注">存为批注</button>
   </div>
 </div>
 
 <div class="notecard" id="notecard">
   <div class="q" id="ncQuote"></div>
-  <textarea id="ncText" placeholder="写下你的想法：为什么？如果反过来会怎样？"></textarea>
+  <textarea id="ncText" data-i18n-ph="写下你的想法：为什么？如果反过来会怎样？" placeholder="写下你的想法：为什么？如果反过来会怎样？"></textarea>
   <div class="row">
-    <span class="hint">⌘+↵ 保存</span>
-    <button id="ncCancel">取消</button>
-    <button class="pri" id="ncSave">保存</button>
+    <span class="hint">⌘+↵ <span data-i18n="保存">保存</span></span>
+    <button id="ncCancel" data-i18n="取消">取消</button>
+    <button class="pri" id="ncSave" data-i18n="保存">保存</button>
   </div>
 </div>
 

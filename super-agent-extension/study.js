@@ -9,7 +9,7 @@
   function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 
   var toastEl = $("#toast"), toastT;
-  function toast(m){ toastEl.textContent = m; toastEl.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove("on"); }, 1700); }
+  function toast(m){ toastEl.textContent = t(m); toastEl.classList.add("on"); clearTimeout(toastT); toastT = setTimeout(function(){ toastEl.classList.remove("on"); }, 1700); }
 
   /* ---------------- blocks ---------------- */
   var blocks = [], byKey = {}, orig = {};
@@ -480,7 +480,7 @@
   function renderAnnList(){
     var box = $("#alist");
     if (!anns.length) {
-      box.innerHTML = '<div class="empty">还没有标注。<br>选中正文一句话，划线或写批注，<br>它们会汇总在这里，并进入「摘要」。</div>';
+      box.innerHTML = '<div class="empty">' + t("还没有标注。") + '<br>' + t("选中正文一句话，划线或写批注，") + '<br>' + t("它们会汇总在这里，并进入摘要。") + '</div>';
       return;
     }
 
@@ -490,17 +490,17 @@
     items.forEach(function(x){
       var isAi = x.src === "ai";
       var secEl = document.getElementById(x.sec);
-      var nm = isAi ? "AI 伴读" : (secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "");
-      var tag = TAGN[x.color] || "高亮";
+      var nm = isAi ? t("AI 伴读") : (secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "");
+      var tag = t(TAGN[x.color] || "高亮");
       var tagCls = x.color === "2" ? "topic" : "";
       html += '<div class="aitem" data-id="' + x.id + '">'
         + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + (isAi ? '' : ' · ¶' + esc(x.key.replace("s", "").replace("-", "·")))
-        + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
+        + (x.ref ? ' <span style="color:#0e7c6b">↺ ' + t("关联") + '《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
         + '<div class="tags">'
         + (x.tags || []).map(function(t){ return '<i data-del-tag="' + x.id + '|' + esc(t) + '" title="点击移除">' + esc(t) + '</i>'; }).join("")
-        + '<i class="tadd" data-tadd="' + x.id + '">+ 标签</i>'
+        + '<i class="tadd" data-tadd="' + x.id + '">+ ' + t("标签") + '</i>'
         + '</div>'
         + '<span class="del" data-del="' + x.id + '">×</span>'
         + '</div>';
@@ -562,11 +562,11 @@
       .filter(function(t){ return (a.tags || []).indexOf(t) < 0; });
     var pop = document.createElement("div");
     pop.id = "tagpop"; pop.className = "tagpop";
-    pop.innerHTML = '<div class="tph">为这条标注添加标签</div>'
+    pop.innerHTML = '<div class="tph">' + t("为这条标注添加标签") + '</div>'
       + (sugg.length
         ? '<div class="tpsugg">' + sugg.map(function(t){ return '<i data-sugg="' + esc(t) + '">' + esc(t) + '</i>'; }).join("") + '</div>'
-        : '<div class="tpsugg empty">暂无建议，可在下方直接输入</div>')
-      + '<div class="tpin"><input id="tagInput" placeholder="其他关键词…" maxlength="12"><button id="tagAdd" type="button">添加</button></div>';
+        : '<div class="tpsugg empty">' + t("暂无建议，可在下方直接输入") + '</div>')
+      + '<div class="tpin"><input id="tagInput" placeholder="' + t("其他关键词…") + '" maxlength="12"><button id="tagAdd" type="button">' + t("添加") + '</button></div>';
     document.body.appendChild(pop);
     var r = anchor.getBoundingClientRect(), pw = 252;
     pop.style.top = Math.max(8, r.bottom + 6) + "px";
@@ -771,16 +771,16 @@
     var menu = document.createElement("div");
     menu.className = "mmmenu"; menu.id = "mmmenu";
     var items = [];
-    items.push({ k: "rename", t: "✏ 重命名" });
+    items.push({ k: "rename", t: "✏ " + t("重命名") });
     if (!isRoot) {
-      items.push(isTopic ? { k: "demote", t: "⇩ 降级为高亮" } : { k: "promote", t: "⇧ 升级为主题" });
+      items.push(isTopic ? { k: "demote", t: "⇩ " + t("降级为高亮") } : { k: "promote", t: "⇧ " + t("升级为主题") });
       if (!isTopic) {
         var cur = mmRel(id) ? (mmRel(id).rel || "support") : "support";
         RELS.forEach(function(r){
-          items.push({ k: "rel:" + r.id, t: (cur === r.id ? "● " : "○ ") + "关系 · " + r.name });
+          items.push({ k: "rel:" + r.id, t: (cur === r.id ? "● " : "○ ") + t("关系") + " · " + t(r.name) });
         });
       }
-      items.push({ k: "del", t: "✕ 删除" });
+      items.push({ k: "del", t: "✕ " + t("删除") });
     }
     menu.innerHTML = items.map(function(it){ return '<div class="mmmi" data-k="' + esc(it.k) + '">' + it.t + '</div>'; }).join("");
     document.body.appendChild(menu);
@@ -1031,7 +1031,7 @@
       $("#alist").style.display = "";
     }
     syncMmWide();
-    $("#exportBtn").textContent = t === "sum" ? "导出摘要 md" : "导出标注 md";
+    $("#exportBtn").textContent = window.t(t === "sum" ? "导出摘要 md" : "导出标注 md");
   }
   $("#tabAna").addEventListener("click", function(){ switchTab("ana"); });
   $("#tabAnn").addEventListener("click", function(){ switchTab("ann"); });
@@ -1578,7 +1578,7 @@
     }
 
     if (rScope !== "ann") {
-      html += '<div class="rsec">资料库<span class="c">' + docs.length + ' 篇 · 可搜标题</span></div>';
+      html += '<div class="rsec">' + t("资料库") + '<span class="c">' + docs.length + ' ' + t("篇") + ' · ' + t("可搜标题") + '</span></div>';
       html += docs.length ? docs.map(docHTML).join("")
         : '<div class="rempty" style="padding:14px 8px">索引里没有匹配的文档。<br>整库全文检索要在资料库里做。</div>';
     }
@@ -2022,7 +2022,7 @@
       if (d.u === curDoc.id || d.u === NOWSPACE) return;
       libr.push({ id: d.u, title: d.t, sub: d.s + " · " + (KIND[d.k] || "文档"), kind: d.k, local: false });
     });
-    if (libr.length) out.push({ key: "lib", g: "资料库", items: libr });
+    if (libr.length) out.push({ key: "lib", g: t("资料库"), items: libr });
     return out;
   }
 
@@ -3389,6 +3389,27 @@
   setActive("s1-1", { scroll: false });
   spy();
   window.addEventListener("resize", function(){ if (window.innerWidth > 1220) closePanel(); });
+
+  /* ---------------- 语言切换 ---------------- */
+  function applyLang(){
+    var label = $("#langLabel");
+    if (label) label.textContent = (window.__LANG__ === "en") ? "中文" : "EN";
+    if (window.applyI18n) window.applyI18n(document);
+  }
+  window.__onLangChange__ = function(){
+    applyLang();
+    renderMarks();
+    renderAnnList();
+    buildSummary();
+    if (mindView === "map") renderMindMap();
+    wsRender();
+    buildTerms();
+    if (tabCur === "ana") pickActive();
+  };
+  $("#langBtn").addEventListener("click", function(){
+    window.setLang(window.__LANG__ === "en" ? "zh" : "en");
+  });
+  applyLang();
 
   /* ---------------- 网页采集箱（扩展特性） ---------------- */
   (function(){

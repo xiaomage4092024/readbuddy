@@ -54,6 +54,38 @@
 研读,标注,批注,划词,笔记,脑图,阅读,AI,导出,思维导图,study,highlight,reader,mindmap
 ```
 
+### 英文名称（English Name）
+
+```
+Bandu: AI Reading Companion
+```
+
+### 英文副标题（English Subtitle，≤30 字符）
+
+```
+Highlight, annotate & AI-read any webpage
+```
+
+### 英文描述（English Description）
+
+```
+Bandu turns any webpage into a study workspace. Grab the article in one click, get an auto-generated outline, and read it side-by-side with AI-powered, paragraph-by-paragraph explanations.
+
+· Three-pane reading: outline on the left, original text in the center, AI analysis on the right
+· Highlight & annotate: select any text to highlight, tag as a topic, or look up words — annotations auto-collect
+· Mind-map your notes: organize highlights into a logic map to see the article's structure at a glance
+· Bring your own AI: DeepSeek / OpenAI / Zhipu / Qwen / Kimi, using your own API key
+· One-click export: Word / Markdown / Excel / XMind / PNG
+
+All data stays on your device — no uploads, no tracking. Built for students, researchers, and content professionals doing deep reading.
+```
+
+### 英文关键词（English Keywords，≤100 字符）
+
+```
+reading,annotation,highlight,note,mindmap,AI,study,reader,research
+```
+
 ### 支持网址（Support URL，可选，可先留空或填 GitHub 仓库地址）
 
 ### 隐私政策网址（Privacy Policy URL，必填）

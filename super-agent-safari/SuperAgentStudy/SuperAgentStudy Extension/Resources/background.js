@@ -199,3 +199,74 @@ chrome.contextMenus.onClicked.addListener(function (info, tab) {
     });
   });
 });
+
+/* ---------------- 侧栏资料库：后台抓取指定 URL → 伴读内打开 ----------------
+ * 场景：侧栏「资料库」点击一条文档，不再 window.open 跳外站，
+ * 而是后台开标签页（复用浏览器登录态）→ 注入抓取脚本 → 抓正文 →
+ * 关掉后台标签 → 存 pendingArticle → 焦点回到伴读页打开。 */
+function focusStudy() {
+  var studyUrl = chrome.runtime.getURL("study.html");
+  chrome.tabs.query({}, function (tabs) {
+    var hit = null;
+    (tabs || []).forEach(function (t) {
+      if (!hit && t.url && t.url.split("#")[0] === studyUrl) hit = t;
+    });
+    if (hit) chrome.tabs.update(hit.id, { active: true });
+    else openStudy();
+  });
+}
+
+function openUrlInStudy(url) {
+  chrome.tabs.create({ url: url, active: false }, function (tab) {
+    if (chrome.runtime.lastError || !tab || tab.id == null) {
+      // 后台开标签失败 → 降级前台打开
+      chrome.tabs.create({ url: url });
+      return;
+    }
+    var tabId = tab.id, attempts = 0, done = false;
+
+    function finish(a) {
+      if (done) return;
+      done = true;
+      chrome.tabs.remove(tabId, function () {});
+      if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
+        chrome.storage.local.set({ pendingArticle: a }, focusStudy);
+      } else {
+        // 抓不到正文（登录墙 / 反爬 / 渲染异常）→ 降级前台打开原链接
+        chrome.tabs.create({ url: url });
+      }
+    }
+
+    function grab() {
+      if (done) return;
+      attempts++;
+      try {
+        chrome.scripting.executeScript({ target: { tabId: tabId }, func: extractArticle }, function (results) {
+          var err = chrome.runtime.lastError; // 读取即消费，避免 Unchecked 报错
+          var a = results && results[0] && results[0].result;
+          var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
+          if (!err && len > 40) finish(a);
+          else if (attempts < 4) setTimeout(grab, 2500); // SPA/腾讯文档渲染慢 → 重试
+          else finish(null);
+        });
+      } catch (e) {
+        finish(null);
+      }
+    }
+
+    chrome.tabs.onUpdated.addListener(function listener(tid, info) {
+      if (tid !== tabId || info.status !== "complete") return;
+      chrome.tabs.onUpdated.removeListener(listener);
+      setTimeout(grab, 3000); // 等 SPA/腾讯文档首屏渲染
+    });
+    // 兜底：总时长上限，避免后台标签一直挂着
+    setTimeout(function () { if (!done) finish(null); }, 35000);
+  });
+}
+
+chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
+  if (msg && msg.type === "openInStudy" && msg.url && /^https?:\/\//.test(msg.url)) {
+    openUrlInStudy(String(msg.url));
+  }
+  return false;
+});

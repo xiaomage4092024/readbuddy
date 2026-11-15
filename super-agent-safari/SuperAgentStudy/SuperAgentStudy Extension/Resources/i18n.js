@@ -498,6 +498,7 @@
     "已切回原文": "Back to the original article",
     "这篇正文没留下来，重新打开一次文件吧": "The text wasn't saved — reopen the file",
     "已带入当前文章，划线就能批注": "Imported into the current article — highlight to annotate",
+    "正在抓取并打开…": "Fetching and opening…",
     "未命名文档": "Untitled document",
     "网页文章": "Web article",
     "约": "~",

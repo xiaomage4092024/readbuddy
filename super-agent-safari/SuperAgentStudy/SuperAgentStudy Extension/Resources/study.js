@@ -2100,7 +2100,13 @@
       else toast("这篇正文没留下来，重新打开一次文件吧");
       return;
     }
-    window.open(id, "_blank", "noopener");
+    // 外部资料库文档 → 后台抓取后在伴读内打开（复用浏览器登录态，不跳外站）
+    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
+      toast(window.t("正在抓取并打开…"));
+      chrome.runtime.sendMessage({ type: "openInStudy", url: id }, function () {});
+    } else {
+      window.open(id, "_blank", "noopener");
+    }
   }
 
   /* ---------------- 文本 → 章节 ---------------- */
@@ -3511,8 +3517,8 @@
     render();
   })();
 
-  /* ---------------- 点图标带入当前文章 ---------------- */
-  (function(){
+  /* ---------------- 点图标 / 侧栏资料库 带入文章（伴读内打开） ---------------- */
+  function consumePendingArticle(){
     if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
     chrome.storage.local.get({ pendingArticle: null }, function(r){
       var a = r.pendingArticle;
@@ -3520,8 +3526,17 @@
         chrome.storage.local.set({ pendingArticle: null });
         var title = a.title || window.t("网页文章");
         openText("web-" + Date.now().toString(36), title, a.text, window.t("网页带入"), a.url || "", a.byline || "");
-        toast("已带入当前文章，划线就能批注");
+        toast(window.t("已带入当前文章，划线就能批注"));
       }
     });
-  })();
+  }
+  if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+    consumePendingArticle();
+    // 已打开的伴读页实时响应：后台抓取完成后，pendingArticle 变化即在此页打开
+    chrome.storage.onChanged.addListener(function(changes, area){
+      if (area === "local" && changes.pendingArticle && changes.pendingArticle.newValue) {
+        consumePendingArticle();
+      }
+    });
+  }
 })();

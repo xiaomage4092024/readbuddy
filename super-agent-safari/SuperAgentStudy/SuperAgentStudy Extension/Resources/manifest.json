@@ -11,7 +11,7 @@
     "128": "icons/icon128.png"
   },
   "action": {
-    "default_title": "打开 Super-agent 研读台",
+    "default_title": "打开伴读",
     "default_icon": {
       "16": "icons/icon16.png",
       "32": "icons/icon32.png"
@@ -24,13 +24,16 @@
     "storage",
     "activeTab",
     "scripting",
-    "contextMenus"
+    "contextMenus",
+    "tabs"
   ],
   "host_permissions": [
     "https://api.deepseek.com/*",
     "https://api.openai.com/*",
     "https://open.bigmodel.cn/*",
     "https://dashscope.aliyuncs.com/*",
-    "https://api.moonshot.cn/*"
+    "https://api.moonshot.cn/*",
+    "https://www.workbuddy.cn/*",
+    "https://*.workbuddy.cn/*"
   ]
 }

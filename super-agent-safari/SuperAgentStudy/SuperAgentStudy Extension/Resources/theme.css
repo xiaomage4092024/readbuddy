@@ -78,104 +78,106 @@
    warm · Readwise 阅读风
    ============================================================ */
 :root[data-theme="warm"]{
-  --font-display:Georgia,"Songti SC","STSong","Noto Serif SC",serif; /* 衬线标题 */
-  --fs-body:17px; --fs-h1:29px; --fs-h2:22px; --fs-h3:16px;
-  --lh-body:1.9; --lh-head:1.4;
-  --ls-head:-.01em; --ls-body:.005em;
-  --para-gap:1.6em;
+  /* Workable「常青绿 x 暖亚麻」：无衬线、粉彩卡片、扁平(几乎无阴影)、靠填充色与色差分层的现代 SaaS 暖色 */
+  --font-display:var(--font-sans);
+  --fs-body:16.5px; --fs-h1:26px; --fs-h2:20px; --fs-h3:15px;
+  --lh-body:1.85; --lh-head:1.35;
+  --ls-head:-.015em; --ls-body:0;
+  --para-gap:1.4em;
 
-  --card-radius:16px; --card-pad:30px 40px;
-  --card-shadow:0 1px 3px rgba(59,48,24,.04), 0 14px 36px -22px rgba(59,48,24,.18);
-  --card-border:1px solid #efe9dd;
-  --sn-color:var(--text-4);
-  --sep-style:dashed;
+  --card-radius:16px; --card-pad:28px 34px;
+  --card-shadow:0 1px 3px rgba(21,26,33,.04);
+  --card-border:1px solid #ece8e0;
+  --sn-color:var(--accent);
+  --sep-style:solid;
 
-  --bg:#fbfaf6;
-  --bg-card:#fffdfb;
-  --bg-soft:#faf7f1;
-  --bg-hover:#f2ede2;
-  --bg-inset:#f5f1e8;
-  --bg-blur:rgba(251,250,246,.9);
+  --bg:#f7f5f1;
+  --bg-card:#ffffff;
+  --bg-soft:#fbfaf8;
+  --bg-hover:#f1eee8;
+  --bg-inset:#fbfaf8;
+  --bg-blur:rgba(247,245,241,.9);
 
-  --text-1:#23201a;
-  --text-2:#4c473d;
-  --text-3:#8c8578;
-  --text-4:#b2ab9c;
+  --text-1:#151a21;
+  --text-2:#3d3e45;
+  --text-3:#6f7073;
+  --text-4:#9aa0a6;
 
-  --border:#e8e1d3;
-  --border-strong:#d7cfbf;
+  --border:#e1dede;
+  --border-strong:#d3d0d0;
 
-  --accent:#3d5afe;  --accent-strong:#2f4ae0; --accent-weak:#f2f4ff; --accent-border:#c9d3ff;
-  --purple:#7b5bff;  --purple-weak:#f1edff;   --purple-border:#d9d0ff;
-  --teal:#0e7c6b;    --teal-weak:#f1f8f5;    --teal-border:#bfded4;
-  --amber:#b4690e;   --amber-weak:#fdf7ee;   --amber-border:#e8d6ba;
-  --danger:#c94343;  --danger-weak:#fdeaea;
+  --accent:#004038;  --accent-strong:#012620; --accent-weak:#e0f9eb; --accent-border:#c0dbd2;
+  --purple:#5b48b8;  --purple-weak:#e5def8;   --purple-border:#d2c8f0;
+  --teal:#0e7c6b;    --teal-weak:#e0f9eb;     --teal-border:#bfe6d9;
+  --amber:#b4690e;   --amber-weak:#fff2d4;    --amber-border:#ecd9ba;
+  --danger:#be6464;  --danger-weak:#fdeaea;
 
-  --fill-strong:#2b2620;
+  --fill-strong:#012620;
   --fill-strong-text:#ffffff;
 
-  --hl1:#ffe9a3; --hl2:#ffd3da; --hl3:#c9e7ff;
+  --hl1:#fff2d4; --hl2:#ffead8; --hl3:#e0f9eb;
 
-  --sh-xs:0 1px 2px rgba(59,48,24,.05);
-  --sh-sm:0 1px 3px rgba(59,48,24,.06),0 4px 12px -6px rgba(59,48,24,.10);
-  --sh-md:0 2px 6px rgba(59,48,24,.05),0 12px 28px -12px rgba(59,48,24,.16);
-  --sh-lg:0 4px 12px rgba(59,48,24,.07),0 24px 60px -20px rgba(59,48,24,.28);
+  --sh-xs:0 1px 2px rgba(21,26,33,.04);
+  --sh-sm:0 1px 3px rgba(21,26,33,.05),0 4px 12px -6px rgba(21,26,33,.08);
+  --sh-md:0 2px 8px rgba(21,26,33,.05),0 12px 28px -12px rgba(21,26,33,.12);
+  --sh-lg:0 4px 14px rgba(21,26,33,.08),0 24px 60px -20px rgba(21,26,33,.2);
 
-  --mm-root-bg:linear-gradient(135deg,#3a332a,#2a251f); --mm-root-border:#2a251f; --mm-root-text:#fff;
-  --mm-topic-bg:linear-gradient(135deg,#f6f2ff,#ece4ff); --mm-topic-border:#c9b7f4; --mm-topic-text:#4a2fb0;
-  --mm-kid-bg:linear-gradient(135deg,#fffaf0,#fff3d9); --mm-kid-border:#f0ce7c; --mm-kid-text:#7a5c00;
-  --mm-orphan-bg:linear-gradient(135deg,#f7f4ec,#ede8dc); --mm-orphan-border:#d7cfc0; --mm-orphan-text:#6a6255;
+  --mm-root-bg:linear-gradient(135deg,#012620,#004038); --mm-root-border:#012620; --mm-root-text:#fff;
+  --mm-topic-bg:linear-gradient(135deg,#e5def8,#dcd1f5); --mm-topic-border:#cdc1ef; --mm-topic-text:#4a3aa8;
+  --mm-kid-bg:linear-gradient(135deg,#fff2d4,#ffe9b8); --mm-kid-border:#ecd9ba; --mm-kid-text:#7a5c00;
+  --mm-orphan-bg:linear-gradient(135deg,#fbfaf8,#f1eee8); --mm-orphan-border:#e1dede; --mm-orphan-text:#6f7073;
 }
 
 /* ============================================================
    dark · Notion 中性风
    ============================================================ */
 :root[data-theme="dark"]{
+  /* Airwallex：深炭黑 + 汇率紫主色 + 橙/珊瑚点缀 */
   --font-display:var(--font-sans);
   --fs-body:16px; --fs-h1:25px; --fs-h2:19px; --fs-h3:15px;
   --lh-body:1.8; --lh-head:1.32;
   --ls-head:-.015em; --ls-body:0;
   --para-gap:1.3em;
 
-  --card-radius:8px; --card-pad:22px 26px;
-  --card-shadow:none;                      /* Notion：去阴影，靠边框分层 */
-  --card-border:1px solid #2e2e2e;
+  --card-radius:12px; --card-pad:24px 28px;
+  --card-shadow:none;
+  --card-border:1px solid #2b2f37;
   --sn-color:var(--accent);
   --sep-style:solid;
 
-  --bg:#191919;
-  --bg-card:#1f1f1f;
-  --bg-soft:#242424;
-  --bg-hover:#2a2a2a;
-  --bg-inset:#222222;
-  --bg-blur:rgba(25,25,25,.82);
+  --bg:#1c1f24;
+  --bg-card:#23262c;
+  --bg-soft:#2a2d34;
+  --bg-hover:#2f333a;
+  --bg-inset:#26292f;
+  --bg-blur:rgba(28,31,36,.86);
 
-  --text-1:#e6e6e6;
-  --text-2:#b8b8b8;
-  --text-3:#8a8a8a;
-  --text-4:#616161;
+  --text-1:#eef0f2;
+  --text-2:#b8bcc2;
+  --text-3:#8a8f97;
+  --text-4:#5f646c;
 
-  --border:#2f2f2f;
-  --border-strong:#3d3d3d;
+  --border:#2e323a;
+  --border-strong:#3a3f49;
 
-  --accent:#5b8def;  --accent-strong:#7aa2f2; --accent-weak:rgba(91,141,239,.16); --accent-border:rgba(91,141,239,.4);
+  --accent:#6533f6;  --accent-strong:#7c4dff; --accent-weak:rgba(101,51,246,.16); --accent-border:rgba(101,51,246,.42);
   --purple:#a58cff;  --purple-weak:rgba(165,140,255,.16); --purple-border:rgba(165,140,255,.4);
   --teal:#3ec9a6;    --teal-weak:rgba(62,201,166,.14);   --teal-border:rgba(62,201,166,.34);
   --amber:#e0a63c;   --amber-weak:rgba(224,166,60,.14);  --amber-border:rgba(224,166,60,.34);
   --danger:#e5646a;  --danger-weak:rgba(229,100,106,.16);
 
-  --fill-strong:#2e2e2e;
+  --fill-strong:#2e323a;
   --fill-strong-text:#ffffff;
 
-  --hl1:rgba(255,209,92,.24); --hl2:rgba(255,120,150,.24); --hl3:rgba(96,178,255,.24);
+  --hl1:rgba(240,108,70,.22); --hl2:rgba(247,95,88,.2); --hl3:rgba(101,51,246,.26);
 
   --sh-xs:0 1px 2px rgba(0,0,0,.35);
   --sh-sm:0 1px 3px rgba(0,0,0,.4),0 4px 12px -6px rgba(0,0,0,.5);
   --sh-md:0 2px 8px rgba(0,0,0,.45),0 12px 30px -12px rgba(0,0,0,.6);
   --sh-lg:0 6px 16px rgba(0,0,0,.5),0 28px 70px -20px rgba(0,0,0,.7);
 
-  --mm-root-bg:linear-gradient(135deg,#2a2a2a,#242424); --mm-root-border:#3d3d3d; --mm-root-text:#fff;
-  --mm-topic-bg:rgba(165,140,255,.14); --mm-topic-border:rgba(165,140,255,.4); --mm-topic-text:#b7a3ff;
-  --mm-kid-bg:rgba(224,166,60,.13);   --mm-kid-border:rgba(224,166,60,.36);  --mm-kid-text:#e8c06a;
+  --mm-root-bg:linear-gradient(135deg,#2a2d34,#23262c); --mm-root-border:#3a3f49; --mm-root-text:#fff;
+  --mm-topic-bg:rgba(101,51,246,.18); --mm-topic-border:rgba(101,51,246,.42); --mm-topic-text:#b39cff;
+  --mm-kid-bg:rgba(240,108,70,.16);   --mm-kid-border:rgba(240,108,70,.4);   --mm-kid-text:#f0936e;
   --mm-orphan-bg:rgba(148,156,168,.12); --mm-orphan-border:rgba(148,156,168,.3); --mm-orphan-text:#a6adb8;
 }

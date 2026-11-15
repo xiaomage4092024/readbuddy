@@ -18,6 +18,7 @@
     <span>Super-agent</span>
   </div>
   <div class="spacer"></div>
+  <button class="chip" id="followBtn" title="跟随模式：滚动正文时右侧分析自动跟随当前段落"><span class="dot"></span>跟随模式</button>
   <button class="chip" id="expBtn" title="导出 / 下载（⌘E）"><svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v7.5M4.5 6.7 8 10.2l3.5-3.5M3 13h10"/></svg>导出</button>
   <button class="chip mob" id="mobAnaBtn">分析面板</button>
   <button class="chip" id="aiSetBtn" title="模型配置：选模型 / 登录方式">
@@ -392,18 +393,13 @@
   <aside class="analysis" id="analysis">
     <div class="ahead-top">
       <div class="tabs">
-        <div class="tab on" id="tabAna">阅读分析</div>
+        <div class="tab on" id="tabAna">AI伴读</div>
         <div class="tab" id="tabAnn">我的标注<span class="cnt" id="tabAnnCnt">0</span></div>
+        <div class="tab" id="tabRecall">回查</div>
         <div class="tab" id="tabSum">摘要</div>
         <div class="spacer"></div>
-        <button class="tabic on" id="followBtn" title="跟随阅读：滚动正文时右侧分析自动跟随当前段落" aria-label="跟随阅读" aria-pressed="true">
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="8" cy="8" r="5.4"/><path d="M8 1.6v2.1M8 12.3v2.1M1.6 8h2.1M12.3 8h2.1"/></svg>
-        </button>
-        <button class="tabic" id="recallBtn" title="回查以前的标注（⌘K）" aria-label="回查标注">
-          <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 8a5.5 5.5 0 1 1-1.62-3.9M13.5 1.6v3h-3"/></svg>
-        </button>
         <button class="tabclose" id="tabClose" title="收起右栏" aria-label="收起右栏">
-          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 3.5 5 8l4.5 4.5"/></svg>
+          <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
         </button>
       </div>
       <div class="anchorbar" id="anchorbar">

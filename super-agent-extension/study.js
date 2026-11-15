@@ -394,6 +394,73 @@
     toast(note ? "批注已保存" : "已划线");
   }
 
+  /* ---------------- AI 伴读内容可标注（存入我的标注 / 脑图） ---------------- */
+  function addAiAnn(forKey, text, color, note){
+    anns.push({
+      id: "a" + Date.now() + Math.random().toString(36).slice(2, 6),
+      key: forKey, start: 0, end: 0, text: text,
+      color: color, note: note || "", ts: Date.now(), sec: secOf(forKey), ref: null,
+      tags: [], src: "ai"
+    });
+    save(); renderMarks(); buildSummary();
+    toast(color === "2" ? "已存为脑图主题" : "已存入我的标注");
+  }
+  function bindAiAnnotate(){
+    $$(".acard p, .acard .ab p, .acard .ab li, .acard .mine, .acard .qbox").forEach(function(el){
+      if (el.dataset.aiHook) return;
+      el.dataset.aiHook = "1";
+      el.classList.add("ann-block");
+      var b = document.createElement("button");
+      b.className = "annsave"; b.type = "button"; b.title = "存入我的标注";
+      b.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>';
+      el.appendChild(b);
+    });
+  }
+  function openAiSaveMenu(r, forKey, txt){
+    closeAiSaveMenu();
+    var menu = document.createElement("div");
+    menu.className = "aisavemenu"; menu.id = "aisavemenu";
+    menu.innerHTML =
+      '<div class="it" data-c="1">高亮 · 存入我的标注</div>' +
+      '<div class="it" data-c="2">主题 · 进脑图</div>' +
+      '<div class="it" data-c="note">写批注后存入</div>';
+    document.body.appendChild(menu);
+    menu.style.top = Math.min(r.bottom + 6, window.innerHeight - menu.offsetHeight - 8) + "px";
+    menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + "px";
+    menu.addEventListener("click", function(e2){
+      var it = e2.target.closest(".it");
+      if (!it) return;
+      var c = it.dataset.c;
+      closeAiSaveMenu();
+      if (c === "note") {
+        var note = prompt("写一句批注", "");
+        if (note == null) return;
+        addAiAnn(forKey, txt, "1", note.trim());
+      } else {
+        addAiAnn(forKey, txt, c, "");
+      }
+    });
+  }
+  function closeAiSaveMenu(){ var m = $("#aisavemenu"); if (m) m.remove(); }
+
+  document.addEventListener("click", function(ev){
+    var ab = ev.target.closest(".annsave");
+    if (ab) {
+      ev.stopPropagation();
+      var block = ab.parentElement;
+      var card = block.closest(".acard");
+      var forKey = card ? (card.dataset.for || "s1") : "s1";
+      var txt = (block.textContent || "").replace(/\s+/g, " ").trim();
+      if (block.classList.contains("mine")) {
+        var st = block.querySelector("strong");
+        if (st) txt = txt.replace((st.textContent || "").trim(), "").trim();
+      }
+      if (!txt) return;
+      openAiSaveMenu(ab.getBoundingClientRect(), forKey, txt);
+      return;
+    }
+  });
+
   document.addEventListener("click", function(ev){
     var del = ev.target.closest("[data-del]");
     if (del) {
@@ -421,12 +488,13 @@
     var items = anns.slice().sort(function(p, q){ return q.ts - p.ts; });
 
     items.forEach(function(x){
+      var isAi = x.src === "ai";
       var secEl = document.getElementById(x.sec);
-      var nm = secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "";
+      var nm = isAi ? "AI 伴读" : (secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "");
       var tag = TAGN[x.color] || "高亮";
       var tagCls = x.color === "2" ? "topic" : "";
       html += '<div class="aitem" data-id="' + x.id + '">'
-        + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + ' · ¶' + esc(x.key.replace("s", "").replace("-", "·"))
+        + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + (isAi ? '' : ' · ¶' + esc(x.key.replace("s", "").replace("-", "·")))
         + (x.ref ? ' <span style="color:#0e7c6b">↺ 关联《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
@@ -449,6 +517,12 @@
         if (ev.target.closest(".tags i")) { ev.stopPropagation(); return; }
         var x = anns.filter(function(a){ return a.id === d.dataset.id; })[0];
         if (!x) return;
+        if (x.src === "ai") {
+          switchTab("ana");
+          var card2 = cards.querySelector('[data-for="' + x.sec + '"]');
+          if (card2) { closePanel(); card2.scrollIntoView({ behavior: "smooth", block: "center" }); }
+          return;
+        }
         var el = byKey[x.key];
         if (!el) return;
         closePanel();
@@ -773,6 +847,7 @@
     toast("关系已设为「" + relName(rel) + "」");
   }
   document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#mmmenu")) mmMenuClose(); });
+  document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#aisavemenu")) closeAiSaveMenu(); });
 
   // 脑图模式：右栏扩宽为「脑图画布」（原文列收缩但不被覆盖）
   function syncMmWide(){
@@ -984,9 +1059,8 @@
   var fbtn = $("#followBtn");
   fbtn.addEventListener("click", function(){
     follow = !follow;
-    fbtn.classList.toggle("on", follow);
-    fbtn.setAttribute("aria-pressed", follow ? "true" : "false");
-    toast(follow ? "跟随阅读：开" : "跟随阅读：关");
+    fbtn.classList.toggle("off", !follow);
+    toast(follow ? "跟随模式：开" : "跟随模式：关");
     if (follow) pickActive();
   });
 
@@ -1679,6 +1753,10 @@
     }
     libOpen = true; cmpOpen = false;
     drawer.classList.add("on");
+    $("#tabAna").classList.remove("on");
+    $("#tabAnn").classList.remove("on");
+    $("#tabSum").classList.remove("on");
+    $("#tabRecall").classList.add("on");
     syncLib();
     renderList();
     setTimeout(function(){ var i = $("#rInput"); if (i) i.focus(); }, 140);
@@ -1688,6 +1766,10 @@
     drawer.classList.remove("on");
     rcmp.style.display = "none";
     rbody.style.display = "block";
+    $("#tabRecall").classList.remove("on");
+    $("#tabAna").classList.toggle("on", tabCur === "ana");
+    $("#tabAnn").classList.toggle("on", tabCur === "ann");
+    $("#tabSum").classList.toggle("on", tabCur === "sum");
     if (follow) pickActive();
   }
   function backToLib(){ cmpOpen = false; renderList(); }
@@ -1791,7 +1873,7 @@
       }
     });
 
-    $("#recallBtn").addEventListener("click", function(){ libOpen ? closeRecall() : openRecall(null); });
+    $("#tabRecall").addEventListener("click", function(){ libOpen ? closeRecall() : openRecall(null); });
 
     document.addEventListener("keydown", function(ev){
       if ((ev.metaKey || ev.ctrlKey) && (ev.key === "k" || ev.key === "K")) {
@@ -2681,6 +2763,7 @@
       + '<div class="ab">' + mdRich(md) + '</div>'
       + '<div class="ab" style="margin-top:12px"><button class="genana">重新生成</button></div>'
       + '</div></div>';
+    bindAiAnnotate();
     toast("分析已生成");
   }
 
@@ -3301,6 +3384,7 @@
   buildSummary();
   switchTab("ana");
   bindDocHeadEdit();
+  bindAiAnnotate();
   $("#expBtn").addEventListener("click", openExport);
   setActive("s1-1", { scroll: false });
   spy();

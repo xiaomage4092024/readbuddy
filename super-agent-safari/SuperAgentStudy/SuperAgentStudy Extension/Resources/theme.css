@@ -126,9 +126,9 @@
   --sh-lg:0 4px 14px rgba(21,26,33,.08),0 24px 60px -20px rgba(21,26,33,.2);
 
   --mm-root-bg:linear-gradient(135deg,#012620,#004038); --mm-root-border:#012620; --mm-root-text:#fff;
-  --mm-topic-bg:linear-gradient(135deg,#e5def8,#dcd1f5); --mm-topic-border:#cdc1ef; --mm-topic-text:#4a3aa8;
+  --mm-topic-bg:linear-gradient(135deg,#e5def8,#dcd1f5); --mm-topic-border:#cdc1ef; --mm-topic-text:#35277f;
   --mm-kid-bg:linear-gradient(135deg,#fff2d4,#ffe9b8); --mm-kid-border:#ecd9ba; --mm-kid-text:#7a5c00;
-  --mm-orphan-bg:linear-gradient(135deg,#fbfaf8,#f1eee8); --mm-orphan-border:#e1dede; --mm-orphan-text:#6f7073;
+  --mm-orphan-bg:linear-gradient(135deg,#fbfaf8,#f1eee8); --mm-orphan-border:#e1dede; --mm-orphan-text:#494b51;
   --side-bg:#012620; --side-text:#e7efe9; --side-dim:#93a99f;
   --side-hover:rgba(255,255,255,.08); --side-active:rgba(111,224,184,.2);
   --side-line:rgba(255,255,255,.1); --side-accent:#7be7c0;

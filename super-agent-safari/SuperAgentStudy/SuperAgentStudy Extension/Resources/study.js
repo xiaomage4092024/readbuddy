@@ -603,7 +603,7 @@
     }
 
     // XMind「逻辑图」式布局：左→右三列，正交连线，父节点垂直居中于子节点块
-    var NW = 148, NH = 46, GX = 44, GY = 12, PAD = 16;
+    var NW = 150, NH = 38, GX = 44, GY = 10, PAD = 16;
     function maxDepth(n){ if (!n.kids.length) return 0; var d = 0; n.kids.forEach(function(c){ d = Math.max(d, maxDepth(c)); }); return d + 1; }
     var D = maxDepth(root);
     function xOf(lv){ return PAD + lv * (NW + GX); }
@@ -650,12 +650,11 @@
     var html = '<div class="mmcanvas" style="width:' + CW + 'px;height:' + totalH + 'px">' + svg;
     nodes.forEach(function(n){
       var cls = "mmn " + n.type;
-      var lbl = n.type === "root" ? "全文" : (n.type === "topic" ? "主题" : (n.type === "orphan" ? "分组" : "高亮"));
       var noteIc = n.note ? '<i class="nnote" title="' + esc(n.note) + '">✎</i>' : "";
       var draggable = n.type === "kid" ? ' draggable="true"' : "";
-      var menuBtn = (n.type === "topic" || n.type === "kid") ? '<span class="mmbtn" data-mmbtn="' + esc(n.id) + '">⋯</span>' : "";
+      var menuBtn = (n.type === "root" || n.type === "topic" || n.type === "kid") ? '<span class="mmbtn" data-mmbtn="' + esc(n.id) + '">⋯</span>' : "";
       html += '<div class="' + cls + '" data-id="' + esc(n.id) + '"' + draggable + ' style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
-        + '<span class="lbl">' + lbl + '</span><span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + menuBtn + '</div>';
+        + '<span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + menuBtn + '</div>';
     });
     html += '</div>';
     box.innerHTML = html;
@@ -715,21 +714,24 @@
   /* ---- 脑图节点操作菜单（重命名 / 升降级 / 关系类型 / 删除） ---- */
   function openMmMenu(id, ev){
     mmMenuClose();
-    var ann = anns.filter(function(a){ return a.id === id; })[0];
-    if (!ann) return;
-    var isTopic = ann.color === "2";
+    var isRoot = id === "__root";
+    var ann = isRoot ? null : anns.filter(function(a){ return a.id === id; })[0];
+    if (!isRoot && !ann) return;
+    var isTopic = ann && ann.color === "2";
     var menu = document.createElement("div");
     menu.className = "mmmenu"; menu.id = "mmmenu";
     var items = [];
     items.push({ k: "rename", t: "✏ 重命名" });
-    items.push(isTopic ? { k: "demote", t: "⇩ 降级为高亮" } : { k: "promote", t: "⇧ 升级为主题" });
-    if (!isTopic) {
-      var cur = mmRel(id) ? (mmRel(id).rel || "support") : "support";
-      RELS.forEach(function(r){
-        items.push({ k: "rel:" + r.id, t: (cur === r.id ? "● " : "○ ") + "关系 · " + r.name });
-      });
+    if (!isRoot) {
+      items.push(isTopic ? { k: "demote", t: "⇩ 降级为高亮" } : { k: "promote", t: "⇧ 升级为主题" });
+      if (!isTopic) {
+        var cur = mmRel(id) ? (mmRel(id).rel || "support") : "support";
+        RELS.forEach(function(r){
+          items.push({ k: "rel:" + r.id, t: (cur === r.id ? "● " : "○ ") + "关系 · " + r.name });
+        });
+      }
+      items.push({ k: "del", t: "✕ 删除" });
     }
-    items.push({ k: "del", t: "✕ 删除" });
     menu.innerHTML = items.map(function(it){ return '<div class="mmmi" data-k="' + esc(it.k) + '">' + it.t + '</div>'; }).join("");
     document.body.appendChild(menu);
     var r = ev.target.getBoundingClientRect();
@@ -749,6 +751,19 @@
   }
   function mmMenuClose(){ var m = $("#mmmenu"); if (m) m.remove(); }
   function mmRename(id){
+    if (id === "__root") {
+      var rv = prompt("重命名标题", curDoc.title || "");
+      if (rv == null) return;
+      rv = rv.trim(); if (!rv) return;
+      curDoc.title = rv;
+      saveTitleOverride();
+      var h1 = document.querySelector(".doc-head h1");
+      if (h1) h1.textContent = rv;
+      syncDocTitleUI();
+      renderMindMap();
+      toast("标题已更新");
+      return;
+    }
     var ann = anns.filter(function(a){ return a.id === id; })[0];
     if (!ann) return;
     var v = prompt("重命名节点", ann.text || "");
@@ -1068,7 +1083,7 @@
      ============================================================ */
   var DOC = {
     id: "sa-superagent",
-    title: "Super-agent 研读台",
+    title: "Super-agent",
     url: (location.href || "").split("#")[0],
     author: "DeepSeek Harness 团队",
     org: "DeepSeek 产品部"
@@ -1893,8 +1908,24 @@
   var KIND = { link: "链接", web: "网页", doc: "文档", folder: "文件夹" };
   var localDocs = jload(WSD, []);
   if (!Array.isArray(localDocs)) localDocs = [];
-  var curDoc = { id: DOC.id, title: DOC.title, sub: "DeepSeek Harness 团队 · 原文全文", local: false, url: DOC.url };
+  var curDoc = { id: DOC.id, title: DOC.title, sub: "DeepSeek 产品部 · DeepSeek Harness 团队　｜　2026-10-31　｜　全文约 9,000 字", local: false, url: DOC.url };
   var homeSnap = null, cardsSnap = null, homeDoc = null;
+
+  /* 标题/副标题的本地覆盖（用户手动编辑后持久化，刷新不丢） */
+  var TITLE_OV = "sa2_doctitle_v1";
+  function titleOvMap(){ try { return JSON.parse(localStorage.getItem(TITLE_OV) || "{}"); } catch(e){ return {}; } }
+  function applyTitleOverride(){
+    var ov = titleOvMap()[curDoc.id];
+    if (!ov) return;
+    if (ov.title) curDoc.title = ov.title;
+    if (ov.sub) curDoc.sub = ov.sub;
+  }
+  function saveTitleOverride(){
+    var ov = titleOvMap();
+    ov[curDoc.id] = { title: curDoc.title, sub: curDoc.sub };
+    try { localStorage.setItem(TITLE_OV, JSON.stringify(ov)); } catch(e){}
+  }
+  applyTitleOverride();
 
   function inCur(a){ return curDoc.local ? /^L/.test(a.key || "") : !/^L/.test(a.key || ""); }
   function cleanText(el){
@@ -2133,11 +2164,12 @@
     curDoc = { id: id, title: title || "未命名文档", local: true,
       url: url || "",
       sub: (meta ? meta + "　" : "") + secCnt + " 节　｜　约 " + words + " 字" };
+    applyTitleOverride();
 
     var html = '<div class="doc-head"><div class="kick">本地文档 · 可划线批注</div>'
       + '<h1>' + esc(curDoc.title) + '</h1>'
       + (byline ? '<div class="byline">' + esc(byline) + '</div>' : '')
-      + '<p>' + esc(curDoc.sub) + '</p>'
+      + '<p class="docmeta">' + esc(curDoc.sub) + '</p>'
       + '<div class="lead">选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。</div></div>';
     var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
     var secNo = 0;
@@ -2192,13 +2224,69 @@
     $(".brand span").textContent = curDoc.sub;
     wsRender();
     window.scrollTo({ top: 0 });
+    bindDocHeadEdit();
+  }
+
+  /* ---------------- 标题 / 副标题点击编辑（同步 brand、脑图根节点、持久化） ---------------- */
+  function syncDocTitleUI(){
+    if (curDoc.local) {
+      var bb = document.querySelector(".brand b");
+      var bs = document.querySelector(".brand span");
+      if (bb) bb.textContent = curDoc.title;
+      if (bs) bs.textContent = curDoc.sub;
+    }
+    if (tabCur === "ann" && mindView === "map") renderMindMap();
+    wsRender();
+  }
+  function bindDocHeadEdit(){
+    var head = document.querySelector(".doc-head");
+    if (!head) return;
+    var h1 = head.querySelector("h1");
+    var meta = head.querySelector(".docmeta");
+    // 先同步 DOM：把（可能被覆盖过的）curDoc 标题/副标题写回，保证一致
+    if (h1 && !h1.isContentEditable && (h1.textContent || "").trim() !== (curDoc.title || "")) h1.textContent = curDoc.title || "";
+    if (meta && !meta.isContentEditable && (meta.textContent || "").trim() !== (curDoc.sub || "")) meta.textContent = curDoc.sub || "";
+    var fields = [
+      { el: h1, key: "title" },
+      { el: meta, key: "sub" }
+    ];
+    fields.forEach(function(f){
+      var el = f.el;
+      if (!el || el.dataset.editable) return;
+      el.dataset.editable = "1";
+      el.classList.add("canedit");
+      el.setAttribute("title", "点击编辑");
+      el.addEventListener("click", function(){
+        if (el.isContentEditable) return;
+        el.contentEditable = "true";
+        el.setAttribute("spellcheck", "false");
+        el.focus();
+        var r = document.createRange(); r.selectNodeContents(el);
+        var s = window.getSelection(); s.removeAllRanges(); s.addRange(r);
+      });
+      el.addEventListener("keydown", function(ev){
+        if (ev.key === "Enter") { ev.preventDefault(); el.blur(); }
+        else if (ev.key === "Escape") { el.textContent = curDoc[f.key] || ""; el.blur(); }
+      });
+      el.addEventListener("blur", function(){
+        if (!el.isContentEditable) return;
+        el.contentEditable = "false";
+        var v = (el.textContent || "").replace(/\s+/g, " ").trim();
+        if (!v) { el.textContent = curDoc[f.key] || ""; return; }
+        curDoc[f.key] = v;
+        saveTitleOverride();
+        syncDocTitleUI();
+        toast(f.key === "title" ? "标题已更新" : "副标题已更新");
+      });
+    });
   }
 
   function goHome(){
     if (!homeSnap) return;
     $(".reader").innerHTML = homeSnap;
     cards.innerHTML = cardsSnap;
-    curDoc = homeDoc || { id: DOC.id, title: DOC.title, sub: "DeepSeek Harness 团队 · 原文全文", local: false, url: DOC.url };
+    curDoc = homeDoc || { id: DOC.id, title: DOC.title, sub: "DeepSeek 产品部 · DeepSeek Harness 团队　｜　2026-10-31　｜　全文约 9,000 字", local: false, url: DOC.url };
+    applyTitleOverride();
     rebindDoc();
     renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
     setActive(blocks.length ? blocks[0].dataset.k : null, { scroll: false, force: true });
@@ -2208,6 +2296,7 @@
     $(".brand span").textContent = "DeepSeek Harness · 架构思路探讨 · 2026-10-31";
     wsRender();
     window.scrollTo({ top: 0 });
+    bindDocHeadEdit();
   }
 
   function saveLocal(id, title, text){
@@ -3242,6 +3331,7 @@
   wsRender();
   buildSummary();
   switchTab("ana");
+  bindDocHeadEdit();
   $("#expBtn").addEventListener("click", openExport);
   setActive("s1-1", { scroll: false });
   spy();

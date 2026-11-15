@@ -411,7 +411,7 @@
       el.dataset.aiHook = "1";
       el.classList.add("ann-block");
       var b = document.createElement("button");
-      b.className = "annsave"; b.type = "button"; b.title = "存入我的标注";
+      b.className = "annsave"; b.type = "button"; b.title = window.t("存入我的标注");
       b.innerHTML = '<svg viewBox="0 0 16 16" width="11" height="11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 3v10M3 8h10"/></svg>';
       el.appendChild(b);
     });
@@ -421,9 +421,9 @@
     var menu = document.createElement("div");
     menu.className = "aisavemenu"; menu.id = "aisavemenu";
     menu.innerHTML =
-      '<div class="it" data-c="1">高亮 · 存入我的标注</div>' +
-      '<div class="it" data-c="2">主题 · 进脑图</div>' +
-      '<div class="it" data-c="note">写批注后存入</div>';
+      '<div class="it" data-c="1">' + window.t("高亮 · 存入我的标注") + '</div>' +
+      '<div class="it" data-c="2">' + window.t("主题 · 进脑图") + '</div>' +
+      '<div class="it" data-c="note">' + window.t("写批注后存入") + '</div>';
     document.body.appendChild(menu);
     menu.style.top = Math.min(r.bottom + 6, window.innerHeight - menu.offsetHeight - 8) + "px";
     menu.style.left = Math.min(r.left, window.innerWidth - menu.offsetWidth - 8) + "px";
@@ -433,7 +433,7 @@
       var c = it.dataset.c;
       closeAiSaveMenu();
       if (c === "note") {
-        var note = prompt("写一句批注", "");
+        var note = prompt(window.t("写一句批注"), "");
         if (note == null) return;
         addAiAnn(forKey, txt, "1", note.trim());
       } else {
@@ -499,7 +499,7 @@
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")
         + '<div class="tags">'
-        + (x.tags || []).map(function(t){ return '<i data-del-tag="' + x.id + '|' + esc(t) + '" title="点击移除">' + esc(t) + '</i>'; }).join("")
+        + (x.tags || []).map(function(t){ return '<i data-del-tag="' + x.id + '|' + esc(t) + '" title="' + window.t("点击移除") + '">' + esc(t) + '</i>'; }).join("")
         + '<i class="tadd" data-tadd="' + x.id + '">+ ' + t("标签") + '</i>'
         + '</div>'
         + '<span class="del" data-del="' + x.id + '">×</span>'
@@ -591,7 +591,7 @@
     { id: "contrast", name: "对比" },
     { id: "parallel", name: "并列" }
   ];
-  function relName(id){ for (var i = 0; i < RELS.length; i++) if (RELS[i].id === id) return RELS[i].name; return "支撑"; }
+  function relName(id){ for (var i = 0; i < RELS.length; i++) if (RELS[i].id === id) return window.t(RELS[i].name); return window.t("支撑"); }
   function mmStore(){ var m = jload(MM_KEY, null); return (m && m.rels) ? m : { rels: {} }; }
   function mmSave(m){ jsave(MM_KEY, m); }
   function mmSetRel(hid, parent, rel){
@@ -640,14 +640,14 @@
     }
 
     // 构建树：root → 主题(紫) → 关联高亮(黄)；未归类作为灰色分组节点
-    var root = { id: "__root", type: "root", label: curDoc.title || "本文", kids: [] };
+    var root = { id: "__root", type: "root", label: curDoc.title || window.t("本文"), kids: [] };
     m.map.forEach(function(item){
       var tn = { id: item.topic.id, type: "topic", label: item.topic.text, kids: [] };
       item.kids.forEach(function(k){ tn.kids.push({ id: k.ann.id, type: "kid", label: k.ann.text, note: k.ann.note, rel: k.rel, kids: [] }); });
       root.kids.push(tn);
     });
     if (m.orphans.length) {
-      var on = { id: "__orphan", type: "orphan", label: "未归类高亮", kids: [] };
+      var on = { id: "__orphan", type: "orphan", label: window.t("未归类高亮"), kids: [] };
       m.orphans.forEach(function(h){ on.kids.push({ id: h.ann.id, type: "kid", label: h.ann.text, note: h.ann.note, rel: h.rel, kids: [] }); });
       root.kids.push(on);
     }
@@ -802,7 +802,7 @@
   function mmMenuClose(){ var m = $("#mmmenu"); if (m) m.remove(); }
   function mmRename(id){
     if (id === "__root") {
-      var rv = prompt("重命名标题", curDoc.title || "");
+      var rv = prompt(window.t("重命名标题"), curDoc.title || "");
       if (rv == null) return;
       rv = rv.trim(); if (!rv) return;
       curDoc.title = rv;
@@ -816,7 +816,7 @@
     }
     var ann = anns.filter(function(a){ return a.id === id; })[0];
     if (!ann) return;
-    var v = prompt("重命名节点", ann.text || "");
+    var v = prompt(window.t("重命名节点"), ann.text || "");
     if (v == null) return;
     v = v.trim(); if (!v) return;
     ann.text = v;
@@ -844,7 +844,7 @@
     if (!found) parent = null;
     mmSetRel(id, parent, rel);
     renderMindMap();
-    toast("关系已设为「" + relName(rel) + "」");
+    toast(window.t("关系已设为「") + relName(rel) + window.t("」"));
   }
   document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#mmmenu")) mmMenuClose(); });
   document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#aisavemenu")) closeAiSaveMenu(); });
@@ -908,7 +908,7 @@
     var rows = secIds.filter(function(id, i){ return counts[i] > 0; });
     var maxC = Math.max.apply(null, counts.concat([1]));
     var H = 20 + rows.length * 20;
-    var svgA = '<svg viewBox="0 0 400 ' + (H + 14) + '" role="img" aria-label="按章节的标注分布">';
+    var svgA = '<svg viewBox="0 0 400 ' + (H + 14) + '" role="img" aria-label="' + window.t("按章节的标注分布") + '">';
     svgA += '<text x="4" y="11" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("标注分布：你在哪些地方停下来过") + '</text>';
     rows.forEach(function(id, i){
       var idx = secIds.indexOf(id);
@@ -926,7 +926,7 @@
     var svgB = "";
     if (cMech >= cCost && cMech >= cGain) {
       var items = anns.slice(0, 4);
-      svgB = '<svg viewBox="0 0 400 ' + (30 + items.length * 34) + '" role="img" aria-label="机制链：按标注顺序串起的关注点">'
+      svgB = '<svg viewBox="0 0 400 ' + (30 + items.length * 34) + '" role="img" aria-label="' + window.t("机制链：按标注顺序串起的关注点") + '">'
         + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("关注路径：你的标注连成了一条机制链") + '</text>';
       items.forEach(function(x, i){
         var y = 22 + i * 34;
@@ -939,7 +939,7 @@
       var pros = anns.filter(function(x){ return score(x.text + (x.note || ""), GAIN) >= score(x.text + (x.note || ""), COST); }).slice(0, 3);
       var cons = anns.filter(function(x){ return score(x.text + (x.note || ""), COST) > score(x.text + (x.note || ""), GAIN); }).slice(0, 3);
       var hh = 34 + Math.max(pros.length, cons.length) * 32;
-      svgB = '<svg viewBox="0 0 400 ' + hh + '" role="img" aria-label="取舍天平：标注被自动分成收益与代价两栏">'
+      svgB = '<svg viewBox="0 0 400 ' + hh + '" role="img" aria-label="' + window.t("取舍天平：标注被自动分成收益与代价两栏") + '">'
         + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("取舍天平：你的标注自动分成两栏") + '</text>'
         + '<rect x="6" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#f1f8f5" stroke="#bcd8d1"/>'
         + '<rect x="206" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#fdf7ee" stroke="#e8d6ba"/>'
@@ -955,7 +955,7 @@
       });
       svgB += '</svg>';
     } else if (nums.length) {
-      svgB = '<svg viewBox="0 0 400 96" role="img" aria-label="数据摘录">'
+      svgB = '<svg viewBox="0 0 400 96" role="img" aria-label="' + window.t("数据摘录") + '">'
         + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("你划到的关键数字") + '</text>';
       nums.forEach(function(nm, i){
         var x = 6 + (i % 3) * 130, y = 22 + Math.floor(i / 3) * 34;
@@ -977,7 +977,7 @@
     secIds.forEach(function(id, i){
       var list = groups[id]; if (!list || !list.length) return;
       var si = secInfo[i];
-      html += '<div class="sumsec"><h5><span class="n">' + esc(si.num) + '</span>' + esc(si.title) + '<span class="c">' + list.length + ' 条</span></h5><ul>';
+      html += '<div class="sumsec"><h5><span class="n">' + esc(si.num) + '</span>' + esc(si.title) + '<span class="c">' + list.length + ' ' + window.t("条") + '</span></h5><ul>';
       list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
         html += '<li class="k' + x.color + '" data-jump="' + esc(x.key) + '">「' + esc(x.text.slice(0, 72)) + (x.text.length > 72 ? "…" : "") + '」'
           + (x.note ? '<em>' + esc(x.note) + '</em>' : "") + '</li>';
@@ -1085,38 +1085,38 @@
     if (!anns.length) { toast("还没有标注"); return; }
     var out = [];
     if (tabCur === "sum") {
-      out.push("# Super-agent 研读摘要", "");
-      out.push("> 基于我在《Super-agent：一种面向持续在线的 Agent 架构》上的标注自动整理（" + anns.length + " 条，其中批注 " + anns.filter(function(x){ return x.note; }).length + " 条）", "");
+      out.push("# Super-agent " + window.t("研读摘要"), "");
+      out.push("> " + window.t("基于我在《") + "Super-agent：一种面向持续在线的 Agent 架构" + window.t("》上的标注自动整理（") + anns.length + window.t(" 条，其中批注 ") + anns.filter(function(x){ return x.note; }).length + " " + window.t("条") + window.t("）"), "");
       secInfo.forEach(function(si){
         var list = anns.filter(function(x){ return x.sec === si.id; });
         if (!list.length) return;
         out.push("## " + si.num + " " + si.title);
         list.sort(function(p, q){ return p.start - q.start; }).forEach(function(x){
           out.push("- 「" + x.text + "」");
-          if (x.note) out.push("  - **批注**：" + x.note);
+          if (x.note) out.push("  - **" + window.t("批注") + "**：" + x.note);
         });
         out.push("");
       });
     } else {
-      out.push("# 我的标注 · Super-agent", "");
+      out.push("# " + window.t("我的标注 · ") + "Super-agent", "");
       anns.slice().sort(function(p, q){ return q.ts - p.ts; }).forEach(function(x){
         out.push("- **§" + x.sec.replace("s", "") + "** 「" + x.text + "」");
-        if (x.note) out.push("  - 批注：" + x.note);
-        if (x.ref) out.push("  - 对照出处：" + x.ref.docTitle + " " + (x.ref.para || "") + " 「" + x.ref.quote.slice(0, 40) + "」");
+        if (x.note) out.push("  - " + window.t("批注") + "：" + x.note);
+        if (x.ref) out.push("  - " + window.t("对照出处：") + x.ref.docTitle + " " + (x.ref.para || "") + " 「" + x.ref.quote.slice(0, 40) + "」");
       });
     }
     var blob = new Blob([out.join("\n")], { type: "text/markdown;charset=utf-8" });
     var url = URL.createObjectURL(blob);
     var a = document.createElement("a");
     a.href = url;
-    a.download = tabCur === "sum" ? "super-agent-摘要.md" : "super-agent-标注.md";
+    a.download = tabCur === "sum" ? "super-agent-" + window.t("摘要") + ".md" : "super-agent-" + window.t("标注") + ".md";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(url); }, 1200);
     toast("已导出 md");
   });
   $("#clearBtn").addEventListener("click", function(){
     if (!anns.length) { toast("已经是空的"); return; }
-    if (!confirm("清空全部 " + anns.length + " 条标注？不可恢复。")) return;
+    if (!confirm(window.t("清空全部") + " " + anns.length + " " + window.t("条标注？不可恢复。"))) return;
     anns = []; save(); renderMarks(); buildSummary(); toast("已清空");
   });
 
@@ -1163,16 +1163,16 @@
   function jload(k, d){ try { var v = JSON.parse(localStorage.getItem(k) || "null"); return v == null ? d : v; } catch(e){ return d; } }
   function jsave(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
   function pad2(n){ return (n < 10 ? "0" : "") + n; }
-  function fmtDate(ts){ var d = new Date(ts); return (d.getMonth() + 1) + "月" + d.getDate() + "日 " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
+  function fmtDate(ts){ var d = new Date(ts); return (d.getMonth() + 1) + window.t("月") + d.getDate() + window.t("日") + " " + pad2(d.getHours()) + ":" + pad2(d.getMinutes()); }
   function ago(ts){
     var d = new Date(ts), n = new Date();
     var d0 = new Date(d.getFullYear(), d.getMonth(), d.getDate());
     var n0 = new Date(n.getFullYear(), n.getMonth(), n.getDate());
     var days = Math.round((n0 - d0) / 86400000);
-    if (days <= 0) return "今天 " + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
-    if (days === 1) return "昨天";
-    if (days < 7) return days + " 天前";
-    return (d.getMonth() + 1) + "月" + d.getDate() + "日";
+    if (days <= 0) return window.t("今天 ") + pad2(d.getHours()) + ":" + pad2(d.getMinutes());
+    if (days === 1) return window.t("昨天");
+    if (days < 7) return days + window.t(" 天前");
+    return (d.getMonth() + 1) + window.t("月") + d.getDate() + window.t("日");
   }
   function paraOf(k){ return "¶" + String(k || "").replace(/^s/, "").replace("-", "·"); }
   function markColor(c){ return c === "2" ? "#ffd3da" : (c === "3" ? "#c9e7ff" : "#ffe9a3"); }
@@ -1333,7 +1333,7 @@
     anns.filter(function(a){ return inCur(a); }).forEach(function(a){
       lib.push({
         id: cd.id + ":" + a.id, doc: cd.id, docTitle: cd.title, docUrl: cd.url || "",
-        docAuthor: cd.local ? "我" : DOC.author, docOrg: cd.local ? "本地文档" : DOC.org,
+        docAuthor: cd.local ? window.t("我") : DOC.author, docOrg: cd.local ? window.t("本地文档") : DOC.org,
         key: a.key, para: paraOf(a.key), quote: a.text, note: a.note || "",
         color: a.color, ts: a.ts,
         tags: (a.tags && a.tags.length) ? a.tags : keywords(a.text + " " + (a.note || "") + " " + secTitleOf(a.key), 4),
@@ -1370,14 +1370,14 @@
     return '<div class="rit" data-id="' + esc(it.id) + '">'
       + '<div class="rtop"><span class="rdoc">' + esc(it.docTitle) + '</span>'
       + '<span class="rpara">' + esc(it.para) + '</span>'
-      + (it.ref ? '<span class="rref">↺ 带出处</span>' : "")
-      + (rel ? '<span class="rrel">' + rel + '% 相关</span>' : "")
+      + (it.ref ? '<span class="rref">↺ ' + window.t("带出处") + '</span>' : "")
+      + (rel ? '<span class="rrel">' + rel + window.t("% 相关") + '</span>' : "")
       + '<span class="rtime">' + esc(ago(it.ts)) + '</span></div>'
       + '<div class="rq" style="border-left-color:' + markColor(it.color) + '">「' + esc(it.quote) + '」</div>'
       + (it.note ? '<div class="rn">' + esc(it.note) + '</div>' : "")
       + (tags ? '<div class="rtags">' + tags + '</div>' : "")
-      + '<div class="ract"><button data-cmp="' + esc(it.id) + '">与当前句对照</button>'
-      + '<button data-loc="' + esc(it.id) + '">定位</button></div>'
+      + '<div class="ract"><button data-cmp="' + esc(it.id) + '">' + window.t("与当前句对照") + '</button>'
+      + '<button data-loc="' + esc(it.id) + '">' + window.t("定位") + '</button></div>'
       + '</div>';
   }
 
@@ -1386,7 +1386,7 @@
     if (rGroup === "kw") {
       var kg = {}, ko = [];
       items.forEach(function(it){
-        var t = (it.tags && it.tags[0]) || "未归类";
+        var t = (it.tags && it.tags[0]) || window.t("未归类");
         if (!kg[t]) { kg[t] = []; ko.push(t); }
         kg[t].push(it);
       });
@@ -1394,38 +1394,38 @@
       return ko.map(function(t){
         var dn = {};
         kg[t].forEach(function(x){ dn[x.doc] = 1; });
-        return '<div class="rgroup">#' + esc(t) + '<span>' + kg[t].length + ' 条 · ' + Object.keys(dn).length + ' 篇</span></div>'
+        return '<div class="rgroup">#' + esc(t) + '<span>' + kg[t].length + ' ' + window.t("条") + ' · ' + Object.keys(dn).length + ' ' + window.t("篇") + '</span></div>'
           + kg[t].map(itemHTML).join("");
       }).join("");
     }
     var g = {}, order = [];
     items.forEach(function(it){
       var k = rGroup === "doc" ? it.docTitle
-        : ((it.docOrg || "未标注机构") + (it.docAuthor ? " · " + it.docAuthor : ""));
+        : ((it.docOrg || window.t("未标注机构")) + (it.docAuthor ? " · " + it.docAuthor : ""));
       if (!g[k]) { g[k] = []; order.push(k); }
       g[k].push(it);
     });
     return order.map(function(k){
-      return '<div class="rgroup">' + esc(k) + '<span>' + g[k].length + ' 条</span></div>'
+      return '<div class="rgroup">' + esc(k) + '<span>' + g[k].length + ' ' + window.t("条") + '</span></div>'
         + g[k].map(itemHTML).join("");
     }).join("");
   }
 
   function docHTML(d){
-    var kk = d.k === "link" ? "链" : (d.k === "folder" ? "夹" : (d.k === "doc" ? "文" : "页"));
+    var kk = d.k === "link" ? window.t("链") : (d.k === "folder" ? window.t("夹") : (d.k === "doc" ? window.t("文") : window.t("页")));
     return '<div class="rdoc-card" data-url="' + esc(d.u) + '">'
       + '<span class="k ' + esc(d.k) + '">' + kk + '</span>'
       + '<div class="t">' + esc(d.t) + '</div>'
-      + '<span class="s">' + esc(d.s) + '</span>'
-      + '<span class="go">打开 ↗</span></div>';
+      + '<span class="s">' + esc(window.t(d.s)) + '</span>'
+      + '<span class="go">' + window.t("打开") + ' ↗</span></div>';
   }
 
   function importHTML(){
     return '<div class="rimp">'
-      + '<div class="h">导入历史标注 <span>别的文章里的标注，粘进来就进入这个库</span></div>'
-      + '<input id="impDoc" placeholder="文档名，例如《Agent 系统设计笔记》">'
-      + '<textarea id="impText" placeholder="每行一条，格式随意：&#10;「原文句子」批注：我的想法&#10;也支持 JSON 数组"></textarea>'
-      + '<div class="row"><span class="h2">只存本机浏览器</span><button id="impGo">导入</button></div>'
+      + '<div class="h">' + window.t("导入历史标注") + ' <span>' + window.t("别的文章里的标注，粘进来就进入这个库") + '</span></div>'
+      + '<input id="impDoc" placeholder="' + window.t("文档名，例如《Agent 系统设计笔记》") + '">'
+      + '<textarea id="impText" placeholder="' + window.t("每行一条，格式随意：") + '&#10;' + window.t("「原文句子」批注：我的想法") + '&#10;' + window.t("也支持 JSON 数组") + '"></textarea>'
+      + '<div class="row"><span class="h2">' + window.t("只存本机浏览器") + '</span><button id="impGo">' + window.t("导入") + '</button></div>'
       + '</div>';
   }
 
@@ -1461,7 +1461,7 @@
       it.tags.forEach(function(t){
         var o = map[t] || (map[t] = { t: t, n: 0, docs: {}, last: 0 });
         o.n++;
-        o.docs[it.doc] = it.docTitle || "未命名";
+        o.docs[it.doc] = it.docTitle || window.t("未命名");
         if ((it.ts || 0) > o.last) o.last = it.ts;
       });
       docSet[it.doc] = 1;
@@ -1484,20 +1484,20 @@
   function kwChip(x){
     var dn = Object.keys(x.docs).length;
     return '<span class="kw" data-tag="' + esc(x.t) + '" title="'
-      + esc(Object.keys(x.docs).slice(0, 4).join(" / ") + (dn > 4 ? " 等 " + dn + " 篇" : "")) + '">#'
+      + esc(Object.keys(x.docs).slice(0, 4).join(" / ") + (dn > 4 ? window.t(" 等 ") + dn + " " + window.t("篇") : "")) + '">#'
       + esc(x.t) + ' <b>' + x.n + '</b></span>';
   }
 
   function kwIndexHTML(){
     var tags = buildTagIndex();
     if (!tags.length) {
-      return '<div class="kwpanel"><div class="kwhead"><b>关键词索引</b><span>还没有标注，攒够几条就会出现</span></div></div>';
+      return '<div class="kwpanel"><div class="kwhead"><b>' + window.t("关键词索引") + '</b><span>' + window.t("还没有标注，攒够几条就会出现") + '</span></div></div>';
     }
     var top = tags.slice(0, 12);
     var rest = tags.slice(12);
     var html = '<div class="kwpanel">'
-      + '<div class="kwhead"><b>关键词索引</b>'
-      + '<span>' + tags.length + ' 个 · 覆盖 ' + TAGIDX.docs + ' 篇 · ' + lib.length + ' 条</span>'
+      + '<div class="kwhead"><b>' + window.t("关键词索引") + '</b>'
+      + '<span>' + tags.length + ' ' + window.t("个") + ' · ' + window.t("覆盖") + ' ' + TAGIDX.docs + ' ' + window.t("篇") + ' · ' + lib.length + ' ' + window.t("条") + '</span>'
       + (rest.length ? '<i class="kwx" id="kwMoreBtn">+ ' + rest.length + '</i>' : '')
       + '</div>'
       + '<div class="kwrow">' + top.map(kwChip).join("") + '</div>'
@@ -1514,7 +1514,7 @@
     Object.keys(cnt).sort(function(a, b){ return cnt[b] - cnt[a]; }).slice(0, 8).forEach(function(t){
       out.push('<span class="kw" data-tag="' + esc(t) + '">#' + esc(t) + ' <b style="color:#b0b5bd;font-weight:600">' + cnt[t] + '</b></span>');
     });
-    return out.length ? '<div class="rsec">关键词联想</div><div class="kwrow">' + out.join("") + '</div>' : "";
+    return out.length ? '<div class="rsec">' + window.t("关键词联想") + '</div><div class="kwrow">' + out.join("") + '</div>' : "";
   }
 
   function syncKwChips(){
@@ -1530,13 +1530,13 @@
         if (!more) return;
         var on = more.style.display !== "none";
         more.style.display = on ? "none" : "flex";
-        btn.textContent = on ? "+ " + more.children.length : "收起";
+        btn.textContent = on ? "+ " + more.children.length : window.t("收起");
       });
     }
   }
 
   function curSelChip(){
-    if (!curSel) { rcurQ.innerHTML = '在正文里选中一句话，或点一下某个段落'; return; }
+    if (!curSel) { rcurQ.innerHTML = window.t("在正文里选中一句话，或点一下某个段落"); return; }
     rcurQ.innerHTML = '「' + esc(curSel.text.length > 110 ? curSel.text.slice(0, 110) + "…" : curSel.text) + '」'
       + '<i>' + esc(paraOf(curSel.key)) + '</i>';
   }
@@ -1567,11 +1567,11 @@
 
     if (!q) html += kwIndexHTML();
     if (rScope !== "doc") {
-      html += '<div class="rsec">标注库<span class="c">' + lib.length + ' 条 · ' + Object.keys(docN).length + ' 篇 · ' + notes + ' 条批注</span></div>';
+      html += '<div class="rsec">' + window.t("标注库") + '<span class="c">' + lib.length + ' ' + window.t("条") + ' · ' + Object.keys(docN).length + ' ' + window.t("篇") + ' · ' + notes + ' ' + window.t("条批注") + '</span></div>';
       if (!items.length) {
-        html += '<div class="rempty">' + (q ? "没有匹配的标注。" : "库还是空的。") +
-          '<br>你在正文里划线、写批注，会自动汇进来；<br>其他文章的研读台用的是同一个库。' +
-          '<br><br><span style="font-size:10.5px">本篇 <b>' + anns.length + '</b> 条</span></div>';
+        html += '<div class="rempty">' + (q ? window.t("没有匹配的标注。") : window.t("库还是空的。")) +
+          '<br>' + window.t("你在正文里划线、写批注，会自动汇进来；") + '<br>' + window.t("其他文章的研读台用的是同一个库。") +
+          '<br><br><span style="font-size:10.5px">' + window.t("本篇") + ' <b>' + anns.length + '</b> ' + window.t("条") + '</span></div>';
       } else {
         html += groupRender(items);
       }
@@ -1580,7 +1580,7 @@
     if (rScope !== "ann") {
       html += '<div class="rsec">' + t("资料库") + '<span class="c">' + docs.length + ' ' + t("篇") + ' · ' + t("可搜标题") + '</span></div>';
       html += docs.length ? docs.map(docHTML).join("")
-        : '<div class="rempty" style="padding:14px 8px">索引里没有匹配的文档。<br>整库全文检索要在资料库里做。</div>';
+        : '<div class="rempty" style="padding:14px 8px">' + window.t("索引里没有匹配的文档。") + '<br>' + window.t("整库全文检索要在资料库里做。") + '</div>';
     }
 
     html += importHTML();
@@ -1590,7 +1590,7 @@
   }
 
   /* ---------------- compare ---------------- */
-  var STANCE_TXT = { cost: "在强调代价", gain: "在强调收益", flat: "在陈述机制" };
+  function stanceTxt(k){ return window.t({ cost: "在强调代价", gain: "在强调收益", flat: "在陈述机制" }[k] || ""); }
   function stanceOf(t){
     var c = score(t, COST), g = score(t, GAIN);
     return c > g ? "cost" : (g > c ? "gain" : "flat");
@@ -1604,36 +1604,36 @@
     var ka = keywords(aText, 5), kb = keywords(bText, 5);
     var shared = ka.filter(function(k){ return kb.indexOf(k) >= 0; });
     var sa = stanceOf(aText), sb = stanceOf(bText);
-    var rel = shared.length >= 3 ? "印证" : (shared.length >= 1 ? (sa !== sb ? "转向" : "补充") : "外部关联");
+    var rel = shared.length >= 3 ? window.t("印证") : (shared.length >= 1 ? (sa !== sb ? window.t("转向") : window.t("补充")) : window.t("外部关联"));
     var lines = [];
 
     if (shared.length) {
-      lines.push({ h: "共同的词", t: "两处都落在「" + shared.slice(0, 3).join("」「") + "」上——至少说明你在同一片区域停留过两次。" });
+      lines.push({ h: window.t("共同的词"), t: window.t("两处都落在「") + shared.slice(0, 3).join("」「") + window.t("」上——至少说明你在同一片区域停留过两次。") });
     } else {
-      lines.push({ h: "共同的词", t: "词面上几乎不重叠。这条对照的价值不在互相印证，而在检查：它们是同一问题的两个侧面，还是两件事。" });
+      lines.push({ h: window.t("共同的词"), t: window.t("词面上几乎不重叠。这条对照的价值不在互相印证，而在检查：它们是同一问题的两个侧面，还是两件事。") });
     }
     if (sa !== sb && sa !== "flat" && sb !== "flat") {
-      lines.push({ h: "落点", t: "旧的" + STANCE_TXT[sb] + "，现在这句" + STANCE_TXT[sa] + "。同一议题上，你的落点挪了位置。" });
+      lines.push({ h: window.t("立场"), t: window.t("旧的") + stanceTxt(sb) + window.t("，现在这句") + stanceTxt(sa) + window.t("。同一议题上，你的落点挪了位置。") });
     } else if (sa === "flat" && sb === "flat") {
-      lines.push({ h: "落点", t: "两处都没有明显的评价词，更像都在陈述事实。分歧大概不在褒贬上，而在「各自挑了哪个事实」。" });
+      lines.push({ h: window.t("立场"), t: window.t("两处都没有明显的评价词，更像都在陈述事实。分歧大概不在褒贬上，而在「各自挑了哪个事实」。") });
     } else if (sa === sb) {
-      lines.push({ h: "落点", t: "两处" + STANCE_TXT[sa] + "，方向一致——现在这句更像在给旧判断补证据。" });
+      lines.push({ h: window.t("立场"), t: window.t("两处") + stanceTxt(sa) + window.t("，方向一致——现在这句更像在给旧判断补证据。") });
     } else {
-      lines.push({ h: "落点", t: "一处" + STANCE_TXT[sa] + "、一处" + STANCE_TXT[sb] + "，构不成对立，更像是不同层次的话。" });
+      lines.push({ h: window.t("立场"), t: window.t("一处") + stanceTxt(sa) + window.t("、一处") + stanceTxt(sb) + window.t("，构不成对立，更像是不同层次的话。") });
     }
     var gap = Math.round((Date.now() - it.ts) / 86400000);
-    lines.push({ h: "时间", t: gap <= 0
-      ? "同一天的两处标记。短时间内的重复关注，通常意味着这里还没被真正想清楚。"
-      : "相隔 " + gap + " 天。跨时间的重复比同一天更值得看——它说明这个点一直在影响你。" });
+    lines.push({ h: window.t("时间"), t: gap <= 0
+      ? window.t("同一天的两处标记。短时间内的重复关注，通常意味着这里还没被真正想清楚。")
+      : window.t("相隔") + gap + window.t(" 天。跨时间的重复比同一天更值得看——它说明这个点一直在影响你。") });
 
-    var k0 = shared[0] || "这个点";
-    var qs = ["两处都出现「" + k0 + "」。如果它成立，会给你的判断加一条什么约束？"];
+    var k0 = shared[0] || window.t("这个点");
+    var qs = [window.t("两处都出现「") + k0 + window.t("」。如果它成立，会给你的判断加一条什么约束？")];
     if (sa !== sb && sa !== "flat" && sb !== "flat") {
-      qs.push("旧的那次你更看重" + (sb === "cost" ? "代价" : "收益") + "，现在反过来。是语境变了，还是评价标准变了？");
+      qs.push(window.t("旧的那次你更看重") + (sb === "cost" ? window.t("代价") : window.t("收益")) + window.t("，现在反过来。是语境变了，还是评价标准变了？"));
     } else {
-      qs.push("把这两句并排放，哪一句在时间上更早成立？另一句是加强，还是修正？");
+      qs.push(window.t("把这两句并排放，哪一句在时间上更早成立？另一句是加强，还是修正？"));
     }
-    qs.push("这条线还缺哪一环，才能从「注意到」变成「可以据以行动」？");
+    qs.push(window.t("这条线还缺哪一环，才能从「注意到」变成「可以据以行动」？"));
 
     return { shared: shared, sa: sa, sb: sb, rel: rel, lines: lines, qs: qs };
   }
@@ -1641,9 +1641,9 @@
   function cmpFig(d){
     var W = 520, H = 158;
     var nowL = wrap2(curSel.text, 21), oldL = wrap2(curItem.quote, 21);
-    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="现在这句与过去那条标注的对照">';
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + window.t("现在这句与过去那条标注的对照") + '">';
     s += '<rect x="2" y="6" width="336" height="58" rx="9" fill="#f4f7ff" stroke="#c7d0ff"/>';
-    s += '<text x="12" y="21" font-size="8" font-weight="700" fill="#3d5afe">现在 · ' + esc(paraOf(curSel.key)) + '</text>';
+    s += '<text x="12" y="21" font-size="8" font-weight="700" fill="#3d5afe">' + window.t("现在 · ") + esc(paraOf(curSel.key)) + '</text>';
     s += '<text x="12" y="38" font-size="8.5" fill="#2b3550">' + esc(nowL[0]) + '</text>';
     s += '<text x="12" y="53" font-size="8.5" fill="#2b3550">' + esc(nowL[1]) + '</text>';
     s += '<rect x="2" y="72" width="336" height="58" rx="9" fill="#f1f8f5" stroke="#bcd8d1"/>';
@@ -1653,13 +1653,13 @@
     s += '<line x1="338" y1="38" x2="350" y2="50" stroke="#a9b0bd" stroke-width="1.2"/>';
     s += '<line x1="338" y1="100" x2="350" y2="84" stroke="#a9b0bd" stroke-width="1.2"/>';
     s += '<rect x="350" y="6" width="168" height="124" rx="9" fill="#fffdf6" stroke="#e8d6ba"/>';
-    s += '<text x="360" y="22" font-size="8" font-weight="700" fill="#b4690e">比对</text>';
-    s += '<text x="360" y="42" font-size="8.5" fill="#4a4f57">关系：' + esc(d.rel) + '</text>';
-    s += '<text x="360" y="58" font-size="8.5" fill="#4a4f57">共同词 ' + d.shared.length + ' 个</text>';
-    s += '<text x="360" y="76" font-size="8" fill="#0e7c6b">现在 ' + esc(STANCE_TXT[d.sa]) + '</text>';
-    s += '<text x="360" y="92" font-size="8" fill="#8a5a10">那时 ' + esc(STANCE_TXT[d.sb]) + '</text>';
+    s += '<text x="360" y="22" font-size="8" font-weight="700" fill="#b4690e">' + window.t("比对") + '</text>';
+    s += '<text x="360" y="42" font-size="8.5" fill="#4a4f57">' + window.t("关系：") + esc(d.rel) + '</text>';
+    s += '<text x="360" y="58" font-size="8.5" fill="#4a4f57">' + window.t("共同词 ") + d.shared.length + ' ' + window.t("个") + '</text>';
+    s += '<text x="360" y="76" font-size="8" fill="#0e7c6b">' + window.t("现在") + ' ' + esc(stanceTxt(d.sa)) + '</text>';
+    s += '<text x="360" y="92" font-size="8" fill="#8a5a10">' + window.t("那时") + ' ' + esc(stanceTxt(d.sb)) + '</text>';
     s += '<line x1="360" y1="102" x2="508" y2="102" stroke="#e8d6ba" stroke-width="1" stroke-dasharray="3 3"/>';
-    s += '<text x="360" y="118" font-size="7.5" fill="#8a8f98">' + esc(d.shared.slice(0, 2).join(" / ") || "无重叠") + '</text>';
+    s += '<text x="360" y="118" font-size="7.5" fill="#8a8f98">' + esc(d.shared.slice(0, 2).join(" / ") || window.t("无重叠")) + '</text>';
     s += '</svg>';
     return s;
   }
@@ -1676,34 +1676,34 @@
     var it = curItem, a = curSel, d = analyze(a.text, it.quote, it);
     var rec = getCmpRec();
     var html = '<div class="cmp">'
-      + '<div class="cmphead"><span class="bk" id="cmpBack">← 回库</span><h4>对照</h4>'
-      + '<span class="tag">本地规则比对</span>'
-      + '<span class="lay"><b data-lay="row" class="' + (layMode === "row" ? "on" : "") + '">上下</b>'
-      + '<b data-lay="cols" class="' + (layMode === "cols" ? "on" : "") + '">左右</b></span></div>'
+      + '<div class="cmphead"><span class="bk" id="cmpBack">' + window.t("← 回库") + '</span><h4>' + window.t("对照") + '</h4>'
+      + '<span class="tag">' + window.t("本地规则比对") + '</span>'
+      + '<span class="lay"><b data-lay="row" class="' + (layMode === "row" ? "on" : "") + '">' + window.t("上下") + '</b>'
+      + '<b data-lay="cols" class="' + (layMode === "cols" ? "on" : "") + '">' + window.t("左右") + '</b></span></div>'
       + '<div class="cmpwrap ' + (layMode === "cols" ? "cols" : "") + '">'
-      + '<div class="cmpcol now"><div class="cl"><span class="d">现在</span>' + esc(paraOf(a.key)) + ' · 本文</div>'
+      + '<div class="cmpcol now"><div class="cl"><span class="d">' + window.t("现在") + '</span>' + esc(paraOf(a.key)) + ' · ' + window.t("本文") + '</div>'
       + '<blockquote>' + esc(a.text) + '</blockquote></div>'
-      + '<div class="cmpcol past"><div class="cl"><span class="d">那时</span>' + esc(fmtDate(it.ts)) + ' · ' + esc(it.docTitle) + ' ' + esc(it.para) + '</div>'
+      + '<div class="cmpcol past"><div class="cl"><span class="d">' + window.t("那时") + '</span>' + esc(fmtDate(it.ts)) + ' · ' + esc(it.docTitle) + ' ' + esc(it.para) + '</div>'
       + '<blockquote>' + esc(it.quote) + '</blockquote>'
-      + (it.note ? '<div class="nn"><b>我当时的批注</b>' + esc(it.note) + '</div>' : '')
+      + (it.note ? '<div class="nn"><b>' + window.t("我当时的批注") + '</b>' + esc(it.note) + '</div>' : '')
       + '</div></div>'
       + '<div class="figbox cmpfig">' + cmpFig(d)
-      + '<div class="cap">左边是两处原文，右边是规则算出来的关系。关系只是入口，判断还得你来下。</div></div>'
-      + '<div class="cmpana"><h5>比对结果 <span class="tag2">词面重叠 + 立场词 · 非大模型</span></h5>'
+      + '<div class="cap">' + window.t("左边是两处原文，右边是规则算出来的关系。关系只是入口，判断还得你来下。") + '</div></div>'
+      + '<div class="cmpana"><h5>' + window.t("比对结果") + ' <span class="tag2">' + window.t("词面重叠 + 立场词 · 非大模型") + '</span></h5>'
       + d.lines.map(function(l){ return '<div class="cline"><b>' + esc(l.h) + '</b><div>' + esc(l.t) + '</div></div>'; }).join("")
-      + '<div class="cmpq"><b>三个追问</b><ol>'
+      + '<div class="cmpq"><b>' + window.t("三个追问") + '</b><ol>'
       + d.qs.map(function(q){ return '<li>' + esc(q) + '</li>'; }).join("")
       + '</ol></div></div>'
-      + '<div class="cmpact"><span class="lb">就现在这句：</span>'
-      + '<button data-hl="1"><i class="sw" style="background:#ffe9a3"></i>高亮</button>'
-      + '<button data-hl="2"><i class="sw" style="background:#ffd3da"></i>重点</button>'
-      + '<button data-hl="3"><i class="sw" style="background:#c9e7ff"></i>疑问</button></div>'
-      + '<div class="cmpnote"><textarea id="cmpNote" placeholder="写一句批注，会连同这条出处（' + esc(it.docTitle) + ' ' + esc(it.para) + '）一起存进标注库"></textarea>'
-      + '<div class="row"><button id="cmpSaveNote" class="pri">存为标注 · 带出处</button></div></div>'
-      + '<div class="cmpai"><div class="h">AI 深析 <span>页面不能直接调模型，所以这一步交给你手上的 AI</span></div>'
-      + '<textarea id="cmpAI" placeholder="把 AI 的回复粘回这里，会存档到这条对照记录">' + esc(rec && rec.ai ? rec.ai : "") + '</textarea>'
-      + '<div class="row"><span class="h2">' + (rec && rec.ai ? "已有存档" : "还没有存过") + '</span>'
-      + '<button id="cmpCopy">复制提示词</button><button id="cmpAISave" class="pri">存 AI 结论</button></div></div>'
+      + '<div class="cmpact"><span class="lb">' + window.t("就现在这句：") + '</span>'
+      + '<button data-hl="1"><i class="sw" style="background:#ffe9a3"></i>' + window.t("高亮") + '</button>'
+      + '<button data-hl="2"><i class="sw" style="background:#ffd3da"></i>' + window.t("重点") + '</button>'
+      + '<button data-hl="3"><i class="sw" style="background:#c9e7ff"></i>' + window.t("疑问") + '</button></div>'
+      + '<div class="cmpnote"><textarea id="cmpNote" placeholder="' + window.t("写一句批注，会连同这条出处（") + esc(it.docTitle) + ' ' + esc(it.para) + window.t("）一起存进标注库") + '"></textarea>'
+      + '<div class="row"><button id="cmpSaveNote" class="pri">' + window.t("存为标注 · 带出处") + '</button></div></div>'
+      + '<div class="cmpai"><div class="h">' + window.t("AI 深析") + ' <span>' + window.t("页面不能直接调模型，所以这一步交给你手上的 AI") + '</span></div>'
+      + '<textarea id="cmpAI" placeholder="' + window.t("把 AI 的回复粘回这里，会存档到这条对照记录") + '">' + esc(rec && rec.ai ? rec.ai : "") + '</textarea>'
+      + '<div class="row"><span class="h2">' + (rec && rec.ai ? window.t("已有存档") : window.t("还没有存过")) + '</span>'
+      + '<button id="cmpCopy">' + window.t("复制提示词") + '</button><button id="cmpAISave" class="pri">' + window.t("存 AI 结论") + '</button></div></div>'
       + '</div>';
     rbody.style.display = "none";
     rcmp.style.display = "block";
@@ -1714,21 +1714,21 @@
 
   function buildPrompt(){
     var a = curSel, it = curItem, L = [];
-    L.push("我在读《" + DOC.title + "》，需要你做一次跨时间对照。");
+    L.push(window.t("我在读《") + DOC.title + window.t("》，需要你做一次跨时间对照。"));
     L.push("");
-    L.push("【现在这句】" + paraOf(a.key) + "（" + DOC.title + "）");
+    L.push(window.t("【现在这句】") + paraOf(a.key) + window.t("（") + DOC.title + window.t("）"));
     L.push("> " + a.text);
     L.push("");
-    L.push("【我以前划过的】" + fmtDate(it.ts) + "　《" + it.docTitle + "》" + it.para);
+    L.push(window.t("【我以前划过的】") + fmtDate(it.ts) + "　《" + it.docTitle + "》" + it.para);
     L.push("> " + it.quote);
-    if (it.note) L.push("我当时的批注：" + it.note);
+    if (it.note) L.push(window.t("我当时的批注：") + it.note);
     L.push("");
-    L.push("【请这样做】");
-    L.push("1. 一句话判断：这两处是互补、修正，还是互相矛盾；");
-    L.push("2. 指出支撑判断的具体词句，不要泛泛而谈；");
-    L.push("3. 给一个我能立刻检验的下一步（读哪一节、找哪个反例、算哪个数）；");
-    L.push("4. 指出一处我没看到的盲点；");
-    L.push("5. 中文，400 字内，不要复述原文。");
+    L.push(window.t("【请这样做】"));
+    L.push(window.t("1. 一句话判断：这两处是互补、修正，还是互相矛盾；"));
+    L.push(window.t("2. 指出支撑判断的具体词句，不要泛泛而谈；"));
+    L.push(window.t("3. 给一个我能立刻检验的下一步（读哪一节、找哪个反例、算哪个数）；"));
+    L.push(window.t("4. 指出一处我没看到的盲点；"));
+    L.push(window.t("5. 中文，400 字内，不要复述原文。"));
     return L.join("\n");
   }
 
@@ -1925,7 +1925,7 @@
     var name = ($("#impDoc").value || "").trim();
     var raw = ($("#impText").value || "").trim();
     if (!raw) { toast("还没有内容"); return; }
-    var docTitle = name || "导入的标注";
+    var docTitle = name || window.t("导入的标注");
     var docId = "imp-" + docTitle.replace(/\s/g, "").slice(0, 12);
     var rows = [];
     if (raw.charAt(0) === "[" || raw.charAt(0) === "{") {
@@ -1949,14 +1949,14 @@
     rows.forEach(function(r, i){
       lib.push({
         id: docId + ":imp" + Date.now() + "-" + i, doc: docId, docTitle: r.docTitle, docUrl: "",
-        docAuthor: "", docOrg: "导入", key: "", para: "导入", quote: r.quote, note: r.note,
+        docAuthor: "", docOrg: window.t("导入"), key: "", para: window.t("导入"), quote: r.quote, note: r.note,
         color: "1", ts: Date.now() - i * 1000, tags: keywords(r.quote + " " + r.note, 3)
       });
     });
     jsave(LIB_KEY, lib);
     $("#impText").value = ""; $("#impDoc").value = "";
     renderList();
-    toast("导入 " + rows.length + " 条");
+    toast(window.t("导入") + " " + rows.length + " " + window.t("条"));
   }
 
   /* ============================================================
@@ -2096,7 +2096,7 @@
     }
     if (isLocal) {
       var t = jload(WSTXT + id, null);
-      if (t && t.text) { openText(id, t.title, t.text, t.meta); toast("已打开「" + t.title + "」"); }
+      if (t && t.text) { openText(id, t.title, t.text, t.meta); toast(window.t("已打开「") + t.title + window.t("」")); }
       else toast("这篇正文没留下来，重新打开一次文件吧");
       return;
     }
@@ -2161,7 +2161,7 @@
     $$(".art").forEach(function(sec){
       var h2 = sec.querySelector("h2");
       var sn = h2 && h2.querySelector(".sn") ? h2.querySelector(".sn").textContent.trim() : "";
-      var ti = h2 ? h2.textContent.replace(sn, "").trim() : "正文";
+      var ti = h2 ? h2.textContent.replace(sn, "").trim() : window.t("正文");
       secInfo.push({ id: sec.id, num: sn, title: ti, el: sec, noHead: !h2 });
       if (!h2) return;                    // 无标题章节（文章开头）不进目录
       var a = document.createElement("a");
@@ -2185,7 +2185,7 @@
     });
     var tc = $("#tocCnt");
     var titled = secInfo.filter(function(s){ return !s.noHead; }).length;
-    if (tc) tc.textContent = pad2(titled) + " 节";
+    if (tc) tc.textContent = pad2(titled) + " " + window.t("节");
   }
 
   /* ---------------- 渲染一篇文档 ---------------- */
@@ -2220,9 +2220,9 @@
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
     var titled = secs.filter(function(s){ return s.title; }).length;
     var secCnt = titled > 0 ? titled : (secs.length || 1);
-    curDoc = { id: id, title: title || "未命名文档", local: true,
+    curDoc = { id: id, title: title || window.t("未命名文档"), local: true,
       url: url || "",
-      sub: (meta ? meta + "　" : "") + secCnt + " 节　｜　约 " + words + " 字" };
+      sub: (meta ? window.t(meta) + "　" : "") + secCnt + " " + window.t("节") + "　｜　" + window.t("约") + " " + words + " " + window.t("字") };
     applyTitleOverride();
 
     var html = '<div class="doc-head"><div class="kick" data-i18n="本地文档 · 可划线批注">' + window.t("本地文档 · 可划线批注") + '</div>'
@@ -2471,10 +2471,10 @@
       secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
       if (!words) { toast("这个文件里没读到正文"); return; }
       var id = "local-" + Date.now().toString(36);
-      var meta = "本地文件 · " + f.name;
+      var meta = window.t("本地文件 · ") + f.name;
       saveLocal(id, name, raw);
       openText(id, name, raw, meta);
-      toast("已打开 " + name + "（" + secs.length + " 节）");
+      toast(window.t("已打开") + name + window.t("（") + secs.length + " " + window.t("节") + window.t("）"));
     };
     fr.readAsText(f);
   });
@@ -2500,9 +2500,9 @@
     if (!body) { toast("把正文或链接粘进来就能开始"); return; }
     if (isOnlyLink(body)) {
       var link = linkOf(body);
-      var txt = "用研读台读这篇文章" + (t ? "《" + t + "》" : "") + "：" + link + "\n"
-        + "请生成三栏研读台页面：左目录 / 中原文全文 / 右你的逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。\n"
-        + "生成后把页面导入资料库。";
+      var txt = window.t("用研读台读这篇文章") + (t ? "《" + t + "》" : "") + "：" + link + "\n"
+        + window.t("请生成三栏研读台页面：左目录 / 中原文全文 / 右你的逐段分析与图示；支持划线批注、回查历史标注；读完后把标注汇总成图文摘要。") + "\n"
+        + window.t("生成后把页面导入资料库。");
       copyText(txt, null);
       $("#linkZone").style.display = "none";
       $("#doneZone").style.display = "block";
@@ -2510,7 +2510,7 @@
       return;
     }
     var id = "local-" + Date.now().toString(36);
-    var name = t || ("未命名 · " + fmtDate(Date.now()));
+    var name = t || (window.t("未命名 · ") + fmtDate(Date.now()));
     saveLocal(id, name, body);
     $("#newTitle").value = ""; $("#newText").value = "";
     syncNewMode();
@@ -2638,18 +2638,31 @@
       + '<div class="ah">' + window.t("AI 分析中…") + '</div>'
       + '<div class="ab"><p>' + window.t("正在调用") + ' ' + esc(prov.name) + ' / ' + esc(model) + ' ' + window.t("，请稍候") + '</p></div></div></div>';
 
-    var sys = "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请做「逐段深度分析」，严格按下面的 Markdown 格式返回：\n"
-      + "## 全文主旨\n"
-      + "用 1-2 句概括全文最核心的观点。\n\n"
-      + "然后每个章节都用这个结构：\n"
-      + "## <章节名>\n"
-      + "**核心观点**：这一章在讲什么、作者的立场与判断。\n"
-      + "**关键细节**：\n"
-      + "- 要点一\n"
-      + "- 要点二\n"
-      + "**重点提示**：读者最该注意、最容易忽略、或最有启发性的一点。\n"
-      + "**图示**：若本章确有流程/层次/对比/因果，用箭头链写，例如「A → B → C」；没有就跳过这一行。\n\n"
-      + "要求：精炼、口语化但不空话；只基于原文不编造；每个章节都要有「核心观点」和「重点提示」；标签用加粗的「**核心观点**」「**关键细节**」「**重点提示**」「**图示**」这样的形式。";
+    var sys = window.__LANG__ === "en"
+      ? "You are a deep-reading assistant. The user will give you a full article (sections marked with ##). Produce a \"paragraph-by-paragraph deep analysis\" strictly in this Markdown format:\n"
+        + "## Main idea\n"
+        + "Summarize the article's core point in 1-2 sentences.\n\n"
+        + "Then use this structure for every section:\n"
+        + "## <section name>\n"
+        + "**Key insight**: what this section says, and the author's stance and judgment.\n"
+        + "**Key details**:\n"
+        + "- point one\n"
+        + "- point two\n"
+        + "**Important note**: the one thing readers should most notice, most easily miss, or find most inspiring.\n"
+        + "**Diagram**: if this section truly has a flow / layers / contrast / cause, write it as an arrow chain like \"A → B → C\"; otherwise skip this line.\n\n"
+        + "Requirements: concise and conversational but not empty; only based on the source, never fabricate; every section must have \"Key insight\" and \"Important note\"; use bold labels like \"**Key insight**\" \"**Key details**\" \"**Important note**\" \"**Diagram**\"."
+      : "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请做「逐段深度分析」，严格按下面的 Markdown 格式返回：\n"
+        + "## 全文主旨\n"
+        + "用 1-2 句概括全文最核心的观点。\n\n"
+        + "然后每个章节都用这个结构：\n"
+        + "## <章节名>\n"
+        + "**核心观点**：这一章在讲什么、作者的立场与判断。\n"
+        + "**关键细节**：\n"
+        + "- 要点一\n"
+        + "- 要点二\n"
+        + "**重点提示**：读者最该注意、最容易忽略、或最有启发性的一点。\n"
+        + "**图示**：若本章确有流程/层次/对比/因果，用箭头链写，例如「A → B → C」；没有就跳过这一行。\n\n"
+        + "要求：精炼、口语化但不空话；只基于原文不编造；每个章节都要有「核心观点」和「重点提示」；标签用加粗的「**核心观点**」「**关键细节**」「**重点提示**」「**图示**」这样的形式。";
 
     fetch(prov.base + "/chat/completions", {
       method: "POST",
@@ -2658,7 +2671,7 @@
         model: model,
         messages: [
           { role: "system", content: sys },
-          { role: "user", content: "文章标题：《" + title + "》\n\n" + text.slice(0, 60000) }
+          { role: "user", content: window.t("文章标题：《") + title + window.t("》") + "\n\n" + text.slice(0, 60000) }
         ],
         stream: false,
         temperature: 0.4
@@ -2672,16 +2685,16 @@
             var m = j && j.error && j.error.message;
             if (m) msg += "：" + m;
           } catch (e2) { msg += "：" + t.slice(0, 140); }
-          if (r.status === 401) msg += "｜提示：这个 API Key 无效，请到平台控制台检查或重新生成";
-          else if (r.status === 402) msg += "｜提示：账户余额可能不足，请充值后再试";
-          else if (r.status === 429) msg += "｜提示：请求太频繁或额度超限，稍后再试";
+          if (r.status === 401) msg += window.t("｜提示：这个 API Key 无效，请到平台控制台检查或重新生成");
+          else if (r.status === 402) msg += window.t("｜提示：账户余额可能不足，请充值后再试");
+          else if (r.status === 429) msg += window.t("｜提示：请求太频繁或额度超限，稍后再试");
           throw new Error(msg);
         });
       }
       return r.json();
     }).then(function(j){
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
-      if (!content) throw new Error("模型返回为空");
+      if (!content) throw new Error(window.t("模型返回为空"));
       renderAiResult(content);
     }).catch(function(e){
       cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
@@ -2711,7 +2724,7 @@
   function mdRich(md){
     var lines = String(md).split("\n");
     var html = "", i = 0;
-    var TAG = [["核心观点", "core"], ["关键细节", "detail"], ["重点提示", "key"], ["图示", "flow"], ["值得注意", "key"], ["结论", "core"], ["注意", "key"]];
+    var TAG = [[window.t("核心观点"), "core"], [window.t("关键细节"), "detail"], [window.t("重点提示"), "key"], [window.t("图示"), "flow"], [window.t("值得注意"), "key"], [window.t("结论"), "core"], [window.t("注意"), "key"]];
     function tagOf(t){
       for (var k = 0; k < TAG.length; k++) if (t.indexOf(TAG[k][0]) === 0) return TAG[k];
       return null;
@@ -2850,22 +2863,22 @@
   function toMarkdown(){
     var d = grab(), out = [];
     out.push("# " + d.title, "");
-    out.push("> " + d.meta + "　｜　" + d.secs.length + " 节　｜　" + d.words + " 字　｜　" + d.anns.length + " 条标注（批注 " + d.anns.filter(function(a){ return a.note; }).length + " 条）", "");
+    out.push("> " + d.meta + "　｜　" + d.secs.length + " " + window.t("节") + "　｜　" + d.words + " " + window.t("字") + "　｜　" + d.anns.length + " " + window.t("条标注") + "（" + window.t("批注") + " " + d.anns.filter(function(a){ return a.note; }).length + " " + window.t("条") + "）", "");
     d.secs.forEach(function(s){
       out.push("## " + s.num + " " + s.title, "");
       s.paras.forEach(function(p){ out.push(p.text, ""); });
       var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
       if (list.length) {
-        out.push("**我在这一节的标注**", "");
+        out.push("**" + window.t("我在这一节的标注") + "**", "");
         list.forEach(function(a){
-          out.push("- `" + TAGN[a.color] + "` 「" + a.text + "」");
-          if (a.note) out.push("  - 批注：" + a.note);
-          if (a.ref) out.push("  - 对照：" + a.ref.docTitle + " " + (a.ref.para || ""));
+          out.push("- `" + window.t(TAGN[a.color] || "高亮") + "` 「" + a.text + "」");
+          if (a.note) out.push("  - " + window.t("批注") + "：" + a.note);
+          if (a.ref) out.push("  - " + window.t("对照：") + a.ref.docTitle + " " + (a.ref.para || ""));
         });
         out.push("");
       }
     });
-    out.push("---", "", "_由「Super-agent 研读台」导出 · " + fmtDate(Date.now()) + "_");
+    out.push("---", "", "_" + window.t("由「Super-agent 研读台」导出") + " · " + fmtDate(Date.now()) + "_");
     return out.join("\n");
   }
 
@@ -2880,14 +2893,14 @@
   }
 
   function toCsv(){
-    var d = grab(), rows = [["序号", "章节", "段号", "类型", "原句", "我的批注", "关联文档", "时间"]];
+    var d = grab(), rows = [[window.t("序号"), window.t("章节"), window.t("段号"), window.t("类型"), window.t("原句"), window.t("我的批注"), window.t("关联文档"), window.t("时间")]];
     d.anns.forEach(function(a, i){
       var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
       rows.push([
         String(i + 1),
         si ? (si.num + " " + si.title) : String(a.sec || ""),
         paraOf(a.key),
-        TAGN[a.color] || "高亮",
+        window.t(TAGN[a.color] || "高亮"),
         a.text || "",
         a.note || "",
         a.ref ? (a.ref.docTitle + " " + (a.ref.para || "")) : "",
@@ -2981,19 +2994,19 @@
     var d = grab();
     var body = [];
     body.push(wP(d.title, "Title"));
-    body.push(wP(d.meta + "　｜　" + d.secs.length + " 节　｜　约 " + d.words + " 字　｜　" + d.anns.length + " 条标注", "Normal", { color: "666666", size: 20 }));
-    body.push(wP("导出于 " + fmtDate(Date.now()) + "　·　由「Super-agent 研读台」生成", "Normal", { color: "999999", size: 18 }));
+    body.push(wP(d.meta + "　｜　" + d.secs.length + " " + window.t("节") + "　｜　" + window.t("约") + " " + d.words + " " + window.t("字") + "　｜　" + d.anns.length + " " + window.t("条标注"), "Normal", { color: "666666", size: 20 }));
+    body.push(wP(window.t("导出于 ") + fmtDate(Date.now()) + window.t("　·　由「Super-agent 研读台」生成"), "Normal", { color: "999999", size: 18 }));
 
     d.secs.forEach(function(s){
       body.push(wP(s.num + "　" + s.title, "Heading1"));
       s.paras.forEach(function(p){ body.push(wP(p.text)); });
       var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
       if (list.length) {
-        body.push(wP("我在这一节的标注（" + list.length + "）", "Heading2"));
+        body.push(wP(window.t("我在这一节的标注（") + list.length + window.t("）"), "Heading2"));
         list.forEach(function(a){
-          body.push(wP("[" + (TAGN[a.color] || "高亮") + "] 「" + a.text + "」", "Quote"));
-          if (a.note) body.push(wP("批注：" + a.note, "Normal", { italic: true, color: "444444" }));
-          if (a.ref) body.push(wP("对照：" + a.ref.docTitle + " " + (a.ref.para || ""), "Normal", { size: 18, color: "888888" }));
+          body.push(wP("[" + window.t(TAGN[a.color] || "高亮") + "] 「" + a.text + "」", "Quote"));
+          if (a.note) body.push(wP(window.t("批注") + "：" + a.note, "Normal", { italic: true, color: "444444" }));
+          if (a.ref) body.push(wP(window.t("对照：") + a.ref.docTitle + " " + (a.ref.para || ""), "Normal", { size: 18, color: "888888" }));
         });
       }
     });
@@ -3057,17 +3070,17 @@
   }
   function toXlsx(){
     var d = grab();
-    var head = ["序号", "章节", "段号", "类型", "原句", "我的批注", "关联文档", "时间"];
+    var head = [window.t("序号"), window.t("章节"), window.t("段号"), window.t("类型"), window.t("原句"), window.t("我的批注"), window.t("关联文档"), window.t("时间")];
     var rows = [head];
     if (d.anns.length) {
       d.anns.forEach(function(a, i){
         var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
         rows.push([String(i + 1), si ? si.num + " " + si.title : String(a.sec || ""), paraOf(a.key),
-          TAGN[a.color] || "高亮", a.text || "", a.note || "",
+          window.t(TAGN[a.color] || "高亮"), a.text || "", a.note || "",
           a.ref ? a.ref.docTitle + " " + (a.ref.para || "") : "", fmtDate(a.ts)]);
       });
     } else {
-      d.secs.forEach(function(s, i){ rows.push([String(i + 1), s.num + " " + s.title, "", "章节", s.paras.length + " 段", "", "", ""]); });
+      d.secs.forEach(function(s, i){ rows.push([String(i + 1), s.num + " " + s.title, "", window.t("章节"), s.paras.length + " " + window.t("段"), "", "", ""]); });
     }
 
     var widths = [6, 26, 8, 8, 62, 42, 26, 18];
@@ -3088,7 +3101,7 @@
 
     var wb = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-      + '<sheets><sheet name="标注" sheetId="1" r:id="rId1"/></sheets></workbook>';
+      + '<sheets><sheet name="' + window.t("标注") + '" sheetId="1" r:id="rId1"/></sheets></workbook>';
     var wbrels = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       + '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
       + '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
@@ -3131,13 +3144,13 @@
       secTopics = mind.map.map(function(item){
         var kids = item.kids.map(function(k){
           var rel = relName(k.rel);
-          return topic((k.ann.text || "").slice(0, 40), "〔" + rel + "〕 高亮 · " + paraOf(k.ann.key) + (k.ann.note ? "\n批注：" + k.ann.note : ""), null);
+          return topic((k.ann.text || "").slice(0, 40), "〔" + rel + "〕 " + window.t("高亮") + " · " + paraOf(k.ann.key) + (k.ann.note ? "\n" + window.t("批注") + "：" + k.ann.note : ""), null);
         });
-        return topic("★ " + (item.topic.text || "").slice(0, 40), "主题 · " + paraOf(item.topic.key), kids);
+        return topic("★ " + (item.topic.text || "").slice(0, 40), window.t("主题") + " · " + paraOf(item.topic.key), kids);
       });
       if (mind.orphans.length) {
-        secTopics.push(topic("未归类高亮", null, mind.orphans.map(function(h){
-          return topic((h.ann.text || "").slice(0, 40), "〔" + relName(h.rel) + "〕 高亮 · " + paraOf(h.ann.key), null);
+        secTopics.push(topic(window.t("未归类高亮"), null, mind.orphans.map(function(h){
+          return topic((h.ann.text || "").slice(0, 40), "〔" + relName(h.rel) + "〕 " + window.t("高亮") + " · " + paraOf(h.ann.key), null);
         })));
       }
     } else {
@@ -3145,7 +3158,7 @@
       secTopics = d.secs.map(function(s){
         var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
         var kids = list.map(function(a){
-          var note = (TAGN[a.color] || "高亮") + "　" + paraOf(a.key) + (a.note ? "\n批注：" + a.note : "");
+          var note = window.t(TAGN[a.color] || "高亮") + "　" + paraOf(a.key) + (a.note ? "\n" + window.t("批注") + "：" + a.note : "");
           return topic((a.text || "").slice(0, 40), note, null);
         });
         return topic(s.num + " " + s.title, null, kids);
@@ -3158,10 +3171,10 @@
       children: { attached: secTopics }
     };
     var content = [{
-      id: "sheet1", "class": "sheet", title: "标注导图",
+      id: "sheet1", "class": "sheet", title: window.t("标注导图"),
       rootTopic: root, topicPositioning: "fixed", theme: { id: "colorful" }
     }];
-    var meta = { creator: { name: "Super-agent 研读台", version: "1.0" }, activeSheetId: "sheet1", layoutEngineVersion: "2" };
+    var meta = { creator: { name: "Super-agent " + window.t("研读台"), version: "1.0" }, activeSheetId: "sheet1", layoutEngineVersion: "2" };
     var manifest = { "file-entries": { "content.json": {}, "metadata.json": {} } };
 
     return zipBlob([
@@ -3206,10 +3219,10 @@
 
     /* 统计 */
     var stats = [
-      [String(d.secs.length), "章"],
-      [String(d.anns.length), "标注"],
-      [String(d.anns.filter(function(a){ return a.note; }).length), "批注"],
-      [d.words > 999 ? (Math.round(d.words / 1000) + "k") : String(d.words), "字"]
+      [String(d.secs.length), window.t("章")],
+      [String(d.anns.length), window.t("标注")],
+      [String(d.anns.filter(function(a){ return a.note; }).length), window.t("批注")],
+      [d.words > 999 ? (Math.round(d.words / 1000) + "k") : String(d.words), window.t("字")]
     ];
     var bw = (maxW - 3 * 12) / 4, bx = pad, by = y;
     stats.forEach(function(s, i){
@@ -3227,7 +3240,7 @@
     y = by + 66 + 30;
 
     /* 分布 */
-    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText("标注分布 · 在哪些节停下来过", pad, y); }
+    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText(window.t("标注分布 · 在哪些节停下来过"), pad, y); }
     y += 20;
     var withAnn = d.secs.filter(function(s){ return d.anns.some(function(a){ return String(a.key).split("-")[0] === s.id; }); });
     var maxC = 1;
@@ -3247,11 +3260,11 @@
     y += 14;
 
     /* 重点引文 */
-    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText("我划过的重点", pad, y); }
+    if (!dry) { ctx.fillStyle = "#8b9099"; ctx.font = "700 12px " + FONT; ctx.fillText(window.t("我划过的重点"), pad, y); }
     y += 18;
     var picks = d.anns.slice(0, 7);
     if (!picks.length) {
-      T("还没有标注。先读，再划。", "400 14px " + FONT, "#8b9099", 24);
+      T(window.t("还没有标注。先读，再划。"), "400 14px " + FONT, "#8b9099", 24);
     }
     picks.forEach(function(a){
       var col = a.color === "2" ? "#e0526b" : (a.color === "3" ? "#2f7fd4" : "#c99a1a");
@@ -3265,7 +3278,7 @@
       y += lines.length * 24;
       if (a.note) {
         ctx.font = "400 13px " + FONT;
-        var nl = wrapLines(ctx, "批注：" + a.note, maxW - 26);
+        var nl = wrapLines(ctx, window.t("批注") + "：" + a.note, maxW - 26);
         if (!dry) { ctx.fillStyle = "#6b7078"; nl.forEach(function(l, i){ ctx.fillText(l, pad + 20, y + 4 + i * 21); }); }
         y += nl.length * 21;
       }
@@ -3276,7 +3289,7 @@
     if (!dry) {
       ctx.fillStyle = "#d8d2c5"; ctx.fillRect(pad, y, maxW, 1);
       ctx.fillStyle = "#8b9099"; ctx.font = "400 12px " + FONT;
-      ctx.fillText("Super-agent 研读台 · 由我的标注自动生成 · " + fmtDate(Date.now()), pad, y + 24);
+      ctx.fillText("Super-agent " + window.t("研读台") + " · " + window.t("由我的标注自动生成") + " · " + fmtDate(Date.now()), pad, y + 24);
     }
     return y + 46;
   }
@@ -3302,7 +3315,7 @@
     drawPng(ctx, W, d, false);
     cv.toBlob(function(b){
       if (!b) { toast("这张图没画出来，换 PDF 试试"); return; }
-      saveBlob(safeName(d.title) + "-阅读卡片.png", b);
+      saveBlob(safeName(d.title) + "-" + window.t("阅读卡片") + ".png", b);
       toast("已导出 PNG");
     }, "image/png");
   }
@@ -3314,15 +3327,15 @@
     if (old) old.remove();
     var box = document.createElement("div");
     box.id = "printAnn";
-    var html = "<h2>我的标注（" + d.anns.length + " 条）</h2>";
-    if (!d.anns.length) html += '<div class="pa">还没有标注。</div>';
+    var html = "<h2>" + window.t("我的标注（") + d.anns.length + " " + window.t("条") + window.t("）") + "</h2>";
+    if (!d.anns.length) html += '<div class="pa">' + window.t("还没有标注。") + '</div>';
     d.anns.forEach(function(a, i){
       var si = secInfo.filter(function(s){ return s.id === String(a.key).split("-")[0]; })[0];
-      html += '<div class="pa"><b>' + (i + 1) + ". " + (TAGN[a.color] || "高亮") + "　"
+      html += '<div class="pa"><b>' + (i + 1) + ". " + window.t(TAGN[a.color] || "高亮") + "　"
         + (si ? si.num + " " + si.title + " " : "") + paraOf(a.key) + "</b><br>"
         + "「" + esc(a.text || "") + "」"
-        + (a.note ? "<br>批注：" + esc(a.note) : "")
-        + (a.ref ? "<br>对照：" + esc(a.ref.docTitle + " " + (a.ref.para || "")) : "")
+        + (a.note ? "<br>" + window.t("批注") + "：" + esc(a.note) : "")
+        + (a.ref ? "<br>" + window.t("对照：") + esc(a.ref.docTitle + " " + (a.ref.para || "")) : "")
         + "</div>";
     });
     box.innerHTML = html;
@@ -3433,21 +3446,21 @@
         if (!inbox.length){ box.style.display = "none"; return; }
         box.style.display = "block";
         var head = document.createElement("div"); head.className = "capthead";
-        var b = document.createElement("b"); b.textContent = "网页采集";
-        var n = document.createElement("span"); n.textContent = inbox.length + " 条";
-        var clr = document.createElement("button"); clr.textContent = "清空";
+        var b = document.createElement("b"); b.textContent = window.t("网页采集");
+        var n = document.createElement("span"); n.textContent = inbox.length + " " + window.t("条");
+        var clr = document.createElement("button"); clr.textContent = window.t("清空");
         head.appendChild(b); head.appendChild(n); head.appendChild(clr);
         box.appendChild(head);
         clr.addEventListener("click", function(){ chrome.storage.local.set({ inbox: [] }, render); });
         inbox.slice().reverse().forEach(function(it){
           var row = document.createElement("div"); row.className = "captrow";
-          var t = document.createElement("b"); t.textContent = (it.title || "未命名网页").slice(0, 30);
+          var t = document.createElement("b"); t.textContent = (it.title || window.t("未命名网页")).slice(0, 30);
           var s = document.createElement("span"); s.textContent = (it.text || "").replace(/\s+/g, " ").slice(0, 48);
           row.appendChild(t); row.appendChild(s);
-          row.title = "点击导入为研读文档";
+          row.title = window.t("点击导入为研读文档");
           row.addEventListener("click", function(){
-            var md = (it.title ? "# " + it.title + "\n\n" : "") + "> 采集自：" + (it.url || "网页") + "\n\n" + it.text;
-            openText("cap-" + it.ts, it.title || "网页采集", md, "网页采集");
+            var md = (it.title ? "# " + it.title + "\n\n" : "") + "> " + window.t("采集自：") + (it.url || window.t("网页")) + "\n\n" + it.text;
+            openText("cap-" + it.ts, it.title || window.t("网页采集"), md, window.t("网页采集"));
             chrome.storage.local.get({ inbox: [] }, function(r2){
               var a2 = Array.isArray(r2.inbox) ? r2.inbox : [];
               a2 = a2.filter(function(x){ return x.ts !== it.ts; });
@@ -3471,8 +3484,8 @@
       var a = r.pendingArticle;
       if (a && a.text && a.text.replace(/\s+/g, "").length > 20) {
         chrome.storage.local.set({ pendingArticle: null });
-        var title = a.title || "网页文章";
-        openText("web-" + Date.now().toString(36), title, a.text, "网页带入", a.url || "", a.byline || "");
+        var title = a.title || window.t("网页文章");
+        openText("web-" + Date.now().toString(36), title, a.text, window.t("网页带入"), a.url || "", a.byline || "");
         toast("已带入当前文章，划线就能批注");
       }
     });

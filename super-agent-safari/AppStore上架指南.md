@@ -6,35 +6,38 @@
 
 ## 一、App 基本信息（已配置到工程，无需修改）
 
-| 项目 | 值 |
-|---|---|
-| App 名称 | 伴读 |
-| Bundle ID | `com.bandu.reader` |
-| 扩展 Bundle ID | `com.bandu.reader.Extension` |
-| 签名 Team ID | `A373B54535`（Apple Development） |
-| 主分类 | 生产力 / 效率（public.app-category.productivity） |
-| 版权 | © 2026 伴读 |
-| 版本号 | 1.0.0（MARKETING_VERSION 1.0 / BUILD 1） |
-| 最低系统 | macOS 13.0 |
-| App 图标 | 已生成「书 + AI 星光」图形化图标，全套尺寸 + 1024px 无透明 |
+| 项目           | 值                                          |
+| ------------ | ------------------------------------------ |
+| App 名称       | 伴读                                         |
+| Bundle ID    | `com.bandu.reader`                         |
+| 扩展 Bundle ID | `com.bandu.reader.Extension`               |
+| 签名 Team ID   | `A373B54535`（Apple Development）            |
+| 主分类          | 生产力 / 效率（public.app-category.productivity） |
+| 版权           | © 2026 伴读                                  |
+| 版本号          | 1.0.0（MARKETING_VERSION 1.0 / BUILD 1）     |
+| 最低系统         | macOS 13.0                                 |
+| App 图标       | 已生成「书 + AI 星光」图形化图标，全套尺寸 + 1024px 无透明      |
 
 ---
 
 ## 二、App Store Connect 元数据（直接复制填写）
 
 ### 名称（Name）
+
 ```
 伴读
 ```
 
 ### 副标题（Subtitle，≤30 字）
+
 ```
 边读边标注的深度研读台
 ```
 
 ### 描述（Description）
+
 ```
-伴读是一款把网页文章变成「研读工作台」的浏览器扩展。打开任意文章一键抓取正文，自动生成目录与章节；右侧 AI 逐段解读，帮你真正读懂、读透。
+伴读是一款把网页文章迁移到「AI辅助阅读工作台」的浏览器扩展。打开任意文章一键抓取正文，自动生成目录与章节；右侧 AI 逐段解读，帮你真正读懂、读透。
 
 · 三栏研读：左侧目录、中间原文、右侧分析，边读边对照
 · 划线批注：选中文字即可高亮、提炼主题、取词翻译，标注自动汇总
@@ -46,6 +49,7 @@
 ```
 
 ### 关键词（Keywords，逗号分隔，≤100 字符）
+
 ```
 研读,标注,批注,划词,笔记,脑图,阅读,AI,导出,思维导图,study,highlight,reader,mindmap
 ```
@@ -53,6 +57,7 @@
 ### 支持网址（Support URL，可选，可先留空或填 GitHub 仓库地址）
 
 ### 隐私政策网址（Privacy Policy URL，必填）
+
 先按「第四节」发布隐私政策，再把得到的 URL 填到这里（例如 `https://你的用户名.github.io/bandu/privacy.html`）。
 
 ---
@@ -85,7 +90,7 @@
 
 **五、联系我们**
 
-如对本隐私政策有任何疑问，请联系：xiaomage409@126.com
+如对本隐私政策有任何疑问，请联系：<xiaomage409@126.com>
 
 ---
 
@@ -154,7 +159,7 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 
 ## 六、App Store Connect 提交流程
 
-1. 登录 https://appstoreconnect.apple.com ；
+1. 登录 <https://appstoreconnect.apple.com> ；
 2. **我的 App → ＋ → 新建 App**：
    - 平台：macOS；
    - 名称：伴读；

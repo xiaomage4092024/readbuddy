@@ -1200,13 +1200,13 @@
       <span class="x" data-close="exportModal">×</span>
     </div>
     <div class="mbody">
-      <div class="mgrp">整套文档 · 原文 + 我的标注</div>
+      <div class="mgrp" data-i18n="整套文档 · 原文 + 我的标注">整套文档 · 原文 + 我的标注</div>
       <div class="mgrid" id="expDoc"></div>
-      <div class="mgrp">只要标注 · 便于二次加工</div>
+      <div class="mgrp" data-i18n="只要标注 · 便于二次加工">只要标注 · 便于二次加工</div>
       <div class="mgrid" id="expAnn"></div>
       <div class="fnote">
-        <b>几点说明</b>：Word / Excel / XMind 都是本机现算真文件（zip 包在浏览器里拼），不经过服务器；PDF 走浏览器打印，在打印对话框里选「存储为 PDF」即可，页边距建议「默认」；PNG 是一张阅读卡片（标题 + 统计 + 你划过的重点），适合贴到笔记里。
-        打开本地文件后，导出取的是<b>当前这篇</b>的内容，不会串。
+        <b data-i18n="几点说明">几点说明</b>：Word / Excel / XMind 都是本机现算真文件（zip 包在浏览器里拼），不经过服务器；PDF 走浏览器打印，在打印对话框里选「存储为 PDF」即可，页边距建议「默认」；PNG 是一张阅读卡片（标题 + 统计 + 你划过的重点），适合贴到笔记里。
+        打开本地文件后，导出取的是<b data-i18n="当前这篇">当前这篇</b>的内容，不会串。
       </div>
     </div>
   </div>
@@ -1215,14 +1215,14 @@
 <div class="modal" id="newModal">
   <div class="mbox" style="width:min(640px,100%)">
     <div class="mhead">
-      <h3>新建研读台</h3>
-      <p>粘正文立即开读，放链接我来生成</p>
+      <h3 data-i18n="新建研读台">新建研读台</h3>
+      <p data-i18n="粘正文立即开读，放链接我来生成">粘正文立即开读，放链接我来生成</p>
       <span class="x" data-close="newModal">×</span>
     </div>
     <div class="mbody">
-      <div class="nlabel">标题（可选）</div>
+      <div class="nlabel" data-i18n="标题（可选）">标题（可选）</div>
       <input class="ninput" id="newTitle" placeholder="例如：Attention Is All You Need">
-      <div class="nlabel">正文，或一个链接</div>
+      <div class="nlabel" data-i18n="正文，或一个链接">正文，或一个链接</div>
       <textarea class="ntext" id="newText" placeholder="粘贴文章全文 → 立即能划线、批注、回查、导出。&#10;&#10;或者只放一个链接 → 我帮你生成带 AI 逐段分析的精读台。"></textarea>
 
       <div class="linkzone" id="linkZone">
@@ -1234,8 +1234,8 @@
       </div>
 
       <div class="nrow">
-        <button class="btn pri" id="newGo">开始读</button>
-        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">纯本地 · 不上传</span>
+        <button class="btn pri" id="newGo" data-i18n="开始读">开始读</button>
+        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto" data-i18n="纯本地 · 不上传">纯本地 · 不上传</span>
       </div>
       <div class="fnote" style="margin-top:12px">
         以 <b># / ## / ###</b> 开头的行会变成章节（进左侧目录），其余非空行按段落切。
@@ -1249,27 +1249,27 @@
 <div class="modal" id="aiModal">
   <div class="mbox" style="width:min(540px,100%)">
     <div class="mhead">
-      <h3>AI 分析设置</h3>
-      <p>选模型 + 选登录方式，之后可随时从这里修改</p>
+      <h3 data-i18n="AI 分析设置">AI 分析设置</h3>
+      <p data-i18n="选模型 + 选登录方式，之后可随时从这里修改">选模型 + 选登录方式，之后可随时从这里修改</p>
       <span class="x" data-close="aiModal">×</span>
     </div>
     <div class="mbody">
-      <div class="nlabel">模型提供商</div>
+      <div class="nlabel" data-i18n="模型提供商">模型提供商</div>
       <div class="aiprov" id="aiProv"></div>
-      <div class="nlabel">模型名（下拉可选，也可手输）</div>
-      <input class="ninput" id="aiModel" placeholder="点击选择或输入模型名" autocomplete="off" list="aiModelList">
+      <div class="nlabel" data-i18n="模型名（下拉可选，也可手输）">模型名（下拉可选，也可手输）</div>
+      <input class="ninput" id="aiModel" data-i18n-ph="点击选择或输入模型名" placeholder="点击选择或输入模型名" autocomplete="off" list="aiModelList">
       <datalist id="aiModelList"></datalist>
 
-      <div class="nlabel" style="margin-top:14px">登录方式</div>
+      <div class="nlabel" style="margin-top:14px" data-i18n="登录方式">登录方式</div>
       <div class="aitabs" id="aiTabs">
         <button type="button" class="on" data-tab="key">API Key</button>
-        <button type="button" data-tab="login">账号登录</button>
+        <button type="button" data-tab="login" data-i18n="账号登录">账号登录</button>
       </div>
 
       <div id="aiKeyPane">
         <div class="nlabel">API Key</div>
-        <input class="ninput" id="aiKey" type="password" placeholder="sk-…（只保存在本地浏览器，不上传）" autocomplete="off">
-        <div class="fnote" style="margin-top:6px">Key 只存本地浏览器，直接调用所选大模型，不经过任何第三方服务器。</div>
+        <input class="ninput" id="aiKey" type="password" data-i18n-ph="sk-…（只保存在本地浏览器，不上传）" placeholder="sk-…（只保存在本地浏览器，不上传）" autocomplete="off">
+        <div class="fnote" style="margin-top:6px" data-i18n="Key 只存本地浏览器，直接调用所选大模型，不经过任何第三方服务器。">Key 只存本地浏览器，直接调用所选大模型，不经过任何第三方服务器。</div>
       </div>
 
       <div id="aiLoginPane" style="display:none">
@@ -1279,9 +1279,9 @@
       </div>
 
       <div class="nrow" style="margin-top:14px">
-        <button class="btn pri" id="aiSave">保存并生成分析</button>
-        <button class="btn" id="aiSaveOnly">仅保存</button>
-        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto">Key 仅存本地</span>
+        <button class="btn pri" id="aiSave" data-i18n="保存并生成分析">保存并生成分析</button>
+        <button class="btn" id="aiSaveOnly" data-i18n="仅保存">仅保存</button>
+        <span style="font-size:10.5px;color:var(--ink3);margin-left:auto" data-i18n="Key 仅存本地">Key 仅存本地</span>
       </div>
     </div>
   </div>

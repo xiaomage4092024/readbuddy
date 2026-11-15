@@ -307,7 +307,7 @@
     if (word.length > 50) { toast("字典仅支持词/短语，请选中更短的内容"); return; }
     var card = $("#dictcard");
     $("#dcWord").textContent = word;
-    $("#dcBody").innerHTML = '<div class="loading">正在查询…</div>';
+    $("#dcBody").innerHTML = '<div class="loading">' + window.t("正在查询…") + '</div>';
     $("#dcSrc").textContent = "AI";
     $("#dcSrc").className = "src";
     var r = sel.rect;
@@ -350,12 +350,12 @@
 
   function dictRender(isLocal){
     var d = lastDict || { word: $("#dcWord").textContent, trans: "", def: "" };
-    $("#dcSrc").textContent = isLocal ? "本地词典" : "AI";
+    $("#dcSrc").textContent = isLocal ? window.t("本地词典") : "AI";
     $("#dcSrc").className = "src" + (isLocal ? " local" : "");
     var html = "";
     if (d.trans) html += '<div class="tr">' + esc(d.trans) + '</div>';
     if (d.def) html += '<div>' + esc(d.def) + '</div>';
-    if (isLocal) html += '<div class="ex">未匹配到 AI 结果，已用本地词典兜底。配置模型后可获得完整翻译释义。</div>';
+    if (isLocal) html += '<div class="ex">' + window.t("未匹配到 AI 结果，已用本地词典兜底。配置模型后可获得完整翻译释义。") + '</div>';
     $("#dcBody").innerHTML = html;
   }
 
@@ -364,7 +364,7 @@
       lastDict = { word: word, trans: localHit, def: "" };
       dictRender(true);
     } else {
-      lastDict = { word: word, trans: "（本地词典未收录）", def: "" };
+      lastDict = { word: word, trans: window.t("（本地词典未收录）"), def: "" };
       dictRender(true);
     }
   }
@@ -635,7 +635,7 @@
     var box = $("#mindmap");
     var m = buildMindMap();
     if (!m.map.length && !m.orphans.length) {
-      box.innerHTML = '<div class="empty">还没有主题。<br>选中一句论点，点「主题」建脑图骨架；<br>同章节相关的「高亮」会自动挂到主题下。</div>';
+      box.innerHTML = '<div class="empty">' + window.t("还没有主题。") + '<br>' + window.t("选中一句论点，点「主题」建脑图骨架；") + '<br>' + window.t("同章节相关的「高亮」会自动挂到主题下。") + '</div>';
       return;
     }
 
@@ -881,7 +881,7 @@
   function buildSummary(){
     var box = $("#summary");
     if (!anns.length) {
-      box.innerHTML = '<div class="sumempty">读完全文后，这里会自动把你的划线、批注整理成摘要。<br><br>现在还没有标注——先在中间正文里选中一句话试试。</div>';
+      box.innerHTML = '<div class="sumempty">' + window.t("读完全文后，这里会自动把你的划线、批注整理成摘要。") + '<br><br>' + window.t("现在还没有标注——先在中间正文里选中一句话试试。") + '</div>';
       return;
     }
     var groups = {};
@@ -900,16 +900,16 @@
     });
     klist = Object.keys(kcnt).sort(function(a, b){ return kcnt[b] - kcnt[a]; }).slice(0, 8);
 
-    var html = '<div class="sumhead"><h4>我的研读摘要</h4>'
-      + '<div class="meta">共 <b>' + total + '</b> 条标注（其中 ' + notes + ' 条批注）· 覆盖 ' + counts.filter(function(c){ return c > 0; }).length + ' 个章节<br>'
-      + '图示由标注内容自动匹配：' + (cCost >= cGain ? "偏「代价/风险」视角" : "偏「收益/机制」视角") + '</div></div>';
+    var html = '<div class="sumhead"><h4>' + window.t("我的研读摘要") + '</h4>'
+      + '<div class="meta">' + window.t("共") + ' <b>' + total + '</b> ' + window.t("条标注（其中") + ' ' + notes + ' ' + window.t("条批注）· 覆盖") + ' ' + counts.filter(function(c){ return c > 0; }).length + ' ' + window.t("个章节") + '<br>'
+      + window.t("图示由标注内容自动匹配：") + (cCost >= cGain ? window.t("偏「代价/风险」视角") : window.t("偏「收益/机制」视角")) + '</div></div>';
 
     /* figure A: distribution */
     var rows = secIds.filter(function(id, i){ return counts[i] > 0; });
     var maxC = Math.max.apply(null, counts.concat([1]));
     var H = 20 + rows.length * 20;
     var svgA = '<svg viewBox="0 0 400 ' + (H + 14) + '" role="img" aria-label="按章节的标注分布">';
-    svgA += '<text x="4" y="11" font-size="8.5" font-weight="700" fill="#8a8f98">标注分布：你在哪些地方停下来过</text>';
+    svgA += '<text x="4" y="11" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("标注分布：你在哪些地方停下来过") + '</text>';
     rows.forEach(function(id, i){
       var idx = secIds.indexOf(id);
       var c = counts[idx];
@@ -927,7 +927,7 @@
     if (cMech >= cCost && cMech >= cGain) {
       var items = anns.slice(0, 4);
       svgB = '<svg viewBox="0 0 400 ' + (30 + items.length * 34) + '" role="img" aria-label="机制链：按标注顺序串起的关注点">'
-        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">关注路径：你的标注连成了一条机制链</text>';
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("关注路径：你的标注连成了一条机制链") + '</text>';
       items.forEach(function(x, i){
         var y = 22 + i * 34;
         svgB += '<rect x="10" y="' + y + '" width="368" height="26" rx="6" fill="#f1f8f5" stroke="#bcd8d1"/>';
@@ -940,11 +940,11 @@
       var cons = anns.filter(function(x){ return score(x.text + (x.note || ""), COST) > score(x.text + (x.note || ""), GAIN); }).slice(0, 3);
       var hh = 34 + Math.max(pros.length, cons.length) * 32;
       svgB = '<svg viewBox="0 0 400 ' + hh + '" role="img" aria-label="取舍天平：标注被自动分成收益与代价两栏">'
-        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">取舍天平：你的标注自动分成两栏</text>'
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("取舍天平：你的标注自动分成两栏") + '</text>'
         + '<rect x="6" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#f1f8f5" stroke="#bcd8d1"/>'
         + '<rect x="206" y="20" width="188" height="' + (hh - 30) + '" rx="7" fill="#fdf7ee" stroke="#e8d6ba"/>'
-        + '<text x="14" y="36" font-size="8.5" font-weight="700" fill="#0b6357">它换来了什么</text>'
-        + '<text x="214" y="36" font-size="8.5" font-weight="700" fill="#8a5a10">它付出了什么</text>';
+        + '<text x="14" y="36" font-size="8.5" font-weight="700" fill="#0b6357">' + window.t("它换来了什么") + '</text>'
+        + '<text x="214" y="36" font-size="8.5" font-weight="700" fill="#8a5a10">' + window.t("它付出了什么") + '</text>';
       pros.forEach(function(x, i){
         var y = 46 + i * 32;
         svgB += '<text x="14" y="' + y + '" font-size="8" fill="#48584f">· ' + esc(x.text.slice(0, 17)) + '</text>';
@@ -956,7 +956,7 @@
       svgB += '</svg>';
     } else if (nums.length) {
       svgB = '<svg viewBox="0 0 400 96" role="img" aria-label="数据摘录">'
-        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">你划到的关键数字</text>';
+        + '<text x="4" y="12" font-size="8.5" font-weight="700" fill="#8a8f98">' + window.t("你划到的关键数字") + '</text>';
       nums.forEach(function(nm, i){
         var x = 6 + (i % 3) * 130, y = 22 + Math.floor(i / 3) * 34;
         svgB += '<rect x="' + x + '" y="' + y + '" width="122" height="28" rx="6" fill="#fff" stroke="#d9d3c7"/>';
@@ -966,13 +966,13 @@
     }
 
     if (klist.length) {
-      html += '<div class="sumkw"><b class="h">关键词</b>' + klist.map(function(t){
+      html += '<div class="sumkw"><b class="h">' + window.t("关键词") + '</b>' + klist.map(function(t){
         return '<span class="kw" data-kwjump="' + esc(t) + '">#' + esc(t) + ' <b>' + kcnt[t] + '</b></span>';
       }).join("") + '</div>';
     }
 
-    html += '<div class="figbox sumfig">' + svgA + '<div class="cap">越长的条，说明你在这个章节停留越久、标记越多。</div></div>';
-    if (svgB) html += '<div class="figbox sumfig">' + svgB + '<div class="cap">形式由内容决定：机制偏多 → 路径链；正反都有 → 取舍天平；数字偏多 → 数据卡。</div></div>';
+    html += '<div class="figbox sumfig">' + svgA + '<div class="cap">' + window.t("越长的条，说明你在这个章节停留越久、标记越多。") + '</div></div>';
+    if (svgB) html += '<div class="figbox sumfig">' + svgB + '<div class="cap">' + window.t("形式由内容决定：机制偏多 → 路径链；正反都有 → 取舍天平；数字偏多 → 数据卡。") + '</div></div>';
 
     secIds.forEach(function(id, i){
       var list = groups[id]; if (!list || !list.length) return;
@@ -985,7 +985,7 @@
       html += '</ul></div>';
     });
 
-    html += '<div class="sumnote">这是按你的标注自动拼出的摘要，不是全文概括——它只包含你停下来过的地方。点任意一条可跳回原文。</div>';
+    html += '<div class="sumnote">' + window.t("这是按你的标注自动拼出的摘要，不是全文概括——它只包含你停下来过的地方。点任意一条可跳回原文。") + '</div>';
     box.innerHTML = html;
     $$('[data-kwjump]', box).forEach(function(el){
       el.addEventListener("click", function(){
@@ -2013,14 +2013,14 @@
     var loc = [];
     localDocs.forEach(function(d){
       if (d.id === curDoc.id) return;
-      loc.push({ id: d.id, title: d.title, sub: "本地 · " + ago(d.ts), local: true });
+      loc.push({ id: d.id, title: d.title, sub: window.t("本地 · ") + ago(d.ts), local: true });
     });
-    if (loc.length) out.push({ key: "recent", g: "最近打开", items: loc });
+    if (loc.length) out.push({ key: "recent", g: window.t("最近打开"), items: loc });
 
     var libr = [];
     DOCIDX.forEach(function(d){
       if (d.u === curDoc.id || d.u === NOWSPACE) return;
-      libr.push({ id: d.u, title: d.t, sub: d.s + " · " + (KIND[d.k] || "文档"), kind: d.k, local: false });
+      libr.push({ id: d.u, title: d.t, sub: window.t(d.s) + " · " + window.t(KIND[d.k] || "文档"), kind: d.k, local: false });
     });
     if (libr.length) out.push({ key: "lib", g: t("资料库"), items: libr });
     return out;
@@ -2053,19 +2053,19 @@
       var limit = (g.key === "lib" && !libExp && !q) ? LIB_SHOW : items.length;
       var vis = items.slice(0, limit);
       var more = "";
-      if (items.length > limit) more = '<button class="wsmore" data-more="1">全部 ' + items.length + ' 篇</button>';
-      else if (g.key === "lib" && libExp && items.length > LIB_SHOW && !q) more = '<button class="wsmore" data-more="0">收起</button>';
+      if (items.length > limit) more = '<button class="wsmore" data-more="1">' + window.t("全部") + ' ' + items.length + ' ' + window.t("篇") + '</button>';
+      else if (g.key === "lib" && libExp && items.length > LIB_SHOW && !q) more = '<button class="wsmore" data-more="0">' + window.t("收起") + '</button>';
 
       html += '<div class="wsgrp' + (fold ? " fold" : "") + '">'
         + '<button class="sbgh" data-fold="' + esc(g.key) + '" aria-expanded="' + (fold ? "false" : "true") + '">'
         + CHEV + esc(g.g) + '<span class="cnt">' + items.length + '</span></button>'
         + '<div class="sblist">' + vis.map(wsItem).join("") + more + '</div></div>';
     });
-    if (!shown) html = '<div class="wempty">没有匹配的资料</div>';
+    if (!shown) html = '<div class="wempty">' + window.t("没有匹配的资料") + '</div>';
     var box = $("#wsDocs");
     box.innerHTML = html;
 
-    $("#wsMeta").title = "工作台共 " + tot + " 篇资料" + (localDocs.length ? "，含本地 " + localDocs.length + " 篇" : "");
+    $("#wsMeta").title = window.t("工作台共") + " " + tot + " " + window.t("篇资料") + (localDocs.length ? ", " + localDocs.length + " " + window.t("篇") : "");
 
     $$(".wsc", box).forEach(function(el){
       el.setAttribute("role", "button");
@@ -2225,11 +2225,11 @@
       sub: (meta ? meta + "　" : "") + secCnt + " 节　｜　约 " + words + " 字" };
     applyTitleOverride();
 
-    var html = '<div class="doc-head"><div class="kick">本地文档 · 可划线批注</div>'
+    var html = '<div class="doc-head"><div class="kick" data-i18n="本地文档 · 可划线批注">' + window.t("本地文档 · 可划线批注") + '</div>'
       + '<h1>' + esc(curDoc.title) + '</h1>'
       + (byline ? '<div class="byline">' + esc(byline) + '</div>' : '')
       + '<p class="docmeta">' + esc(curDoc.sub) + '</p>'
-      + '<div class="lead">选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。</div></div>';
+      + '<div class="lead" data-i18n="选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。">' + window.t("选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。") + '</div></div>';
     var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
     var secNo = 0;
     secs.forEach(function(s, i){
@@ -2249,12 +2249,12 @@
             j++;
           }
           if (imgs.length > 1) {
-            html += '<figure class="gal"><div class="galbar"><span>← 左右滑动查看 →</span></div>'
+            html += '<figure class="gal"><div class="galbar"><span>' + window.t("← 左右滑动查看 →") + '</span></div>'
               + '<div class="galscroll">'
-              + imgs.map(function(src, k){ return '<img src="' + esc(src) + '" referrerpolicy="no-referrer" loading="lazy" alt="配图 ' + (k + 1) + '">'; }).join("")
-              + '</div><figcaption>原文配图 · ' + imgs.length + ' 张</figcaption></figure>';
+              + imgs.map(function(src, k){ return '<img src="' + esc(src) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("配图") + ' ' + (k + 1) + '">'; }).join("")
+              + '</div><figcaption>' + window.t("原文配图") + ' · ' + imgs.length + ' ' + window.t("张") + '</figcaption></figure>';
           } else {
-            html += '<figure class="figimg"><img src="' + esc(imgs[0]) + '" referrerpolicy="no-referrer" loading="lazy" alt="原文配图"><figcaption>原文配图</figcaption></figure>';
+            html += '<figure class="figimg"><img src="' + esc(imgs[0]) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("原文配图") + '"><figcaption>' + window.t("原文配图") + '</figcaption></figure>';
           }
         } else {
           html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
@@ -2265,23 +2265,28 @@
     });
     $(".reader").innerHTML = html;
 
-    var genBtn = '<button class="genana" data-url="' + esc(curDoc.url) + '">生成 AI 分析</button>';
-    cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
-      + '<div class="ah">这篇是带入的</div>'
-      + '<div class="ab"><p>正文已就位，可以划线、批注、回查、导出。右侧<b>逐段分析 + 图示</b>需要 WorkBuddy 读一遍才能生成。</p>'
-      + '<ul><li>划线 / 重点 / 疑问 / 批注，全部可用，也会进标注库与回查</li>'
-      + '<li>选中任意句 →「↺ 回查」，和以前划过的对照</li></ul>'
-      + genBtn
-      + '</div></div></div>';
+    renderLocalCard();
 
     rebindDoc();
     renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
     var atx = $("#anchorTx");
-    if (atx) atx.textContent = "选中正文里的一句话，这里会显示对应的分析";
+    if (atx) atx.textContent = window.t("选中正文里的一句话，这里会显示对应的分析");
     $("#anchorbar .mk").textContent = "¶";
     wsRender();
     window.scrollTo({ top: 0 });
     bindDocHeadEdit();
+  }
+
+  // 本地文档右侧占位卡（「生成 AI 分析」），语言切换时可重渲染
+  function renderLocalCard(){
+    var genBtn = '<button class="genana" data-url="' + esc(curDoc.url) + '">' + window.t("生成 AI 分析") + '</button>';
+    cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
+      + '<div class="ah">' + window.t("这篇是带入的") + '</div>'
+      + '<div class="ab"><p>' + window.t("正文已就位，可以划线、批注、回查、导出。右侧") + '<b>' + window.t("逐段分析 + 图示") + '</b>' + window.t("需要 WorkBuddy 读一遍才能生成。") + '</p>'
+      + '<ul><li>' + window.t("划线 / 重点 / 疑问 / 批注，全部可用，也会进标注库与回查") + '</li>'
+      + '<li>' + window.t("选中任意句 →「↺ 回查」，和以前划过的对照") + '</li></ul>'
+      + genBtn
+      + '</div></div></div>';
   }
 
   /* ---------------- 标题 / 副标题点击编辑（同步脑图根节点、持久化） ---------------- */
@@ -2306,7 +2311,7 @@
       if (!el || el.dataset.editable) return;
       el.dataset.editable = "1";
       el.classList.add("canedit");
-      el.setAttribute("title", "点击编辑");
+      el.setAttribute("title", window.t("点击编辑"));
       el.addEventListener("click", function(){
         if (el.isContentEditable) return;
         el.contentEditable = "true";
@@ -2342,7 +2347,7 @@
     renderMarks(); buildTerms(); buildSummary(); switchTab("ana");
     setActive(blocks.length ? blocks[0].dataset.k : null, { scroll: false, force: true });
     var atx2 = $("#anchorTx");
-    if (atx2) atx2.textContent = "选中正文里的一句话，这里会显示对应的分析";
+    if (atx2) atx2.textContent = window.t("选中正文里的一句话，这里会显示对应的分析");
     $(".brand b").textContent = "研读台";
     $(".brand span").textContent = "Super-agent";
     wsRender();
@@ -2484,7 +2489,7 @@
   function syncNewMode(){
     var body = $("#newText").value.trim();
     var link = isOnlyLink(body);
-    $("#newGo").textContent = link ? "生成研读台" : "开始读";
+    $("#newGo").textContent = link ? window.t("生成研读台") : window.t("开始读");
     $("#linkZone").style.display = link ? "block" : "none";
     $("#doneZone").style.display = "none";
   }
@@ -2501,7 +2506,7 @@
       copyText(txt, null);
       $("#linkZone").style.display = "none";
       $("#doneZone").style.display = "block";
-      $("#newGo").textContent = "已复制，去 WorkBuddy 粘贴";
+      $("#newGo").textContent = window.t("已复制，去 WorkBuddy 粘贴");
       return;
     }
     var id = "local-" + Date.now().toString(36);
@@ -2630,8 +2635,8 @@
     var title = curDoc.title || "";
 
     cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
-      + '<div class="ah">AI 分析中…</div>'
-      + '<div class="ab"><p>正在调用 ' + esc(prov.name) + ' / ' + esc(model) + '，请稍候。</p></div></div></div>';
+      + '<div class="ah">' + window.t("AI 分析中…") + '</div>'
+      + '<div class="ab"><p>' + window.t("正在调用") + ' ' + esc(prov.name) + ' / ' + esc(model) + ' ' + window.t("，请稍候") + '</p></div></div></div>';
 
     var sys = "你是深度阅读助手。用户会给你一篇文章全文（用 ## 标记章节）。请做「逐段深度分析」，严格按下面的 Markdown 格式返回：\n"
       + "## 全文主旨\n"
@@ -2680,9 +2685,9 @@
       renderAiResult(content);
     }).catch(function(e){
       cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
-        + '<div class="ah">分析失败</div>'
+        + '<div class="ah">' + window.t("分析失败") + '</div>'
         + '<div class="ab"><p>' + esc(String(e.message || e)) + '</p>'
-        + '<button class="genana">重新生成</button></div></div></div>';
+        + '<button class="genana">' + window.t("重新生成") + '</button></div></div></div>';
       toast("调用失败，检查 Key 与网络");
     });
   }
@@ -2759,9 +2764,9 @@
 
   function renderAiResult(md){
     cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
-      + '<div class="ah">AI 逐段分析</div>'
+      + '<div class="ah">' + window.t("AI 逐段分析") + '</div>'
       + '<div class="ab">' + mdRich(md) + '</div>'
-      + '<div class="ab" style="margin-top:12px"><button class="genana">重新生成</button></div>'
+      + '<div class="ab" style="margin-top:12px"><button class="genana">' + window.t("重新生成") + '</button></div>'
       + '</div></div>';
     bindAiAnnotate();
     toast("分析已生成");
@@ -3344,15 +3349,15 @@
 
   function expRender(){
     var d = grab();
-    $("#expSub").textContent = d.title + " · " + d.secs.length + " 节 · " + d.anns.length
-      + " 条标注（批注 " + d.anns.filter(function(a){ return a.note; }).length + "）";
+    $("#expSub").textContent = d.title + " · " + d.secs.length + " " + window.t("节") + " · " + d.anns.length
+      + " " + window.t("条标注") + " (" + window.t("批注") + " " + d.anns.filter(function(a){ return a.note; }).length + ")";
     ["doc", "ann"].forEach(function(g){
       var host = g === "doc" ? $("#expDoc") : $("#expAnn");
       host.innerHTML = FMT.filter(function(f){ return f.g === g; }).map(function(f){
         var dis = (g === "ann" && !d.anns.length) ? " disabled" : "";
         return '<button class="fcard" data-f="' + f.id + '"' + dis + '>'
           + '<span class="fi" style="background:' + f.c + '">' + f.tag + "</span>"
-          + "<div><b>" + f.t + "</b><span>" + f.d + "</span></div></button>";
+          + "<div><b>" + window.t(f.t) + "</b><span>" + window.t(f.d) + "</span></div></button>";
       }).join("");
     });
   }
@@ -3404,6 +3409,8 @@
     if (mindView === "map") renderMindMap();
     wsRender();
     buildTerms();
+    // 本地文档：重渲染右侧占位卡（「生成 AI 分析」按钮等动态内容）
+    if (curDoc && curDoc.local) renderLocalCard();
     if (tabCur === "ana") pickActive();
   };
   $("#langBtn").addEventListener("click", function(){

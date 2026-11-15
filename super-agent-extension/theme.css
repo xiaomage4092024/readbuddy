@@ -21,6 +21,19 @@
   --side-hover:var(--bg-hover); --side-active:var(--bg-hover);
   --side-line:var(--border); --side-accent:var(--accent);
 
+  /* —— 顶栏品牌区（logo + 名称）：视觉参数集中管理，结构见 study.css —— */
+  --brand-logo-size:30px;
+  --brand-logo-radius:8px;
+  --brand-logo-shadow:0 3px 10px -3px rgba(15,23,42,.42);
+  --brand-title-size:15px;
+  --brand-title-weight:700;
+  --brand-title-spacing:.2px;
+  --brand-subtitle-size:12px;
+  --brand-subtitle-weight:500;
+  --brand-subtitle-spacing:.04em;
+  --brand-subtitle-color:var(--text-2);
+  --brand-gap:2px;
+
   /* ============================================================
      cold · Linear 工具风
      ============================================================ */

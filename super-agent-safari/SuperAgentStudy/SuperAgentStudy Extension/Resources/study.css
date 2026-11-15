@@ -12,8 +12,12 @@
 
   /* ---------------- topbar ---------------- */
   .topbar{
-    position:sticky;top:0;z-index:60;height:56px;display:flex;align-items:center;gap:12px;padding:0 18px;
+    position:sticky;top:0;z-index:60;height:56px;display:flex;align-items:center;
     background:var(--bg-blur);backdrop-filter:blur(14px);border-bottom:1px solid var(--border);
+  }
+  .topbar-inner{
+    display:flex;align-items:center;gap:12px;padding:0 18px;height:56px;
+    max-width:1660px;margin:0 auto;width:100%;box-sizing:border-box;
   }
   .mark{width:25px;height:25px;border-radius:8px;flex:0 0 auto;background:linear-gradient(140deg,var(--accent),var(--purple) 58%,var(--teal));box-shadow:0 4px 10px -4px rgba(61,90,254,.7)}
   .brand{min-width:0;max-width:46vw}
@@ -216,9 +220,6 @@
   .tagpop .tpin input{flex:1;min-width:0;font-size:11px;padding:5px 8px;border:1px solid var(--border);border-radius:8px;background:var(--bg);color:var(--text-1);outline:none}
   .tagpop .tpin input:focus{border-color:var(--accent)}
   .tagpop .tpin button{font-size:11px;padding:5px 11px;border:1px solid var(--accent);background:var(--accent);color:#fff;border-radius:8px;cursor:pointer}
-  .kwbar{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 10px}
-  .kwbar i{font-style:normal;font-size:10px;color:var(--text-2);background:var(--bg-card);border:1px solid var(--border-strong);border-radius:99px;padding:2px 8px;cursor:pointer}
-  .kwbar i.on{color:#fff;background:var(--accent);border-color:var(--accent)}
 
   /* ---------------- 标注视图切换 + 脑图 ---------------- */
   .viewbar{display:flex;gap:4px;margin:2px 0 10px}

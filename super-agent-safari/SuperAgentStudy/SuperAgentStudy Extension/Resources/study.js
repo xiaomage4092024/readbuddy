@@ -411,30 +411,15 @@
   });
 
   /* ---------------- annotation list ---------------- */
-  var kwFilter = null;
   function renderAnnList(){
     var box = $("#alist");
     if (!anns.length) {
       box.innerHTML = '<div class="empty">还没有标注。<br>选中正文一句话，划线或写批注，<br>它们会汇总在这里，并进入「摘要」。</div>';
       return;
     }
-    // 关键词聚合
-    var kcnt = {};
-    anns.forEach(function(x){ (x.tags || []).forEach(function(t){ kcnt[t] = (kcnt[t] || 0) + 1; }); });
-    var kws = Object.keys(kcnt).sort(function(a, b){ return kcnt[b] - kcnt[a]; });
-    if (kwFilter && !kcnt[kwFilter]) kwFilter = null;
 
     var html = '';
-    if (kws.length) {
-      html += '<div class="kwbar"><i class="' + (kwFilter ? '' : 'on') + '" data-kw="">全部</i>';
-      kws.slice(0, 12).forEach(function(k){
-        html += '<i class="' + (kwFilter === k ? 'on' : '') + '" data-kw="' + esc(k) + '">' + esc(k) + ' ' + kcnt[k] + '</i>';
-      });
-      html += '</div>';
-    }
-
     var items = anns.slice().sort(function(p, q){ return q.ts - p.ts; });
-    if (kwFilter) items = items.filter(function(x){ return (x.tags || []).indexOf(kwFilter) >= 0; });
 
     items.forEach(function(x){
       var secEl = document.getElementById(x.sec);
@@ -475,14 +460,6 @@
           mk.style.outline = "2px solid #3d5afe"; mk.style.outlineOffset = "2px";
           setTimeout(function(){ mk.style.outline = "none"; }, 1400);
         }
-      });
-    });
-
-    $$("[data-kw]", box).forEach(function(t){
-      t.addEventListener("click", function(ev){
-        ev.stopPropagation();
-        kwFilter = t.dataset.kw || null;
-        renderAnnList();
       });
     });
   }
@@ -2220,21 +2197,13 @@
     var atx = $("#anchorTx");
     if (atx) atx.textContent = "选中正文里的一句话，这里会显示对应的分析";
     $("#anchorbar .mk").textContent = "¶";
-    $(".brand b").textContent = curDoc.title;
-    $(".brand span").textContent = curDoc.sub;
     wsRender();
     window.scrollTo({ top: 0 });
     bindDocHeadEdit();
   }
 
-  /* ---------------- 标题 / 副标题点击编辑（同步 brand、脑图根节点、持久化） ---------------- */
+  /* ---------------- 标题 / 副标题点击编辑（同步脑图根节点、持久化） ---------------- */
   function syncDocTitleUI(){
-    if (curDoc.local) {
-      var bb = document.querySelector(".brand b");
-      var bs = document.querySelector(".brand span");
-      if (bb) bb.textContent = curDoc.title;
-      if (bs) bs.textContent = curDoc.sub;
-    }
     if (tabCur === "ann" && mindView === "map") renderMindMap();
     wsRender();
   }
@@ -2292,8 +2261,8 @@
     setActive(blocks.length ? blocks[0].dataset.k : null, { scroll: false, force: true });
     var atx2 = $("#anchorTx");
     if (atx2) atx2.textContent = "选中正文里的一句话，这里会显示对应的分析";
-    $(".brand b").textContent = "Super-agent 研读台";
-    $(".brand span").textContent = "DeepSeek Harness · 架构思路探讨 · 2026-10-31";
+    $(".brand b").textContent = "研读台";
+    $(".brand span").textContent = "Super-agent";
     wsRender();
     window.scrollTo({ top: 0 });
     bindDocHeadEdit();

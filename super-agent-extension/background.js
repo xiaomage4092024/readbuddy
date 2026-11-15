@@ -8,6 +8,7 @@ function extractArticle() {
   var lines = [];
   var seenImg = {};
   var startedBody = false; // 进入正文（首个长段落）后，不再把短行当作者署名
+  var inSection = false;   // 是否已进入某个一级章节（遇到 h2/序号标题后为真）
 
   // 图注 / 交互提示语（不是正文内容，跳过，避免当假段落显示）
   function isHint(t) {
@@ -44,18 +45,18 @@ function extractArticle() {
     if (level === 0 && t.length > 50) startedBody = true;
   }
 
-  // 返回标题层级：0=段落 1=h1 2=h2/章节 3=h3/小节
+  // 返回标题层级：0=段落 1=h1 2=章节 3=小节
   function headLevel(tag, t, isStrong) {
     // 图片说明 / 提示语黑名单
     if (/^(左右滑动查看|滑动查看|上下滑动|点击查看|查看大图|点击图片|长按识别|扫码|图片来源|图片说明)$/.test(t)) return 0;
     // 含"滑动/查看/扫码/识别/图片"等词的，不当标题
     if (/(滑动|查看大图|扫码|识别二维码|图片来源)/.test(t)) return 0;
     if (tag === "h1") return 1;
-    if (tag === "h2") return 2;
+    if (tag === "h2") { inSection = true; return 2; }
     if (tag === "h3" || tag === "h4") return 3;
-    // 无 h 标签 → 启发式识别：序号标题（一、/1./第X章）当章节；加粗短句当小节
-    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) return 2;
-    if (isStrong && t.length <= 40) return 3;
+    // 无 h 标签 → 启发式：序号标题（一、/1./第X章）当章节；加粗短句按是否已进入章节决定层级
+    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) { inSection = true; return 2; }
+    if (isStrong && t.length <= 40) return inSection ? 3 : 2;
     return 0;
   }
 
@@ -108,7 +109,7 @@ function extractArticle() {
   var all = document.querySelectorAll("p");
   for (var k = 0; k < all.length; k++) {
     var t3 = (all[k].innerText || all[k].textContent || "").replace(/\s+/g, " ").trim();
-    if (t3.length >= 20) push(t3, false);
+    if (t3.length >= 20) push(t3, 0);
   }
   out.text = lines.join("\n\n");
   return out;

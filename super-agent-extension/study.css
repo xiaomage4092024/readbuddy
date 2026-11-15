@@ -19,7 +19,7 @@
     display:flex;align-items:center;gap:12px;padding:0 18px;height:56px;
     max-width:1660px;margin:0 auto;width:100%;box-sizing:border-box;
   }
-  .mark{width:25px;height:25px;border-radius:8px;flex:0 0 auto;background:linear-gradient(140deg,var(--accent),var(--purple) 58%,var(--teal));box-shadow:0 4px 10px -4px rgba(61,90,254,.7)}
+  .mark{width:26px;height:26px;border-radius:7px;flex:0 0 auto;background:url(icons/icon48.png) center/cover no-repeat;box-shadow:0 3px 8px -3px rgba(15,23,42,.4)}
   .brand{min-width:0;max-width:46vw}
   .brand b{font-size:14px;letter-spacing:.2px;display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .brand span{font-size:11px;color:var(--text-3);display:block;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

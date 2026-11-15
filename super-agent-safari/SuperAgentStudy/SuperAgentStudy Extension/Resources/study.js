@@ -2116,41 +2116,63 @@
   }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
-    var secs = [], cur = { title: "", paras: [] };
+    var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
+    function endSec(){
+      if (cur.title || cur.paras.length || cur.subs.length) secs.push(cur);
+      cur = { title: "", paras: [], subs: [] }; sub = null;
+    }
     lines.forEach(function(ln){
       var t = ln.replace(/\s+$/, "");
       var m = t.match(/^\s{0,3}(#{1,4})\s+(.+)$/);
       if (m) {
-        var h = m[2].trim();
+        var level = m[1].length, h = m[2].trim();
         if (isJunkLine(h) || isBylineLine(h)) return;   // 伪标题（FIN/署名）跳过
-        if (cur.paras.length) secs.push(cur);
-        cur = { title: h, paras: [] };
+        if (level >= 3) {                               // ### / #### → 二级小节
+          sub = { title: h, paras: [] };
+          cur.subs.push(sub);
+        } else {                                        // # / ## → 一级章节
+          endSec();
+          cur = { title: h, paras: [], subs: [] };
+          sub = null;
+        }
       } else if (t.trim()) {
         var p = t.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "").trim();
         if (isJunkLine(p)) return;                        // 结尾标记跳过
-        cur.paras.push(p);
+        (sub || cur).paras.push(p);
       }
     });
-    if (cur.paras.length || !secs.length) secs.push(cur);
+    endSec();
+    if (!secs.length) secs.push({ title: "", paras: [], subs: [] });
     return secs;
   }
   function parseHtmlDoc(h){
     var doc = new DOMParser().parseFromString(String(h), "text/html");
     $$("script,style,noscript,nav,footer", doc).forEach(function(e){ e.remove(); });
-    var secs = [], cur = { title: "", paras: [] };
+    var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
+    function endSec(){
+      if (cur.title || cur.paras.length || cur.subs.length) secs.push(cur);
+      cur = { title: "", paras: [], subs: [] }; sub = null;
+    }
     $$("h1,h2,h3,p,li,blockquote", doc.body || doc.documentElement).forEach(function(el){
       var t = (el.textContent || "").replace(/\s+/g, " ").trim();
       if (!t) return;
-      if (/^H[123]$/.test(el.tagName)) {
+      var tag = el.tagName;
+      if (tag === "H1" || tag === "H2") {
         if (isJunkLine(t) || isBylineLine(t)) return;      // 伪标题跳过
-        if (cur.paras.length) secs.push(cur);
-        cur = { title: t.slice(0, 90), paras: [] };
+        endSec();
+        cur = { title: t.slice(0, 90), paras: [], subs: [] };
+        sub = null;
+      } else if (tag === "H3") {
+        if (isJunkLine(t) || isBylineLine(t)) return;
+        sub = { title: t.slice(0, 90), paras: [] };
+        cur.subs.push(sub);
       } else if (t.length > 10) {
         if (isJunkLine(t)) return;
-        cur.paras.push(t);
+        (sub || cur).paras.push(t);
       }
     });
-    if (cur.paras.length || !secs.length) secs.push(cur);
+    endSec();
+    if (!secs.length) secs.push({ title: "", paras: [], subs: [] });
     return secs;
   }
 
@@ -2217,7 +2239,7 @@
   function openText(id, title, text, meta, url, byline){
     snapHome();
     var secs = parseDoc(text), words = 0;
-    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     var titled = secs.filter(function(s){ return s.title; }).length;
     var secCnt = titled > 0 ? titled : (secs.length || 1);
     curDoc = { id: id, title: title || window.t("未命名文档"), local: true,
@@ -2261,6 +2283,13 @@
           j++;
         }
       }
+      (s.subs || []).forEach(function(sb){
+        html += '<h3>' + esc(sb.title) + '</h3>';
+        sb.paras.forEach(function(p){
+          j++;
+          html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
+        });
+      });
       html += '</section>';
     });
     $(".reader").innerHTML = html;
@@ -2348,8 +2377,8 @@
     setActive(blocks.length ? blocks[0].dataset.k : null, { scroll: false, force: true });
     var atx2 = $("#anchorTx");
     if (atx2) atx2.textContent = window.t("选中正文里的一句话，这里会显示对应的分析");
-    $(".brand b").textContent = "研读台";
-    $(".brand span").textContent = "Super-agent";
+    $(".brand b").textContent = "伴读";
+    $(".brand span").textContent = "Bandu";
     wsRender();
     window.scrollTo({ top: 0 });
     bindDocHeadEdit();
@@ -2357,7 +2386,7 @@
 
   function saveLocal(id, title, text){
     var secs = parseDoc(text), words = 0;
-    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+    secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     localDocs = localDocs.filter(function(d){ return d.id !== id; });
     localDocs.unshift({ id: id, title: title, ts: Date.now(), secs: secs.length, words: words });
     localDocs = localDocs.slice(0, 12);
@@ -2468,7 +2497,7 @@
       var name = f.name.replace(/\.[^.]+$/, "");
       var secs = /\.html?$/i.test(f.name) ? parseHtmlDoc(raw) : parseDoc(raw);
       var words = 0;
-      secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); });
+      secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
       if (!words) { toast("这个文件里没读到正文"); return; }
       var id = "local-" + Date.now().toString(36);
       var meta = window.t("本地文件 · ") + f.name;

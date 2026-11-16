@@ -303,11 +303,11 @@ function openUrlInStudy(url) {
     function finish(a) {
       if (done) return;
       done = true;
-      chrome.tabs.remove(tabId, function () {});
+      chrome.tabs.remove(tabId, function () { var e = chrome.runtime.lastError; }); // 消费 lastError（tab 可能已被关/丢弃）
       if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
         chrome.storage.local.set({ pendingArticle: a }, focusStudy);
       } else {
-        // 抓不到正文（登录墙 / 反爬 / 渲染异常）→ 降级前台打开原链接
+        // 抓不到正文（登录墙 / 反爬 / 渲染异常 / 文件夹列表）→ 降级前台打开原链接
         chrome.tabs.create({ url: url });
       }
     }
@@ -318,15 +318,19 @@ function openUrlInStudy(url) {
       var target = { tabId: tabId, allFrames: true }; // 覆盖 iframe 内嵌正文
       try {
         chrome.scripting.executeScript({ target: target, func: extractArticle }, function (results) {
+          var err = chrome.runtime.lastError; // 消费：No tab with id 等
+          if (err) { finish(null); return; } // 标签页已失效 → 降级
           var a = pickBest(results);
           var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
           if (len > 40 && !looksLikeNav(a.text)) { finish(a); return; }
           // 抓到导航/空 → 兜底抓整页可见文本
           chrome.scripting.executeScript({ target: target, func: grabBodyText }, function (results2) {
+            var err2 = chrome.runtime.lastError;
+            if (err2) { finish(null); return; }
             var b = pickBest(results2);
             var len2 = b && b.text ? b.text.replace(/\s+/g, "").length : 0;
             if (len2 > 40 && !looksLikeNav(b.text)) { finish(b); return; }
-            if (attempts < 6) { setTimeout(grab, 3000); return; } // 正文渲染慢 → 更久重试
+            if (attempts < 8) { setTimeout(grab, 3000); return; } // 正文渲染慢 → 更久重试
             // 仍失败/仍导航 → 存诊断信息后降级
             chrome.scripting.executeScript({ target: target, func: grabDiagnostic }, function (results3) {
               var d = results3 && results3[0] && results3[0].result;
@@ -336,7 +340,7 @@ function openUrlInStudy(url) {
           });
         });
       } catch (e) {
-        if (attempts < 6) setTimeout(grab, 3000);
+        if (attempts < 8) setTimeout(grab, 3000);
         else finish(null);
       }
     }
@@ -344,10 +348,10 @@ function openUrlInStudy(url) {
     chrome.tabs.onUpdated.addListener(function listener(tid, info) {
       if (tid !== tabId || info.status !== "complete") return;
       chrome.tabs.onUpdated.removeListener(listener);
-      setTimeout(grab, 3000); // 等 SPA/腾讯文档首屏渲染
+      setTimeout(grab, 4000); // 等 SPA/腾讯文档首屏渲染
     });
     // 兜底：总时长上限，避免后台标签一直挂着
-    setTimeout(function () { if (!done) finish(null); }, 35000);
+    setTimeout(function () { if (!done) finish(null); }, 40000);
   });
 }
 

@@ -2028,7 +2028,7 @@
 
   function wsItem(it){
     var c = cntOf(it.id, it.cur);
-    return '<div class="wsc' + (it.cur ? " cur" : "") + '" data-id="' + esc(it.id) + '" data-local="' + (it.local ? "1" : "") + '" data-cur="' + (it.cur ? "1" : "") + '"'
+    return '<div class="wsc' + (it.cur ? " cur" : "") + '" data-id="' + esc(it.id) + '" data-local="' + (it.local ? "1" : "") + '" data-cur="' + (it.cur ? "1" : "") + '" data-kind="' + esc(it.kind || "") + '"'
       + ' title="' + esc((it.sub ? it.sub + "　|　" : "") + it.title) + '">'
       + '<span class="t">' + esc(it.title) + '</span>'
       + (c ? '<span class="nb">' + c + '</span>' : '')
@@ -2070,7 +2070,7 @@
     $$(".wsc", box).forEach(function(el){
       el.setAttribute("role", "button");
       el.tabIndex = 0;
-      el.addEventListener("click", function(){ wsOpenItem(el.dataset.id, el.dataset.local === "1", el.dataset.cur === "1"); });
+      el.addEventListener("click", function(){ wsOpenItem(el.dataset.id, el.dataset.local === "1", el.dataset.cur === "1", el.dataset.kind || ""); });
       el.addEventListener("keydown", function(ev){
         if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); el.click(); }
       });
@@ -2088,7 +2088,7 @@
     });
   }
 
-  function wsOpenItem(id, isLocal, isCur){
+  function wsOpenItem(id, isLocal, isCur, kind){
     if (isCur) {
       if (curDoc.local) { goHome(); toast("已切回原文"); }
       else window.scrollTo({ top: 0, behavior: "smooth" });
@@ -2100,7 +2100,12 @@
       else toast("这篇正文没留下来，重新打开一次文件吧");
       return;
     }
-    // 外部资料库文档 → 后台抓取后在伴读内打开（复用浏览器登录态，不跳外站）
+    // 文件夹 / 链接类型：本身没有文章正文可抓，直接打开 workbuddy 查看
+    if (kind === "folder" || kind === "link") {
+      window.open(id, "_blank", "noopener");
+      return;
+    }
+    // 文档 / 网页类型 → 后台抓取后在伴读内打开（复用浏览器登录态，不跳外站）
     if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
       toast(window.t("正在抓取并打开…"));
       chrome.runtime.sendMessage({ type: "openInStudy", url: id }, function () {});

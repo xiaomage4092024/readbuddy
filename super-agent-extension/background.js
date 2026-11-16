@@ -264,6 +264,33 @@ function looksLikeNav(text) {
   return ratio > 0.55 && kw;
 }
 
+function isCodeLike(text) {
+  // 识别 JS/代码内容（微信 SDK 等 iframe 里的源码），不应作为正文
+  var t = String(text || "");
+  var braces = (t.match(/[{}]/g) || []).length;
+  var semis = (t.match(/;/g) || []).length;
+  return t.length > 800 && braces > 20 && semis > 30;
+}
+
+function pickBest(results) {
+  // 从多 frame 抓取结果中选「正文」：排除代码/脚本，优先文档正文 iframe，取最长
+  var best = null, bestScore = -1;
+  (results || []).forEach(function (r) {
+    var a = r && r.result;
+    if (!a || !a.text) return;
+    var text = a.text;
+    var len = String(text).replace(/\s+/g, "").length;
+    if (len < 40) return;
+    if (isCodeLike(text)) return; // 排除 JS 源码
+    var url = String(a.url || "").toLowerCase();
+    if (/open\.weixin\.qq\.com|openpdf|\.js($|\?)|wxopensdk|\bsdk\b/.test(url)) return; // 排除微信 SDK/PDF iframe
+    var score = len;
+    if (/codebuddy\.work|workbuddy\.cn/.test(url)) score += 1000000; // 文档正文 iframe 强优先
+    if (score > bestScore) { bestScore = score; best = a; }
+  });
+  return best;
+}
+
 function openUrlInStudy(url) {
   chrome.tabs.create({ url: url, active: false }, function (tab) {
     if (chrome.runtime.lastError || !tab || tab.id == null) {
@@ -285,27 +312,18 @@ function openUrlInStudy(url) {
       }
     }
 
-    function pickLongest(results) {
-      var best = null;
-      (results || []).forEach(function (r) {
-        var a = r && r.result;
-        if (a && a.text && (!best || a.text.length > best.text.length)) best = a;
-      });
-      return best;
-    }
-
     function grab() {
       if (done) return;
       attempts++;
       var target = { tabId: tabId, allFrames: true }; // 覆盖 iframe 内嵌正文
       try {
         chrome.scripting.executeScript({ target: target, func: extractArticle }, function (results) {
-          var a = pickLongest(results);
+          var a = pickBest(results);
           var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
           if (len > 40 && !looksLikeNav(a.text)) { finish(a); return; }
           // 抓到导航/空 → 兜底抓整页可见文本
           chrome.scripting.executeScript({ target: target, func: grabBodyText }, function (results2) {
-            var b = pickLongest(results2);
+            var b = pickBest(results2);
             var len2 = b && b.text ? b.text.replace(/\s+/g, "").length : 0;
             if (len2 > 40 && !looksLikeNav(b.text)) { finish(b); return; }
             if (attempts < 6) { setTimeout(grab, 3000); return; } // 正文渲染慢 → 更久重试

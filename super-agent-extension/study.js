@@ -3538,5 +3538,20 @@
         consumePendingArticle();
       }
     });
+    // 诊断：后台抓取失败时 background 存了 fetchDiag，这里读取展示，帮助定位原因
+    chrome.storage.local.get({ fetchDiag: null }, function(r){
+      var d = r.fetchDiag;
+      if (!d) return;
+      chrome.storage.local.remove("fetchDiag", function(){});
+      var lines = [
+        "伴读 · 抓取诊断",
+        "页面：" + (d.title || d.url || ""),
+        "iframe 数量：" + (d.iframeCount || 0),
+        "body 文本长度：" + (d.bodyTextLen || 0),
+        "body 片段：" + (d.bodySample || "(空)"),
+        "iframe 列表：" + (d.iframes && d.iframes.length ? d.iframes.map(function(f){ return f.src || ("#" + f.id); }).join(" ｜ ") : "(无)")
+      ];
+      alert(lines.join("\n"));
+    });
   }
 })();

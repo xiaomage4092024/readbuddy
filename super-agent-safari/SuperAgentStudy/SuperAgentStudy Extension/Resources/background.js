@@ -216,6 +216,27 @@ function focusStudy() {
   });
 }
 
+function grabBodyText() {
+  // 兜底：抓整页可见文本（若正文在 iframe 里，配合 allFrames 覆盖各 frame）
+  var t = document.body ? (document.body.innerText || document.body.textContent || "") : "";
+  return { title: document.title || "", url: location.href, text: t.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: "" };
+}
+
+function grabDiagnostic() {
+  // 抓取失败时诊断：iframe 域名 / body 文本量，用于定位失败原因
+  var nodes = document.querySelectorAll("iframe");
+  var iframes = [];
+  for (var i = 0; i < nodes.length && i < 8; i++) {
+    iframes.push({ src: (nodes[i].src || "").slice(0, 160), id: nodes[i].id || "" });
+  }
+  var bt = document.body ? (document.body.innerText || "").replace(/\s+/g, " ") : "";
+  return {
+    title: document.title || "", url: location.href,
+    iframeCount: nodes.length, iframes: iframes,
+    bodyTextLen: bt.length, bodySample: bt.slice(0, 200)
+  };
+}
+
 function openUrlInStudy(url) {
   chrome.tabs.create({ url: url, active: false }, function (tab) {
     if (chrome.runtime.lastError || !tab || tab.id == null) {
@@ -237,20 +258,41 @@ function openUrlInStudy(url) {
       }
     }
 
+    function pickLongest(results) {
+      var best = null;
+      (results || []).forEach(function (r) {
+        var a = r && r.result;
+        if (a && a.text && (!best || a.text.length > best.text.length)) best = a;
+      });
+      return best;
+    }
+
     function grab() {
       if (done) return;
       attempts++;
+      var target = { tabId: tabId, allFrames: true }; // 覆盖 iframe 内嵌正文
       try {
-        chrome.scripting.executeScript({ target: { tabId: tabId }, func: extractArticle }, function (results) {
-          var err = chrome.runtime.lastError; // 读取即消费，避免 Unchecked 报错
-          var a = results && results[0] && results[0].result;
+        chrome.scripting.executeScript({ target: target, func: extractArticle }, function (results) {
+          var a = pickLongest(results);
           var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
-          if (!err && len > 40) finish(a);
-          else if (attempts < 4) setTimeout(grab, 2500); // SPA/腾讯文档渲染慢 → 重试
-          else finish(null);
+          if (len > 40) { finish(a); return; }
+          // 兜底：抓整页可见文本（覆盖腾讯文档等特殊渲染容器）
+          chrome.scripting.executeScript({ target: target, func: grabBodyText }, function (results2) {
+            var b = pickLongest(results2);
+            var len2 = b && b.text ? b.text.replace(/\s+/g, "").length : 0;
+            if (len2 > 40) { finish(b); return; }
+            if (attempts < 4) { setTimeout(grab, 2500); return; } // SPA 渲染慢 → 重试
+            // 仍失败 → 存诊断信息后降级，供后续定位
+            chrome.scripting.executeScript({ target: target, func: grabDiagnostic }, function (results3) {
+              var d = results3 && results3[0] && results3[0].result;
+              if (d) chrome.storage.local.set({ fetchDiag: d });
+              finish(null);
+            });
+          });
         });
       } catch (e) {
-        finish(null);
+        if (attempts < 4) setTimeout(grab, 2500);
+        else finish(null);
       }
     }
 

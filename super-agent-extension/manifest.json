@@ -34,6 +34,9 @@
     "https://dashscope.aliyuncs.com/*",
     "https://api.moonshot.cn/*",
     "https://www.workbuddy.cn/*",
-    "https://*.workbuddy.cn/*"
+    "https://*.workbuddy.cn/*",
+    "https://docs.qq.com/*",
+    "https://saas.docs.qq.com/*",
+    "https://doc.weixin.qq.com/*"
   ]
 }

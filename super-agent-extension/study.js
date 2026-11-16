@@ -2029,12 +2029,14 @@
     });
     if (loc.length) out.push({ key: "recent", g: window.t("最近打开"), items: loc });
 
-    var libr = [];
-    DOCIDX.forEach(function(d){
-      if (d.u === curDoc.id || d.u === NOWSPACE) return;
-      libr.push({ id: d.u, title: d.t, sub: window.t(d.s) + " · " + window.t(KIND[d.k] || "文档"), kind: d.k, local: false });
-    });
-    if (libr.length) out.push({ key: "lib", g: t("资料库"), items: libr });
+    // 【v1 隐藏】资料库板块本版不提供：隐藏左侧导航「资料库」分组。
+    // 数据 DOCIDX 与后台抓取(openInStudy)逻辑均保留，后续恢复时把下面几行取消注释即可。
+    // var libr = [];
+    // DOCIDX.forEach(function(d){
+    //   if (d.u === curDoc.id || d.u === NOWSPACE) return;
+    //   libr.push({ id: d.u, title: d.t, sub: window.t(d.s) + " · " + window.t(KIND[d.k] || "文档"), kind: d.k, local: false });
+    // });
+    // if (libr.length) out.push({ key: "lib", g: t("资料库"), items: libr });
     return out;
   }
 

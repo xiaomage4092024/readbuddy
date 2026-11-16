@@ -90,7 +90,11 @@ reading,annotation,highlight,note,mindmap,AI,study,reader,research
 
 ### 隐私政策网址（Privacy Policy URL，必填）
 
-先按「第四节」发布隐私政策，再把得到的 URL 填到这里（例如 `https://你的用户名.github.io/readbuddy/privacy.html`）。
+```
+https://xiaomage4092024.github.io/readbuddy/privacy.html
+```
+
+> ✅ 已发布（GitHub 仓库：https://github.com/xiaomage4092024/readbuddy ，Pages 已启用）。
 
 ---
 
@@ -218,8 +222,8 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 - [ ] 图标 = 书 + AI 星光，1024px 无透明 ✅（已生成）
 - [ ] 扩展 Bundle ID 一致 = `com.bandu.reader.Extension` ✅（已改，含 ViewController.swift）
 - [ ] 分类 / 版权 ✅（已配）
-- [ ] 隐私政策 URL（待发布到 GitHub Pages）
+- [ ] 隐私政策 URL ✅（已发布 https://xiaomage4092024.github.io/readbuddy/privacy.html）
 - [ ] App Store Connect 创建 App 记录（待操作）
-- [ ] Xcode 归档上传（待操作）
+- [ ] Xcode 登录 Apple 账号 + 归档上传（待操作：Xcode 当前无登录账号，无法生成分发证书）
 - [ ] 截图（待准备，可先在 Mac 上运行扩展后截取）
 - [ ] 提交审核（待操作）

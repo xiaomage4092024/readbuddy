@@ -253,15 +253,19 @@ function grabDiagnostic() {
 }
 
 function looksLikeNav(text) {
-  // 识别"导航/文件树/骨架"：大量短行 + 导航特征词，说明抓到的不是正文
+  // 识别"导航/文件树/骨架"：大量极短行 + 导航词 + 无长段落
   if (!text) return false;
   var lines = String(text).split(/\n+/).filter(function (l) { return l.trim().length > 0; });
   if (lines.length < 4) return false;
-  var short = 0;
-  lines.forEach(function (l) { if (l.trim().length < 32) short++; });
+  var short = 0, hasLong = false;
+  lines.forEach(function (l) {
+    var len = l.trim().length;
+    if (len < 20) short++;
+    if (len > 50) hasLong = true; // 真正的正文一定有长句
+  });
   var ratio = short / lines.length;
   var kw = /(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(text);
-  return ratio > 0.55 && kw;
+  return ratio > 0.7 && kw && !hasLong;
 }
 
 function isCodeLike(text) {

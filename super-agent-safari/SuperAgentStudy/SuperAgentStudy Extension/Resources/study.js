@@ -2,8 +2,11 @@
   "use strict";
   var LS = "sa2_ann_v1";
   var anns = [], follow = true, activeKey = null, rendered = {};
+  // 标注按文档隔离存储：内置文档用 LS（兼容旧数据），本地/网页文档用 LS:docId
+  function annKey(doc){ doc = doc || curDoc; return (doc && doc.local) ? (LS + ":" + doc.id) : LS; }
+  function loadAnns(doc){ try { var a = JSON.parse(localStorage.getItem((doc && doc.local) ? (LS + ":" + doc.id) : LS) || "[]"); return Array.isArray(a) ? a : []; } catch(e){ return []; } }
   try { var a0 = JSON.parse(localStorage.getItem(LS) || "[]"); if (Array.isArray(a0)) anns = a0; } catch(e){}
-  function save(){ try { localStorage.setItem(LS, JSON.stringify(anns)); } catch(e){} if (libReady) syncLib(); }
+  function save(){ try { localStorage.setItem(annKey(), JSON.stringify(anns)); } catch(e){} if (libReady) syncLib(); }
   function $(s, r){ return (r || document).querySelector(s); }
   function $$(s, r){ return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
   function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -1041,8 +1044,16 @@
   var panel = $("#analysis");
   function openPanel(){ if (libOpen) return; if (window.innerWidth <= 1220) panel.classList.add("on"); }
   function closePanel(){ panel.classList.remove("on"); }
-  $("#mobAnaBtn").addEventListener("click", function(){ panel.classList.toggle("on"); });
-  $("#tabClose").addEventListener("click", closePanel);
+  // 收起右栏：窄屏关闭 overlay，宽屏切 body.panel-off 真正收起右栏
+  function toggleRightPanel(){
+    if (window.innerWidth <= 1220) closePanel();
+    else document.body.classList.toggle("panel-off");
+  }
+  $("#mobAnaBtn").addEventListener("click", function(){
+    if (window.innerWidth <= 1220) panel.classList.toggle("on");
+    else document.body.classList.remove("panel-off");
+  });
+  $("#tabClose").addEventListener("click", toggleRightPanel);
   $("#figjump").addEventListener("click", function(){
     var secCard = cards.querySelector('[data-for="' + secOf(activeKey || "s1-1") + '"]');
     if (!secCard) return;
@@ -2254,6 +2265,7 @@
 
   function openText(id, title, text, meta, url, byline){
     snapHome();
+    save(); // 保存上一文档的标注（annKey 用旧 curDoc）
     var secs = parseDoc(text), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     var titled = secs.filter(function(s){ return s.title; }).length;
@@ -2261,6 +2273,7 @@
     curDoc = { id: id, title: title || window.t("未命名文档"), local: true,
       url: url || "",
       sub: (meta ? window.t(meta) + "　" : "") + secCnt + " " + window.t("节") + "　｜　" + window.t("约") + " " + words + " " + window.t("字") };
+    anns = loadAnns(curDoc); // 加载本文档的标注（按文档隔离）
     applyTitleOverride();
 
     var html = '<div class="doc-head"><div class="kick" data-i18n="本地文档 · 可划线批注">' + window.t("本地文档 · 可划线批注") + '</div>'
@@ -2384,9 +2397,11 @@
 
   function goHome(){
     if (!homeSnap) return;
+    save(); // 保存当前 openText 文档的标注
     $(".reader").innerHTML = homeSnap;
     cards.innerHTML = cardsSnap;
     curDoc = homeDoc || { id: DOC.id, title: DOC.title, sub: "DeepSeek 产品部 · DeepSeek Harness 团队　｜　2026-10-31　｜　全文约 9,000 字", local: false, url: DOC.url };
+    anns = loadAnns(curDoc); // 加载内置文档的标注（按文档隔离）
     applyTitleOverride();
     rebindDoc();
     renderMarks(); buildTerms(); buildSummary(); switchTab("ana");

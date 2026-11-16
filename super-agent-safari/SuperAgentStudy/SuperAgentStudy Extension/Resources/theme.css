@@ -17,6 +17,7 @@
   --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
   --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --meas:35em; /* 正文测量宽度 */
+  --reader-max:760px; /* 正文列最大宽度（收起右栏后卡片居中限宽） */
   --side-bg:transparent; --side-text:var(--text-2); --side-dim:var(--text-4);
   --side-hover:var(--bg-hover); --side-active:var(--bg-hover);
   --side-line:var(--border); --side-accent:var(--accent);

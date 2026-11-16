@@ -2144,6 +2144,17 @@
     if (!t || t.length > 40) return false;
     return /^\d{1,3}\.\d{1,3}(?:[.\s、．、）)]|$)/.test(t);
   }
+  // 整行加粗的短标题（微信/富文本常见：**一、背景** / **注入模型的一条数据如何诞生**）
+  // 这类在原文是加粗小标题，抓取后变 **加粗**，需识别为章节标题，否则目录为空（0 节）
+  function isBoldHeading(t){
+    var m = t.match(/^\*\*(.+?)\*\*$/);
+    if (!m) return false;
+    var inner = m[1].trim();
+    var bare = inner.replace(/\s+/g, "");
+    if (bare.length < 4 || bare.length > 30) return false;        // 太短是强调词，太长是加粗段落
+    if (/[。！？；，、：""''）】」…]$/.test(inner)) return false;   // 句末标点结尾 → 句子而非标题
+    return true;
+  }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
     var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
@@ -2153,6 +2164,19 @@
     }
     lines.forEach(function(ln){
       var t = ln.replace(/\s+$/, "");
+      if (isBoldHeading(t)) {
+        var hb = t.replace(/^\*\*|\*\*$/g, "").trim();
+        if (isJunkLine(hb) || isBylineLine(hb)) return;
+        if (isSubNumber(hb)) {                      // **3.1 小节** → 二级小节
+          sub = { title: hb, paras: [] };
+          cur.subs.push(sub);
+        } else {                                    // 其余加粗短标题 → 一级章节
+          endSec();
+          cur = { title: hb, paras: [], subs: [] };
+          sub = null;
+        }
+        return;
+      }
       var m = t.match(/^\s{0,3}(#{1,4})\s+(.+)$/);
       if (m) {
         var level = m[1].length, h = m[2].trim();

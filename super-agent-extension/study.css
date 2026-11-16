@@ -50,6 +50,9 @@
   .panel-reopen:hover{color:var(--accent);background:var(--accent-weak)}
   .panel-reopen .rv{writing-mode:vertical-rl;font-size:12px;font-weight:600;letter-spacing:.12em}
   body.panel-off .panel-reopen{display:flex}
+  /* 收起右栏：正文列居中限宽，不再贴左、右侧留白过大 */
+  body.panel-off .doc-head,
+  body.panel-off .art{max-width:var(--reader-max); margin-left:auto; margin-right:auto}
   /* left nav */
   .side{position:sticky;top:56px;height:calc(100vh - 56px);background:var(--side-bg);padding:0;display:flex;flex-direction:column;overflow:hidden}
 

@@ -236,9 +236,75 @@ function focusStudy() {
 }
 
 function grabBodyText() {
-  // 兜底：优先取「正文容器」文本（排除左侧导航/文件树），避免整页 body 混入导航文字
-  var t = "";
-  var best = null, bestLen = 0;
+  // 兜底：优先取「正文容器」，用结构化提取保留标题层级（避免纯文本导致目录 0 节）。
+  // 说明：executeScript 注入的 func 必须自包含、可序列化，故此处内联一份 collect/inline，
+  // 逻辑与 extractArticle 内的实现保持一致，修改时需两处同步。
+  function clean(s) { return (s || "").replace(/\s+/g, " ").trim(); }
+  function inline(node) {
+    var s = "";
+    for (var i = 0; i < node.childNodes.length; i++) {
+      var c = node.childNodes[i];
+      if (c.nodeType === 3) { s += c.textContent; continue; }
+      if (c.nodeType !== 1) continue;
+      var tag = c.tagName.toLowerCase();
+      if (tag === "br") { s += " "; continue; }
+      if (tag === "img") {
+        var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
+        if (/^https?:/.test(isrc)) s += "[[IMG|" + isrc + "]]";
+        continue;
+      }
+      var inner = inline(c);
+      if (tag === "a") {
+        var href = c.getAttribute("href") || "";
+        if (c.querySelector && c.querySelector("img")) s += inner;
+        else if (href && inner.trim()) s += "[" + inner.trim() + "](" + href + ")";
+        else s += inner;
+      } else if (tag === "strong" || tag === "b") s += "**" + inner + "**";
+      else if (tag === "em" || tag === "i") s += "*" + inner + "*";
+      else if (tag === "code") s += "`" + (c.textContent || "") + "`";
+      else if (tag === "mark") s += "==" + inner + "==";
+      else s += inner;
+    }
+    return s;
+  }
+  function collect(root) {
+    var lines = [];
+    var els = root.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,img");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], tag = el.tagName.toLowerCase();
+      var par = el.parentElement, pt = par ? par.tagName.toLowerCase() : "";
+      if (tag === "img") {
+        if (el.closest && el.closest("p,li,blockquote,h1,h2,h3,h4,h5,h6,a")) continue;
+        var src = el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src") || "";
+        if (/^https?:/.test(src)) lines.push("[[IMG|" + src + "]]");
+        continue;
+      }
+      if (tag !== "li" && tag !== "blockquote" && /^(li|blockquote)$/.test(pt)) continue;
+      var t = clean(inline(el));
+      if (!t) continue;
+      if (/^h[1-6]$/.test(tag)) {
+        var lv = parseInt(tag[1], 10);
+        lines.push(new Array(lv + 1).join("#") + " " + t);
+      } else if (tag === "li") {
+        if (pt === "ol") {
+          var po = 0, sibs = par.children;
+          for (var k = 0; k < sibs.length; k++) { if (sibs[k] === el) { po = k + 1; break; } }
+          lines.push(po + ". " + t);
+        } else lines.push("- " + t);
+      } else if (tag === "blockquote") {
+        lines.push("> " + t);
+      } else if (tag === "pre") {
+        lines.push("```");
+        lines.push(String(el.textContent || "").replace(/\s+$/, ""));
+        lines.push("```");
+      } else {
+        lines.push(t);
+      }
+    }
+    return lines;
+  }
+
+  var bestEl = null, bestLen = 0;
   var els = document.querySelectorAll("main, article, section, div");
   for (var i = 0; i < els.length; i++) {
     var el = els[i];
@@ -246,11 +312,11 @@ function grabBodyText() {
     if (tx.length < 120 || tx.length > 300000) continue;
     var s = tx.slice(0, 300);
     if (/(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(s) && tx.length < 4000) continue;
-    if (tx.length > bestLen) { bestLen = tx.length; best = tx; }
+    if (tx.length > bestLen) { bestLen = tx.length; bestEl = el; }
   }
-  if (best) t = best;
-  else t = document.body ? (document.body.innerText || document.body.textContent || "") : "";
-  return { title: document.title || "", url: location.href, text: t.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: "" };
+  var root = bestEl || document.body;
+  var text = root ? collect(root).join("\n\n") : (document.body ? (document.body.innerText || "") : "");
+  return { title: document.title || "", url: location.href, text: text.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: "" };
 }
 
 function grabDiagnostic() {

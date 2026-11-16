@@ -5,147 +5,149 @@
 // 抓取当前标签页的正文（在页面上下文里执行，函数必须自包含、可序列化）
 function extractArticle() {
   var out = { title: (document.title || "").trim(), url: location.href, text: "", byline: "" };
-  var lines = [];
-  var seenImg = {};
-  var startedBody = false; // 进入正文（首个长段落）后，不再把短行当作者署名
-  var inSection = false;   // 是否已进入某个一级章节（遇到 h2/序号标题后为真）
+  var host = (location.hostname || "").toLowerCase();
 
-  // 图注 / 交互提示语（不是正文内容，跳过，避免当假段落显示）
-  function isHint(t) {
-    return /^(左右滑动查看|左右滑动查看更多|请左右滑动|左右滑动|滑动查看|上下滑动查看|上下滑动|点击查看|点击查看大图|查看大图|点击图片|点击放大|长按识别|长按识别二维码|扫码|扫码查看|扫码识别)$/.test(t);
-  }
+  function clean(s) { return (s || "").replace(/\s+/g, " ").trim(); }
 
-  // 作者 / 来源署名行（编辑｜xxx、记者：xxx、文/xxx 等），不是正文也不是标题
-  function isByline(t) {
-    if (!t || t.length > 40) return false;
-    return /^(编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
-  }
-
-  // 结尾标记（-FIN- / FIN / END / 全文完 等）
-  function isEndMark(t) {
-    if (!t || t.length > 16) return false;
-    return /^[-—–_·\s]*(FIN|END|THE\s*END|完|全文完|全文结束|本文完|（完）|【完】|\/完\/|剧终)[-—–_·\s]*$/i.test(t);
-  }
-
-  function push(t, level) {
-    t = (t || "").replace(/\s+/g, " ").trim();
-    if (!t) return;
-    if (isHint(t)) return;
-    if (isEndMark(t)) return;                 // 结尾标记：跳过
-    if (!startedBody && isByline(t)) {         // 文章开头的署名：归入 byline，不进正文
-      if (out.byline) out.byline += "　";
-      out.byline += t;
-      return;
+  // 行内：DOM → markdown（保留链接 / 加粗 / 斜体 / 行内代码 / 高亮 / 图片）
+  function inline(node) {
+    var s = "";
+    for (var i = 0; i < node.childNodes.length; i++) {
+      var c = node.childNodes[i];
+      if (c.nodeType === 3) { s += c.textContent; continue; }
+      if (c.nodeType !== 1) continue;
+      var tag = c.tagName.toLowerCase();
+      if (tag === "br") { s += "\n"; continue; }
+      if (tag === "img") {
+        var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
+        if (/^https?:/.test(isrc)) s += "[[IMG|" + isrc + "]]";
+        continue;
+      }
+      var inner = inline(c);
+      if (tag === "a") {
+        var href = c.getAttribute("href") || "";
+        if (href && inner.trim()) s += "[" + inner.trim() + "](" + href + ")";
+        else s += inner;
+      } else if (tag === "strong" || tag === "b") s += "**" + inner + "**";
+      else if (tag === "em" || tag === "i") s += "*" + inner + "*";
+      else if (tag === "code") s += "`" + (c.textContent || "") + "`";
+      else if (tag === "mark") s += "==" + inner + "==";
+      else s += inner; // span/u/del/sup 等按文本
     }
-    if (level >= 1) {
-      lines.push((level >= 3 ? "### " : (level === 2 ? "## " : "# ")) + t);
-    } else {
-      lines.push(t);
+    return s;
+  }
+
+  // 块级：DOM → markdown 行数组（保留标题层级 / 列表 / 引用块 / 代码块）
+  function blocks(node) {
+    var out = [];
+    function walk(n) {
+      for (var i = 0; i < n.childNodes.length; i++) {
+        var c = n.childNodes[i];
+        if (c.nodeType === 3) {
+          var t = clean(c.textContent);
+          if (t) out.push(t);
+          continue;
+        }
+        if (c.nodeType !== 1) continue;
+        var tag = c.tagName.toLowerCase();
+        if (tag === "script" || tag === "style" || tag === "noscript" || tag === "nav" || tag === "aside" || tag === "header" || tag === "footer" || tag === "iframe" || tag === "svg" || tag === "button" || tag === "form") continue;
+        if (/^h[1-6]$/.test(tag)) {
+          var lv = parseInt(tag[1], 10);
+          var t = clean(inline(c));
+          if (t) out.push(new Array(lv + 1).join("#") + " " + t);
+        } else if (tag === "p") {
+          var t = clean(inline(c));
+          if (t) out.push(t);
+        } else if (tag === "ul" || tag === "ol") {
+          var n2 = 0;
+          for (var k = 0; k < c.children.length; k++) {
+            var li = c.children[k];
+            if (li.tagName && li.tagName.toLowerCase() === "li") {
+              var lt = clean(inline(li));
+              if (lt) { n2++; out.push((tag === "ol" ? n2 + ". " : "- ") + lt); }
+            }
+          }
+        } else if (tag === "blockquote") {
+          var t = clean(inline(c));
+          if (t) out.push("> " + t);
+        } else if (tag === "pre") {
+          out.push("```");
+          out.push(String(c.textContent || "").replace(/\s+$/, ""));
+          out.push("```");
+        } else if (tag === "img") {
+          var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
+          if (/^https?:/.test(isrc)) out.push("[[IMG|" + isrc + "]]");
+        } else if (tag === "div" || tag === "section") {
+          // 高亮块/卡片：class 含 highlight/callout/tip/note 或 inline style 有 background/border → 引用块
+          var cls = (c.className && typeof c.className === "string" ? c.className : "");
+          var st = c.getAttribute("style") || "";
+          var isCallout = /highlight|callout|tip|note|info|warning|alert|notice|blockquote/i.test(cls) || /background|border|bg-/.test(cls + " " + st);
+          if (isCallout) {
+            var t = clean(inline(c));
+            if (t) out.push("> " + t);
+          } else {
+            walk(c);
+          }
+        } else {
+          walk(c);
+        }
+      }
     }
-    if (level === 0 && t.length > 50) startedBody = true;
+    walk(node);
+    return out;
   }
 
-  // 返回标题层级：0=段落 1=h1 2=章节 3=小节
-  function headLevel(tag, t, isStrong) {
-    // 图片说明 / 提示语黑名单
-    if (/^(左右滑动查看|滑动查看|上下滑动|点击查看|查看大图|点击图片|长按识别|扫码|图片来源|图片说明)$/.test(t)) return 0;
-    // 含"滑动/查看/扫码/识别/图片"等词的，不当标题
-    if (/(滑动|查看大图|扫码|识别二维码|图片来源)/.test(t)) return 0;
-    if (tag === "h1") return 1;
-    if (tag === "h2") { inSection = true; return 2; }
-    if (tag === "h3" || tag === "h4") return 3;
-    // 无 h 标签 → 启发式：序号标题（一、/1./第X章）当章节；加粗短句按是否已进入章节决定层级
-    if (/^(第[0-9一二三四五六七八九十百]+[章节部分篇]|[一二三四五六七八九十]+[、.．]|[0-9]{1,2}[、.．])/.test(t)) { inSection = true; return 2; }
-    if (isStrong && t.length <= 40) return inSection ? 3 : 2;
-    return 0;
+  // 是否像导航/文件树文字（用于排除 WorkBuddy 左侧栏）
+  function navLike(s) {
+    return /(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站|Used |Upgrade)/i.test(s);
   }
 
-  function imgSrc(el) {
-    return el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src") || "";
-  }
-  function addImg(src) {
-    if (!/^https?:/.test(src)) return;
-    // 去微信图片的缩放参数，尽量用原图
-    if (seenImg[src]) return;
-    seenImg[src] = 1;
-    lines.push("[[IMG|" + src + "]]");
+  // WorkBuddy 顶层：找正文容器，排除左侧导航；找不到返回 null（不抓导航）
+  function findWbContent() {
+    var direct = document.querySelector("main, [class*='main-layout-content'], [class*='doc-content'], [class*='article-content'], [class*='content-pc'], [class*='preview'], [class*='markdown'], [class*='prose']");
+    if (direct) {
+      var dt = (direct.innerText || "").replace(/\s+/g, "");
+      if (dt.length > 80 && !navLike(dt.slice(0, 400))) return direct;
+    }
+    var best = null, bestLen = 0;
+    var els = document.querySelectorAll("main, article, section, div");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      var cls = (el.className && typeof el.className === "string" ? el.className : "") + " " + (el.id || "");
+      if (/nav|sidebar|side-|menu|tree|aside|header|footer|toolbar|drawer/i.test(cls)) continue;
+      var tx = (el.innerText || "").trim();
+      if (tx.length < 120 || tx.length > 300000) continue;
+      if (navLike(tx.slice(0, 400)) && tx.length < 4000) continue;
+      if (tx.length > bestLen) { bestLen = tx.length; best = el; }
+    }
+    return best;
   }
 
   // 1) 微信公众号正文（#js_content）
   var js = document.querySelector("#js_content");
   if (js) {
-    var blocks = js.querySelectorAll("p, h1, h2, h3, h4, li, img");
-    for (var i = 0; i < blocks.length; i++) {
-      var b = blocks[i], tag = b.tagName.toLowerCase();
-      if (tag === "img") { addImg(imgSrc(b)); continue; }
-      var t = (b.innerText || b.textContent || "").replace(/\s+/g, " ").trim();
-      if (!t) continue;
-      var isStrong = !!(b.querySelector && b.querySelector("strong, b"));
-      push(t, headLevel(tag, t, isStrong));
-    }
-    out.text = lines.join("\n\n");
+    var by = document.querySelector("#meta_content, .rich_media_meta_text, .wx_byline, #js_name");
+    if (by) out.byline = clean(by.textContent);
+    out.text = blocks(js).join("\n\n");
     return out;
   }
 
-  // 2) WorkBuddy 顶层页面（workbuddy.cn）：正文在中间内容容器，需排除左侧导航/文件树
-  if (/workbuddy\.cn$/.test((location.hostname || "").toLowerCase())) {
-    var wb = null;
-    // 直接命中内容容器（class/id 含 content/doc/article/preview/main 等语义）
-    var direct = document.querySelector("main, [class*='main-layout-content'], [class*='doc-content'], [class*='article-content'], [class*='content-pc'], [class*='preview']");
-    if (direct && (direct.innerText || "").replace(/\s+/g, "").length > 80) wb = direct;
-    if (!wb) {
-      // 启发式：找含正文最多、且非导航/文件树的容器
-      var bestLen = 0;
-      var cand = document.querySelectorAll("main, article, section, div");
-      for (var x = 0; x < cand.length; x++) {
-        var el = cand[x];
-        var tx = (el.innerText || "").trim();
-        if (tx.length < 120 || tx.length > 300000) continue;
-        var s = tx.slice(0, 300);
-        if (/(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(s) && tx.length < 4000) continue;
-        if (tx.length > bestLen) { bestLen = tx.length; wb = el; }
-      }
-    }
-    if (wb) {
-      var wps = wb.querySelectorAll("h1, h2, h3, h4, p, li, img");
-      for (var w = 0; w < wps.length; w++) {
-        var we = wps[w], wtag = we.tagName.toLowerCase();
-        if (wtag === "img") { addImg(imgSrc(we)); continue; }
-        var wt = (we.innerText || we.textContent || "").replace(/\s+/g, " ").trim();
-        if (!wt) continue;
-        var ws = !!(we.querySelector && we.querySelector("strong, b"));
-        push(wt, headLevel(wtag, wt, ws));
-      }
-      if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
-      lines = [];
-    }
+  // 2) WorkBuddy 顶层：只取正文容器，取不到就返回空（让 pickBest 去 iframe 里找正文，不抓导航）
+  if (/workbuddy\.cn$/.test(host)) {
+    var wb = findWbContent();
+    out.text = wb ? blocks(wb).join("\n\n") : "";
+    return out;
   }
 
   // 3) 通用网页：优先 <article>
   var root = document.querySelector("article");
   if (root) {
-    var ps = root.querySelectorAll("h1, h2, h3, h4, p, li, img");
-    for (var j = 0; j < ps.length; j++) {
-      var q = ps[j], tag2 = q.tagName.toLowerCase();
-      if (tag2 === "img") { addImg(imgSrc(q)); continue; }
-      var t2 = (q.innerText || q.textContent || "").replace(/\s+/g, " ").trim();
-      if (!t2) continue;
-      // 短段落：跳过图注/碎片，但正文前的作者署名（编辑｜xx 等）放行给 push 提取 byline
-      if (tag2 === "p" && t2.length < 20 && !(!startedBody && isByline(t2))) continue;
-      var strong2 = !!(q.querySelector && q.querySelector("strong, b"));
-      push(t2, headLevel(tag2, t2, strong2));
-    }
-    if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
-    lines = [];
+    out.text = blocks(root).join("\n\n");
+    if (out.text.replace(/\s+/g, "").length > 40) return out;
   }
 
-  // 3) 兜底：全文档 p 标签
-  var all = document.querySelectorAll("p");
-  for (var k = 0; k < all.length; k++) {
-    var t3 = (all[k].innerText || all[k].textContent || "").replace(/\s+/g, " ").trim();
-    if (t3.length >= 20) push(t3, 0);
-  }
-  out.text = lines.join("\n\n");
+  // 4) 兜底：整页 body（blocks 内已排除 script/nav/aside 等）
+  out.text = blocks(document.body).join("\n\n");
   return out;
 }
 
@@ -341,7 +343,17 @@ function pickBest(results) {
   return best;
 }
 
-function openUrlInStudy(url) {
+// 从文本（markdown [t](url) 或纯文本）里提取第一个外链
+function extractUrl(text) {
+  var s = String(text || "");
+  var m = s.match(/\]\((https?:\/\/[^)\s]+)\)/);
+  if (m) return m[1];
+  m = s.match(/https?:\/\/[^\s)\]]+/);
+  return m ? m[0] : null;
+}
+
+function openUrlInStudy(url, depth) {
+  depth = depth || 0;
   chrome.tabs.create({ url: url, active: false }, function (tab) {
     if (chrome.runtime.lastError || !tab || tab.id == null) {
       // 后台开标签失败 → 降级前台打开
@@ -355,6 +367,13 @@ function openUrlInStudy(url) {
       done = true;
       chrome.tabs.remove(tabId, function () { var e = chrome.runtime.lastError; }); // 消费 lastError（tab 可能已被关/丢弃）
       if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
+        // 链接卡片（内容很短且含外部链接，如 workbuddy 里的「链接」类型文档指向微信公众号）→ 跟随链接再抓
+        var clean = a.text.replace(/\s+/g, "");
+        var link = clean.length < 300 ? extractUrl(a.text) : null;
+        if (link && depth < 2 && !/workbuddy\.cn|codebuddy\.work/.test(link)) {
+          openUrlInStudy(link, depth + 1);
+          return;
+        }
         chrome.storage.local.set({ pendingArticle: a }, focusStudy);
       } else {
         // 抓不到正文（登录墙 / 反爬 / 渲染异常 / 文件夹列表）→ 降级前台打开原链接

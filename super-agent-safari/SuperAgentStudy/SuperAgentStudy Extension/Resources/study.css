@@ -80,6 +80,12 @@
   .art li.on{background:var(--accent-weak);box-shadow:inset 2px 0 0 var(--accent)}
   .art b{font-weight:600;color:var(--text-1)}
   .art code{font-family:ui-monospace,Menlo,monospace;font-size:.85em;background:var(--bg-inset);border:1px solid var(--border);border-radius:6px;padding:.05em .32em}
+  .art a{color:var(--accent);text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--accent-border);transition:color .15s}
+  .art a:hover{color:var(--accent-strong);text-decoration-color:var(--accent)}
+  /* 原文自带高亮（==文字==），区别于用户标注的 mark.hl */
+  .art mark:not([class]){background:var(--hl1);border-radius:4px;padding:.02em .18em;color:inherit}
+  /* 引用块 / 高亮块（> 文字）——来自原文的 callout / 提示框 */
+  .art blockquote{font-size:var(--fs-body);line-height:var(--lh-body);margin:0 0 1.05em;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-weak);color:var(--text-1);max-width:var(--meas)}
   .art .figref{
     max-width:var(--meas);margin:8px 0 18px;padding:9px 12px;border:1px dashed var(--border-strong);border-radius:8px;
     font-size:12px;color:var(--text-3);line-height:1.6;cursor:pointer;display:flex;gap:8px;align-items:center;background:var(--bg-soft);

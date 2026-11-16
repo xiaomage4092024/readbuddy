@@ -2112,8 +2112,8 @@
       else toast("这篇正文没留下来，重新打开一次文件吧");
       return;
     }
-    // 文件夹 / 链接类型：本身没有文章正文可抓，直接打开 workbuddy 查看
-    if (kind === "folder" || kind === "link") {
+    // 文件夹类型：本身是文件列表，没有文章正文可抓，直接打开 workbuddy 查看
+    if (kind === "folder") {
       window.open(id, "_blank", "noopener");
       return;
     }
@@ -2166,8 +2166,10 @@
           sub = null;
         }
       } else if (t.trim()) {
-        var p = t.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "").trim();
-        if (isJunkLine(p)) return;                        // 结尾标记跳过
+        // 保留列表(- / 1.) 与引用(>)标记，供渲染层识别；仅用去标记后的文本判断结尾标记
+        var p = t.trim();
+        var bare = p.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "");
+        if (isJunkLine(bare)) return;                     // 结尾标记跳过
         (sub || cur).paras.push(p);
       }
     });
@@ -2266,6 +2268,38 @@
     homeDoc = { id: curDoc.id, title: curDoc.title, sub: curDoc.sub, local: false, url: curDoc.url };
   }
 
+  // 一组段落 → HTML：识别引用块(>)、无序列表(-)、有序列表(1.)、普通段落，行内走 inlineRich
+  function renderParaGroup(paras, startIdx, secIdx, kBase){
+    var html = "", i = startIdx;
+    var t = (paras[i] || "").trim();
+    if (/^>\s?/.test(t)) {
+      html += '<blockquote data-k="L' + secIdx + '-' + kBase + '">' + inlineRich(t.replace(/^>\s?/, "")) + '</blockquote>';
+      return { html: html, n: 1 };
+    }
+    if (/^[-*+]\s+/.test(t)) {
+      html += '<ul>';
+      var o = 0;
+      while (i < paras.length && /^[-*+]\s+/.test((paras[i] || "").trim())) {
+        html += '<li data-k="L' + secIdx + '-' + (kBase + o) + '">' + inlineRich(paras[i].trim().replace(/^[-*+]\s+/, "")) + '</li>';
+        i++; o++;
+      }
+      html += '</ul>';
+      return { html: html, n: o };
+    }
+    if (/^\d+[.)]\s+/.test(t)) {
+      html += '<ol>';
+      var o2 = 0;
+      while (i < paras.length && /^\d+[.)]\s+/.test((paras[i] || "").trim())) {
+        html += '<li data-k="L' + secIdx + '-' + (kBase + o2) + '">' + inlineRich(paras[i].trim().replace(/^\d+[.)]\s+/, "")) + '</li>';
+        i++; o2++;
+      }
+      html += '</ol>';
+      return { html: html, n: o2 };
+    }
+    html += '<p data-k="L' + secIdx + '-' + kBase + '">' + inlineRich(t) + '</p>';
+    return { html: html, n: 1 };
+  }
+
   function openText(id, title, text, meta, url, byline){
     snapHome();
     save(); // 保存上一文档的标注（annKey 用旧 curDoc）
@@ -2290,37 +2324,41 @@
       var hasHead = !!s.title;
       if (hasHead) secNo++;
       html += '<section class="art" id="L' + (i + 1) + '">'
-        + (hasHead ? '<h2><span class="sn">' + pad2(secNo) + '</span>' + esc(s.title) + '</h2>' : '');
-      var j = 0;
-      while (j < s.paras.length) {
-        var p = s.paras[j];
-        var m = p.match(IMG_RE);
-        if (m) {
-          // 收集连续图片：多张 → 左右滑动轮播；单张 → 居中显示
-          var imgs = [];
-          while (j < s.paras.length && (m = s.paras[j].match(IMG_RE))) {
-            imgs.push(m[1]);
-            j++;
-          }
-          if (imgs.length > 1) {
-            html += '<figure class="gal"><div class="galbar"><span>' + window.t("← 左右滑动查看 →") + '</span></div>'
-              + '<div class="galscroll">'
-              + imgs.map(function(src, k){ return '<img src="' + esc(src) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("配图") + ' ' + (k + 1) + '">'; }).join("")
-              + '</div><figcaption>' + window.t("原文配图") + ' · ' + imgs.length + ' ' + window.t("张") + '</figcaption></figure>';
+        + (hasHead ? '<h2><span class="sn">' + pad2(secNo) + '</span>' + inlineRich(s.title) + '</h2>' : '');
+      var k = 0; // 章节内段落序号（主段落 + 二级小节段落 统一计数）
+      function emit(list){
+        var idx = 0;
+        while (idx < list.length) {
+          var p = list[idx];
+          var m = p.match(IMG_RE);
+          if (m) {
+            // 收集连续图片：多张 → 左右滑动轮播；单张 → 居中显示
+            var imgs = [];
+            while (idx < list.length && (m = list[idx].match(IMG_RE))) {
+              imgs.push(m[1]);
+              idx++;
+            }
+            k += imgs.length;
+            if (imgs.length > 1) {
+              html += '<figure class="gal"><div class="galbar"><span>' + window.t("← 左右滑动查看 →") + '</span></div>'
+                + '<div class="galscroll">'
+                + imgs.map(function(src, z){ return '<img src="' + esc(src) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("配图") + ' ' + (z + 1) + '">'; }).join("")
+                + '</div><figcaption>' + window.t("原文配图") + ' · ' + imgs.length + ' ' + window.t("张") + '</figcaption></figure>';
+            } else {
+              html += '<figure class="figimg"><img src="' + esc(imgs[0]) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("原文配图") + '"><figcaption>' + window.t("原文配图") + '</figcaption></figure>';
+            }
           } else {
-            html += '<figure class="figimg"><img src="' + esc(imgs[0]) + '" referrerpolicy="no-referrer" loading="lazy" alt="' + window.t("原文配图") + '"><figcaption>' + window.t("原文配图") + '</figcaption></figure>';
+            var g = renderParaGroup(list, idx, i + 1, k + 1);
+            html += g.html;
+            idx += g.n;
+            k += g.n;
           }
-        } else {
-          html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
-          j++;
         }
       }
+      emit(s.paras);
       (s.subs || []).forEach(function(sb){
-        html += '<h3>' + esc(sb.title) + '</h3>';
-        sb.paras.forEach(function(p){
-          j++;
-          html += '<p data-k="L' + (i + 1) + '-' + (j + 1) + '">' + esc(p) + '</p>';
-        });
+        html += '<h3>' + inlineRich(sb.title) + '</h3>';
+        emit(sb.paras);
       });
       html += '</section>';
     });
@@ -2769,7 +2807,35 @@
   }
 
   function inlineRich(s){
-    return esc(s).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/`(.+?)`/g, "<code>$1</code>");
+    // 行内富文本：链接 [t](url)、加粗 **t**、行内代码 `t`、高亮 ==t==（可嵌套）
+    var src = String(s), out = "", i = 0;
+    while (i < src.length) {
+      var ch = src[i];
+      if (ch === "[") {
+        var close = src.indexOf("](", i + 1);
+        var end = close >= 0 ? src.indexOf(")", close + 2) : -1;
+        if (close > i && end > close) {
+          out += '<a href="' + esc(src.slice(close + 2, end)) + '" target="_blank" rel="noopener">' + inlineRich(src.slice(i + 1, close)) + '</a>';
+          i = end + 1;
+          continue;
+        }
+      }
+      if (src.substr(i, 2) === "**") {
+        var e2 = src.indexOf("**", i + 2);
+        if (e2 > i) { out += "<b>" + inlineRich(src.slice(i + 2, e2)) + "</b>"; i = e2 + 2; continue; }
+      }
+      if (src.substr(i, 2) === "==") {
+        var e4 = src.indexOf("==", i + 2);
+        if (e4 > i) { out += "<mark>" + inlineRich(src.slice(i + 2, e4)) + "</mark>"; i = e4 + 2; continue; }
+      }
+      if (ch === "`") {
+        var e3 = src.indexOf("`", i + 1);
+        if (e3 > i) { out += "<code>" + esc(src.slice(i + 1, e3)) + "</code>"; i = e3 + 1; continue; }
+      }
+      out += esc(ch);
+      i++;
+    }
+    return out;
   }
 
   // 把「A → B → C」箭头链渲染成横向流程节点

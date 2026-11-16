@@ -35,8 +35,10 @@
     "https://api.moonshot.cn/*",
     "https://www.workbuddy.cn/*",
     "https://*.workbuddy.cn/*",
+    "https://*.codebuddy.work/*",
     "https://docs.qq.com/*",
     "https://saas.docs.qq.com/*",
-    "https://doc.weixin.qq.com/*"
+    "https://doc.weixin.qq.com/*",
+    "https://open.weixin.qq.com/*"
   ]
 }

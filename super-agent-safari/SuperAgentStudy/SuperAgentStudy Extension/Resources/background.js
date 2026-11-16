@@ -87,7 +87,41 @@ function extractArticle() {
     return out;
   }
 
-  // 2) 通用网页：优先 <article>
+  // 2) WorkBuddy 顶层页面（workbuddy.cn）：正文在中间内容容器，需排除左侧导航/文件树
+  if (/workbuddy\.cn$/.test((location.hostname || "").toLowerCase())) {
+    var wb = null;
+    // 直接命中内容容器（class/id 含 content/doc/article/preview/main 等语义）
+    var direct = document.querySelector("main, [class*='main-layout-content'], [class*='doc-content'], [class*='article-content'], [class*='content-pc'], [class*='preview']");
+    if (direct && (direct.innerText || "").replace(/\s+/g, "").length > 80) wb = direct;
+    if (!wb) {
+      // 启发式：找含正文最多、且非导航/文件树的容器
+      var bestLen = 0;
+      var cand = document.querySelectorAll("main, article, section, div");
+      for (var x = 0; x < cand.length; x++) {
+        var el = cand[x];
+        var tx = (el.innerText || "").trim();
+        if (tx.length < 120 || tx.length > 300000) continue;
+        var s = tx.slice(0, 300);
+        if (/(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(s) && tx.length < 4000) continue;
+        if (tx.length > bestLen) { bestLen = tx.length; wb = el; }
+      }
+    }
+    if (wb) {
+      var wps = wb.querySelectorAll("h1, h2, h3, h4, p, li, img");
+      for (var w = 0; w < wps.length; w++) {
+        var we = wps[w], wtag = we.tagName.toLowerCase();
+        if (wtag === "img") { addImg(imgSrc(we)); continue; }
+        var wt = (we.innerText || we.textContent || "").replace(/\s+/g, " ").trim();
+        if (!wt) continue;
+        var ws = !!(we.querySelector && we.querySelector("strong, b"));
+        push(wt, headLevel(wtag, wt, ws));
+      }
+      if (lines.length >= 3) { out.text = lines.join("\n\n"); return out; }
+      lines = [];
+    }
+  }
+
+  // 3) 通用网页：优先 <article>
   var root = document.querySelector("article");
   if (root) {
     var ps = root.querySelectorAll("h1, h2, h3, h4, p, li, img");
@@ -217,8 +251,20 @@ function focusStudy() {
 }
 
 function grabBodyText() {
-  // 兜底：抓整页可见文本（若正文在 iframe 里，配合 allFrames 覆盖各 frame）
-  var t = document.body ? (document.body.innerText || document.body.textContent || "") : "";
+  // 兜底：优先取「正文容器」文本（排除左侧导航/文件树），避免整页 body 混入导航文字
+  var t = "";
+  var best = null, bestLen = 0;
+  var els = document.querySelectorAll("main, article, section, div");
+  for (var i = 0; i < els.length; i++) {
+    var el = els[i];
+    var tx = (el.innerText || "").trim();
+    if (tx.length < 120 || tx.length > 300000) continue;
+    var s = tx.slice(0, 300);
+    if (/(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(s) && tx.length < 4000) continue;
+    if (tx.length > bestLen) { bestLen = tx.length; best = tx; }
+  }
+  if (best) t = best;
+  else t = document.body ? (document.body.innerText || document.body.textContent || "") : "";
   return { title: document.title || "", url: location.href, text: t.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: "" };
 }
 
@@ -363,5 +409,7 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (msg && msg.type === "openInStudy" && msg.url && /^https?:\/\//.test(msg.url)) {
     openUrlInStudy(String(msg.url));
   }
+  // 同步回执，关闭消息端口，避免发送端「The message port closed before a response」报错
+  try { sendResponse({ ok: true }); } catch (e) {}
   return false;
 });

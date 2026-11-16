@@ -38,11 +38,18 @@
   .shell{display:grid;grid-template-columns:238px minmax(0,1fr) 438px;max-width:1660px;margin:0 auto;align-items:start}
   /* 脑图模式：右栏扩宽为独立「脑图画布」，原文列收缩但保底可读、不被覆盖 */
   .shell.mm-wide{grid-template-columns:238px minmax(320px,1fr) min(56vw,900px)}
-  /* 宽屏收起右栏：右栏隐藏、正文占满，顶栏「分析面板」按钮现身作展开入口 */
+  /* 宽屏收起右栏：右栏隐藏、正文占满；右缘出现细长「展开」手柄（原地可寻，不跳顶栏） */
   body.panel-off .shell{grid-template-columns:238px minmax(0,1fr)}
   body.panel-off .shell.mm-wide{grid-template-columns:238px minmax(0,1fr)}
   body.panel-off .analysis{display:none}
-  body.panel-off .mob{display:inline-flex}
+  /* 收起后右缘的「展开分析面板」手柄：固定在原右栏位置，竖向文字 + 左箭头 */
+  .panel-reopen{display:none;position:fixed;top:56px;right:0;bottom:0;width:34px;z-index:40;
+    flex-direction:column;align-items:center;gap:12px;padding-top:14px;
+    background:var(--side-bg);border-left:1px solid var(--border);cursor:pointer;
+    color:var(--text-3);transition:color .15s,background .15s}
+  .panel-reopen:hover{color:var(--accent);background:var(--accent-weak)}
+  .panel-reopen .rv{writing-mode:vertical-rl;font-size:12px;font-weight:600;letter-spacing:.12em}
+  body.panel-off .panel-reopen{display:flex}
   /* left nav */
   .side{position:sticky;top:56px;height:calc(100vh - 56px);background:var(--side-bg);padding:0;display:flex;flex-direction:column;overflow:hidden}
 

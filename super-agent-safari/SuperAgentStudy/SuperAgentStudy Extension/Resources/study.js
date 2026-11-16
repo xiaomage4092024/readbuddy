@@ -1054,6 +1054,7 @@
     else document.body.classList.remove("panel-off");
   });
   $("#tabClose").addEventListener("click", toggleRightPanel);
+  $("#panelReopen").addEventListener("click", function(){ document.body.classList.remove("panel-off"); });
   $("#figjump").addEventListener("click", function(){
     var secCard = cards.querySelector('[data-for="' + secOf(activeKey || "s1-1") + '"]');
     if (!secCard) return;
@@ -2119,7 +2120,9 @@
     // 文档 / 网页类型 → 后台抓取后在伴读内打开（复用浏览器登录态，不跳外站）
     if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.sendMessage) {
       toast(window.t("正在抓取并打开…"));
-      chrome.runtime.sendMessage({ type: "openInStudy", url: id }, function () {});
+      chrome.runtime.sendMessage({ type: "openInStudy", url: id }, function () {
+        var err = chrome.runtime.lastError; // 消费 lastError，避免 Unchecked 报错
+      });
     } else {
       window.open(id, "_blank", "noopener");
     }

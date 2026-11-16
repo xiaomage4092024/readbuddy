@@ -402,7 +402,7 @@
         <div class="tab" id="tabRecall" data-i18n="回查">回查</div>
         <div class="tab" id="tabSum" data-i18n="摘要">摘要</div>
         <div class="spacer"></div>
-        <button class="tabclose" id="tabClose" title="收起右栏" aria-label="收起右栏">
+        <button class="tabclose" id="tabClose" title="收起右栏" aria-label="收起右栏" data-i18n-title="收起右栏" data-i18n-aria="收起右栏">
           <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4l4 4-4 4"/></svg>
         </button>
       </div>
@@ -1112,6 +1112,10 @@
       <button id="clearBtn" data-i18n="清空">清空</button>
     </div>
   </aside>
+  <button class="panel-reopen" id="panelReopen" title="展开分析面板" aria-label="展开分析面板" data-i18n-title="展开分析面板" data-i18n-aria="展开分析面板">
+    <svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 4l-4 4 4 4"/></svg>
+    <span class="rv" data-i18n="分析面板">分析面板</span>
+  </button>
 </div>
 
 <aside class="recall" id="recall">

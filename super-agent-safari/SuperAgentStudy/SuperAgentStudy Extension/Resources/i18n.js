@@ -7,6 +7,8 @@
     "导出": "Export",
     "模型配置": "Model",
     "分析面板": "Analysis panel",
+    "展开分析面板": "Expand analysis panel",
+    "收起右栏": "Collapse panel",
     "语言": "Language",
 
     /* ---- 右栏 tab ---- */

@@ -9,7 +9,7 @@ function extractArticle() {
 
   function clean(s) { return (s || "").replace(/\s+/g, " ").trim(); }
 
-  // 行内：DOM → markdown（保留链接 / 加粗 / 斜体 / 行内代码 / 高亮 / 图片）
+  // 行内：块元素内部 → markdown（链接 / 加粗 / 斜体 / 行内代码 / 高亮 / 图片）
   function inline(node) {
     var s = "";
     for (var i = 0; i < node.childNodes.length; i++) {
@@ -17,7 +17,7 @@ function extractArticle() {
       if (c.nodeType === 3) { s += c.textContent; continue; }
       if (c.nodeType !== 1) continue;
       var tag = c.tagName.toLowerCase();
-      if (tag === "br") { s += "\n"; continue; }
+      if (tag === "br") { s += " "; continue; }
       if (tag === "img") {
         var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
         if (/^https?:/.test(isrc)) s += "[[IMG|" + isrc + "]]";
@@ -26,7 +26,9 @@ function extractArticle() {
       var inner = inline(c);
       if (tag === "a") {
         var href = c.getAttribute("href") || "";
-        if (href && inner.trim()) s += "[" + inner.trim() + "](" + href + ")";
+        var isImgLink = c.querySelector && c.querySelector("img");
+        if (isImgLink) s += inner;                       // 图片链接：只留图，不包链接
+        else if (href && inner.trim()) s += "[" + inner.trim() + "](" + href + ")";
         else s += inner;
       } else if (tag === "strong" || tag === "b") s += "**" + inner + "**";
       else if (tag === "em" || tag === "i") s += "*" + inner + "*";
@@ -37,64 +39,45 @@ function extractArticle() {
     return s;
   }
 
-  // 块级：DOM → markdown 行数组（保留标题层级 / 列表 / 引用块 / 代码块）
-  function blocks(node) {
-    var out = [];
-    function walk(n) {
-      for (var i = 0; i < n.childNodes.length; i++) {
-        var c = n.childNodes[i];
-        if (c.nodeType === 3) {
-          var t = clean(c.textContent);
-          if (t) out.push(t);
-          continue;
-        }
-        if (c.nodeType !== 1) continue;
-        var tag = c.tagName.toLowerCase();
-        if (tag === "script" || tag === "style" || tag === "noscript" || tag === "nav" || tag === "aside" || tag === "header" || tag === "footer" || tag === "iframe" || tag === "svg" || tag === "button" || tag === "form") continue;
-        if (/^h[1-6]$/.test(tag)) {
-          var lv = parseInt(tag[1], 10);
-          var t = clean(inline(c));
-          if (t) out.push(new Array(lv + 1).join("#") + " " + t);
-        } else if (tag === "p") {
-          var t = clean(inline(c));
-          if (t) out.push(t);
-        } else if (tag === "ul" || tag === "ol") {
-          var n2 = 0;
-          for (var k = 0; k < c.children.length; k++) {
-            var li = c.children[k];
-            if (li.tagName && li.tagName.toLowerCase() === "li") {
-              var lt = clean(inline(li));
-              if (lt) { n2++; out.push((tag === "ol" ? n2 + ". " : "- ") + lt); }
-            }
-          }
-        } else if (tag === "blockquote") {
-          var t = clean(inline(c));
-          if (t) out.push("> " + t);
-        } else if (tag === "pre") {
-          out.push("```");
-          out.push(String(c.textContent || "").replace(/\s+$/, ""));
-          out.push("```");
-        } else if (tag === "img") {
-          var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
-          if (/^https?:/.test(isrc)) out.push("[[IMG|" + isrc + "]]");
-        } else if (tag === "div" || tag === "section") {
-          // 高亮块/卡片：class 含 highlight/callout/tip/note 或 inline style 有 background/border → 引用块
-          var cls = (c.className && typeof c.className === "string" ? c.className : "");
-          var st = c.getAttribute("style") || "";
-          var isCallout = /highlight|callout|tip|note|info|warning|alert|notice|blockquote/i.test(cls) || /background|border|bg-/.test(cls + " " + st);
-          if (isCallout) {
-            var t = clean(inline(c));
-            if (t) out.push("> " + t);
-          } else {
-            walk(c);
-          }
+  // 容器 → markdown 行数组：用 querySelectorAll 收集块元素（可靠，不漏内容），行内用 inline 保留格式
+  function collect(root) {
+    var lines = [];
+    var els = root.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,img");
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i], tag = el.tagName.toLowerCase();
+      var par = el.parentElement, pt = par ? par.tagName.toLowerCase() : "";
+      if (tag === "img") {
+        if (el.closest && el.closest("p,li,blockquote,h1,h2,h3,h4,h5,h6,a")) continue; // 已由父块 inline 处理
+        var src = el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src") || "";
+        if (/^https?:/.test(src)) lines.push("[[IMG|" + src + "]]");
+        continue;
+      }
+      // 嵌套在 li/blockquote 里的 p/标题/pre：由父块 inline 处理，避免重复
+      if (tag !== "li" && tag !== "blockquote" && /^(li|blockquote)$/.test(pt)) continue;
+      var t = clean(inline(el));
+      if (!t) continue;
+      if (/^h[1-6]$/.test(tag)) {
+        var lv = parseInt(tag[1], 10);
+        lines.push(new Array(lv + 1).join("#") + " " + t);
+      } else if (tag === "li") {
+        if (pt === "ol") {
+          var po = 0, sibs = par.children;
+          for (var k = 0; k < sibs.length; k++) { if (sibs[k] === el) { po = k + 1; break; } }
+          lines.push(po + ". " + t);
         } else {
-          walk(c);
+          lines.push("- " + t);
         }
+      } else if (tag === "blockquote") {
+        lines.push("> " + t);
+      } else if (tag === "pre") {
+        lines.push("```");
+        lines.push(String(el.textContent || "").replace(/\s+$/, ""));
+        lines.push("```");
+      } else {
+        lines.push(t); // p
       }
     }
-    walk(node);
-    return out;
+    return lines;
   }
 
   // 是否像导航/文件树文字（用于排除 WorkBuddy 左侧栏）
@@ -102,12 +85,12 @@ function extractArticle() {
     return /(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站|Used |Upgrade)/i.test(s);
   }
 
-  // WorkBuddy 顶层：找正文容器，排除左侧导航；找不到返回 null（不抓导航）
+  // WorkBuddy 顶层：找正文容器，排除左侧导航；找不到/太小返回 null（不抓导航、不抓预览碎片）
   function findWbContent() {
     var direct = document.querySelector("main, [class*='main-layout-content'], [class*='doc-content'], [class*='article-content'], [class*='content-pc'], [class*='preview'], [class*='markdown'], [class*='prose']");
     if (direct) {
       var dt = (direct.innerText || "").replace(/\s+/g, "");
-      if (dt.length > 80 && !navLike(dt.slice(0, 400))) return direct;
+      if (dt.length > 200 && !navLike(dt.slice(0, 400))) return direct;
     }
     var best = null, bestLen = 0;
     var els = document.querySelectorAll("main, article, section, div");
@@ -116,7 +99,7 @@ function extractArticle() {
       var cls = (el.className && typeof el.className === "string" ? el.className : "") + " " + (el.id || "");
       if (/nav|sidebar|side-|menu|tree|aside|header|footer|toolbar|drawer/i.test(cls)) continue;
       var tx = (el.innerText || "").trim();
-      if (tx.length < 120 || tx.length > 300000) continue;
+      if (tx.length < 200 || tx.length > 300000) continue;
       if (navLike(tx.slice(0, 400)) && tx.length < 4000) continue;
       if (tx.length > bestLen) { bestLen = tx.length; best = el; }
     }
@@ -128,26 +111,26 @@ function extractArticle() {
   if (js) {
     var by = document.querySelector("#meta_content, .rich_media_meta_text, .wx_byline, #js_name");
     if (by) out.byline = clean(by.textContent);
-    out.text = blocks(js).join("\n\n");
+    out.text = collect(js).join("\n\n");
     return out;
   }
 
   // 2) WorkBuddy 顶层：只取正文容器，取不到就返回空（让 pickBest 去 iframe 里找正文，不抓导航）
   if (/workbuddy\.cn$/.test(host)) {
     var wb = findWbContent();
-    out.text = wb ? blocks(wb).join("\n\n") : "";
+    out.text = wb ? collect(wb).join("\n\n") : "";
     return out;
   }
 
   // 3) 通用网页：优先 <article>
   var root = document.querySelector("article");
   if (root) {
-    out.text = blocks(root).join("\n\n");
+    out.text = collect(root).join("\n\n");
     if (out.text.replace(/\s+/g, "").length > 40) return out;
   }
 
-  // 4) 兜底：整页 body（blocks 内已排除 script/nav/aside 等）
-  out.text = blocks(document.body).join("\n\n");
+  // 4) 兜底：整页 body（collect 只取块元素，天然排除 script/nav 里的散文本）
+  out.text = collect(document.body).join("\n\n");
   return out;
 }
 

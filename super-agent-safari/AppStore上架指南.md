@@ -8,7 +8,7 @@
 
 | 项目           | 值                                          |
 | ------------ | ------------------------------------------ |
-| App 名称       | 伴读                                         |
+| App 名称       | 伴读·Readbuddy                                |
 | Bundle ID    | `com.bandu.reader`                         |
 | 扩展 Bundle ID | `com.bandu.reader.Extension`               |
 | 签名 Team ID   | `MHBKVQF9DB`（Apple Development）            |
@@ -223,7 +223,7 @@ h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
 - [ ] 扩展 Bundle ID 一致 = `com.bandu.reader.Extension` ✅（已改，含 ViewController.swift）
 - [ ] 分类 / 版权 ✅（已配）
 - [ ] 隐私政策 URL ✅（已发布 https://xiaomage4092024.github.io/readbuddy/privacy.html）
-- [ ] App Store Connect 创建 App 记录（待操作）
-- [ ] Xcode 登录 Apple 账号 + 归档上传（待操作：Xcode 当前无登录账号，无法生成分发证书）
+- [ ] App Store Connect 创建 App 记录 ✅（Xcode 上传时已自动创建，名称「伴读·Readbuddy」）
+- [ ] Xcode 归档上传 ✅（2026-11-16 已 Upload 成功）
 - [ ] 截图（待准备，可先在 Mac 上运行扩展后截取）
 - [ ] 提交审核（待操作）

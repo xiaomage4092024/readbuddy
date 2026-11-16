@@ -223,18 +223,45 @@ function grabBodyText() {
 }
 
 function grabDiagnostic() {
-  // 抓取失败时诊断：iframe 域名 / body 文本量，用于定位失败原因
+  // 诊断：iframe 域名 + 长文本容器，定位正文到底在哪
   var nodes = document.querySelectorAll("iframe");
   var iframes = [];
-  for (var i = 0; i < nodes.length && i < 8; i++) {
-    iframes.push({ src: (nodes[i].src || "").slice(0, 160), id: nodes[i].id || "" });
+  for (var i = 0; i < nodes.length && i < 10; i++) {
+    iframes.push((nodes[i].src || ("#" + (nodes[i].id || "无id"))).slice(0, 260));
+  }
+  var containers = [];
+  var all = document.querySelectorAll("div,section,main,article");
+  for (var j = 0; j < all.length && containers.length < 12; j++) {
+    var el = all[j];
+    var t = (el.innerText || "").trim();
+    if (t.length > 400) {
+      containers.push({
+        tag: el.tagName.toLowerCase(),
+        cls: (el.className && typeof el.className === "string" ? el.className : "").split(/\s+/).slice(0, 3).join("."),
+        id: el.id || "",
+        len: t.length
+      });
+    }
   }
   var bt = document.body ? (document.body.innerText || "").replace(/\s+/g, " ") : "";
   return {
     title: document.title || "", url: location.href,
     iframeCount: nodes.length, iframes: iframes,
-    bodyTextLen: bt.length, bodySample: bt.slice(0, 200)
+    bodyTextLen: bt.length,
+    longContainers: containers
   };
+}
+
+function looksLikeNav(text) {
+  // 识别"导航/文件树/骨架"：大量短行 + 导航特征词，说明抓到的不是正文
+  if (!text) return false;
+  var lines = String(text).split(/\n+/).filter(function (l) { return l.trim().length > 0; });
+  if (lines.length < 4) return false;
+  var short = 0;
+  lines.forEach(function (l) { if (l.trim().length < 32) short++; });
+  var ratio = short / lines.length;
+  var kw = /(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(text);
+  return ratio > 0.55 && kw;
 }
 
 function openUrlInStudy(url) {
@@ -275,14 +302,14 @@ function openUrlInStudy(url) {
         chrome.scripting.executeScript({ target: target, func: extractArticle }, function (results) {
           var a = pickLongest(results);
           var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
-          if (len > 40) { finish(a); return; }
-          // 兜底：抓整页可见文本（覆盖腾讯文档等特殊渲染容器）
+          if (len > 40 && !looksLikeNav(a.text)) { finish(a); return; }
+          // 抓到导航/空 → 兜底抓整页可见文本
           chrome.scripting.executeScript({ target: target, func: grabBodyText }, function (results2) {
             var b = pickLongest(results2);
             var len2 = b && b.text ? b.text.replace(/\s+/g, "").length : 0;
-            if (len2 > 40) { finish(b); return; }
-            if (attempts < 4) { setTimeout(grab, 2500); return; } // SPA 渲染慢 → 重试
-            // 仍失败 → 存诊断信息后降级，供后续定位
+            if (len2 > 40 && !looksLikeNav(b.text)) { finish(b); return; }
+            if (attempts < 6) { setTimeout(grab, 3000); return; } // 正文渲染慢 → 更久重试
+            // 仍失败/仍导航 → 存诊断信息后降级
             chrome.scripting.executeScript({ target: target, func: grabDiagnostic }, function (results3) {
               var d = results3 && results3[0] && results3[0].result;
               if (d) chrome.storage.local.set({ fetchDiag: d });
@@ -291,7 +318,7 @@ function openUrlInStudy(url) {
           });
         });
       } catch (e) {
-        if (attempts < 4) setTimeout(grab, 2500);
+        if (attempts < 6) setTimeout(grab, 3000);
         else finish(null);
       }
     }

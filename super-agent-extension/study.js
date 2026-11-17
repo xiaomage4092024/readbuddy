@@ -2136,10 +2136,10 @@
     if (!t || t.length > 16) return false;
     return /^[-—–_·\s]*(FIN|END|THE\s*END|完|全文完|全文结束|本文完|（完）|【完】|\/完\/|剧终)[-—–_·\s]*$/i.test(t);
   }
-  // 作者/来源署名（编辑｜xx、记者：xx、文/xx 等），不应成为章节标题
+  // 作者/来源署名（编辑｜xx、记者：xx、图文｜xx 等），不应成为章节标题
   function isBylineLine(t){
     if (!t || t.length > 40) return false;
-    return /^(编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
+    return /^(图文|编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像)(\s*[｜|:：\/·、]|\s+)/.test(t);
   }
   // 小数编号标题（如 "3.1 小节"、"3.1.1"）→ 二级小节；"03." 整数编号不在此列
   function isSubNumber(t){
@@ -2148,13 +2148,16 @@
   }
   // 整行加粗的短标题（微信/富文本常见：**一、背景** / **注入模型的一条数据如何诞生**）
   // 这类在原文是加粗小标题，抓取后变 **加粗**，需识别为章节标题，否则目录为空（0 节）
+  // 注意：要与「加粗重点句」区分——重点句是完整句子（含逗号/数字/百分号，或较长），不是标题
   function isBoldHeading(t){
     var m = t.match(/^\*\*(.+?)\*\*$/);
     if (!m) return false;
     var inner = m[1].trim();
     var bare = inner.replace(/\s+/g, "");
-    if (bare.length < 4 || bare.length > 30) return false;        // 太短是强调词，太长是加粗段落
+    if (bare.length < 4 || bare.length > 20) return false;        // 标题都很短
     if (/[。！？；，、：""''）】」…]$/.test(inner)) return false;   // 句末标点结尾 → 句子而非标题
+    if (/[0-9%]/.test(inner)) return false;                        // 含数字/百分号 → 数据型重点句
+    if (/[，、：；]/.test(inner)) return false;                     // 含逗号/顿号/冒号 → 完整句子
     return true;
   }
   function parseDoc(text){

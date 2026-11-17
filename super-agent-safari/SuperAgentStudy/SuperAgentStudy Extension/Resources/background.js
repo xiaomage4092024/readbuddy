@@ -39,6 +39,35 @@ function extractArticle() {
     return s;
   }
 
+  // 检测元素内是否有「背景高亮」：重点句/强调块常用背景色突出（红底白字、黄底黑字等），
+  // 而标题通常无背景。这里只看「有无背景」，不依赖具体颜色 —— 抽象成「高亮块 vs 标题」。
+  function hasHighlightBg(root) {
+    var els = root.querySelectorAll("[style]");
+    for (var i = 0; i < els.length; i++) {
+      var st = els[i].getAttribute("style") || "";
+      var m = st.match(/background(?:-color)?\s*:\s*(rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)/i);
+      if (!m) continue;
+      var v = m[1].toLowerCase();
+      if (v === "transparent" || v === "none" || v === "white" || v === "#fff" || v === "#ffffff") continue;
+      if (/^rgba?\(0\s*,\s*0\s*,\s*0\s*,\s*0/.test(v)) continue; // 全透明
+      return true;
+    }
+    return false;
+  }
+
+  // 检测块内文字字号是否「比正文大」：标题的字号层级通常高于正文（如 20px vs 18px）。
+  // 从元素向上找第一个明确写了 font-size 的祖先，据此判断层级。
+  function isLargerFont(root, base) {
+    var n = root;
+    while (n && n.getAttribute) {
+      var st = n.getAttribute("style") || "";
+      var m = st.match(/font-size\s*:\s*([\d.]+)px/i);
+      if (m) return parseFloat(m[1]) > base;
+      n = n.parentElement;
+    }
+    return false;
+  }
+
   // 容器 → markdown 行数组：用 querySelectorAll 收集块元素（可靠，不漏内容），行内用 inline 保留格式
   function collect(root) {
     var lines = [];
@@ -74,7 +103,22 @@ function extractArticle() {
         lines.push(String(el.textContent || "").replace(/\s+$/, ""));
         lines.push("```");
       } else {
-        lines.push(t); // p
+        // 整段加粗的短段：抽象识别「章节标题」——无背景高亮 + 字号比正文大 + 短语
+        // 标题：<p><strong>短标题</strong></p>，字号层级更高、无高亮背景 → 转 ##
+        // 重点句：带背景色的高亮块 → 去掉加粗标记作普通正文，避免被目录误判为标题
+        if (/^\*\*(.+?)\*\*$/.test(t)) {
+          var innerBold = t.replace(/^\*\*|\*\*$/g, "");
+          var bareBold = innerBold.replace(/\s+/g, "");
+          if (hasHighlightBg(el)) {
+            lines.push(innerBold);
+            continue;
+          }
+          if (bareBold.length >= 4 && bareBold.length <= 40 && isLargerFont(el, 18)) {
+            lines.push("## " + innerBold);
+            continue;
+          }
+        }
+        lines.push(t); // p（普通段落 / 加粗重点句）
       }
     }
     return lines;
@@ -267,6 +311,29 @@ function grabBodyText() {
     }
     return s;
   }
+  function hasHighlightBg(root) {
+    var els = root.querySelectorAll("[style]");
+    for (var i = 0; i < els.length; i++) {
+      var st = els[i].getAttribute("style") || "";
+      var m = st.match(/background(?:-color)?\s*:\s*(rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)/i);
+      if (!m) continue;
+      var v = m[1].toLowerCase();
+      if (v === "transparent" || v === "none" || v === "white" || v === "#fff" || v === "#ffffff") continue;
+      if (/^rgba?\(0\s*,\s*0\s*,\s*0\s*,\s*0/.test(v)) continue;
+      return true;
+    }
+    return false;
+  }
+  function isLargerFont(root, base) {
+    var n = root;
+    while (n && n.getAttribute) {
+      var st = n.getAttribute("style") || "";
+      var m = st.match(/font-size\s*:\s*([\d.]+)px/i);
+      if (m) return parseFloat(m[1]) > base;
+      n = n.parentElement;
+    }
+    return false;
+  }
   function collect(root) {
     var lines = [];
     var els = root.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,img");
@@ -298,6 +365,18 @@ function grabBodyText() {
         lines.push(String(el.textContent || "").replace(/\s+$/, ""));
         lines.push("```");
       } else {
+        if (/^\*\*(.+?)\*\*$/.test(t)) {
+          var innerBold = t.replace(/^\*\*|\*\*$/g, "");
+          var bareBold = innerBold.replace(/\s+/g, "");
+          if (hasHighlightBg(el)) {
+            lines.push(innerBold);
+            continue;
+          }
+          if (bareBold.length >= 4 && bareBold.length <= 40 && isLargerFont(el, 18)) {
+            lines.push("## " + innerBold);
+            continue;
+          }
+        }
         lines.push(t);
       }
     }

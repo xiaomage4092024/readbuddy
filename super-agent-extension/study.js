@@ -2551,6 +2551,18 @@
         if (isJunkLine(t) || isBylineLine(t)) return;
         sub = { title: t.slice(0, 90), paras: [] };
         cur.subs.push(sub);
+      } else if (tag === "P") {
+        // 整段加粗的短标题（Word 手动加粗小标题，如「第一章 总则」）→ 识别为章节
+        var wrapped = /^<(strong|b)(?:\s[^>]*)?>[\s\S]*<\/\1>$/i.test((el.innerHTML || "").trim());
+        if (wrapped && isBoldHeading("**" + t + "**")) {
+          if (isJunkLine(t) || isBylineLine(t)) return;
+          endSec();
+          cur = { title: t.slice(0, 90), paras: [], subs: [] };
+          sub = null;
+        } else if (t.length > 10) {
+          if (isJunkLine(t)) return;
+          (sub || cur).paras.push(t);
+        }
       } else if (t.length > 10) {
         if (isJunkLine(t)) return;
         (sub || cur).paras.push(t);
@@ -2559,6 +2571,13 @@
     endSec();
     if (!secs.length) secs.push({ title: "", paras: [], subs: [] });
     return secs;
+  }
+
+  // 自动识别内容类型：含 HTML 块级标签则按 HTML 解析（Word/网页导入），否则按 Markdown/纯文本
+  function parseAny(text){
+    var s = String(text || "");
+    if (/<\/?(p|h[1-6]|li|ul|ol|blockquote|strong|b|div|table|tr|td)[\s>]/i.test(s)) return parseHtmlDoc(s);
+    return parseDoc(s);
   }
 
   /* ---------------- 目录 · 只展开当前章的小节 ---------------- */
@@ -2656,7 +2675,7 @@
   function openText(id, title, text, meta, url, byline){
     snapHome();
     save(); // 保存上一文档的标注（annKey 用旧 curDoc）
-    var secs = parseDoc(text), words = 0;
+    var secs = parseAny(text), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     var titled = secs.filter(function(s){ return s.title; }).length;
     var secCnt = titled > 0 ? titled : (secs.length || 1);
@@ -2810,7 +2829,7 @@
   }
 
   function saveLocal(id, title, text){
-    var secs = parseDoc(text), words = 0;
+    var secs = parseAny(text), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     localDocs = localDocs.filter(function(d){ return d.id !== id; });
     localDocs.unshift({ id: id, title: title, ts: Date.now(), secs: secs.length, words: words });
@@ -2922,6 +2941,47 @@
     return "lib/pdf.worker.min.js";
   }
   // PDF → 纯文本（逐页提取，页与页之间空行分隔）
+  // 中英文智能拼接：两端都是英文/数字时补空格，否则直接拼接（中文无需空格）
+  function pdfSmartJoin(a, b){
+    if (!a) return b;
+    if (!b) return a;
+    var ca = a.charCodeAt(a.length - 1), cb = b.charCodeAt(0);
+    function isAlnum(c){ return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122); }
+    return (isAlnum(ca) && isAlnum(cb)) ? a + " " + b : a + b;
+  }
+  // 单页文本 → 按坐标还原「行」再按行距切「段」，得到带换行的纯文本
+  function pdfPageText(items){
+    var rows = [];
+    items.forEach(function(it){
+      var s = (it.str || "");
+      if (!s.trim()) return;
+      var x = it.transform ? it.transform[4] : 0;
+      var y = it.transform ? it.transform[5] : 0;
+      var row = null;
+      for (var i = 0; i < rows.length; i++) if (Math.abs(rows[i].y - y) < 2.5) { row = rows[i]; break; }
+      if (!row) { row = { y: y, spans: [] }; rows.push(row); }
+      row.spans.push({ x: x, s: s });
+    });
+    if (!rows.length) return "";
+    rows.sort(function(a, b){ return b.y - a.y; });   // PDF y 轴向上，从页顶排到页底
+    rows.forEach(function(r){
+      r.spans.sort(function(a, b){ return a.x - b.x; });
+      r.text = r.spans.map(function(sp){ return sp.s; }).join("");
+    });
+    var gaps = [];
+    for (var i = 1; i < rows.length; i++) gaps.push(Math.abs(rows[i - 1].y - rows[i].y));
+    gaps.sort(function(a, b){ return a - b; });
+    var lineH = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 12;
+    if (!lineH) lineH = 12;
+    var paras = [rows[0].text];
+    for (var j = 1; j < rows.length; j++) {
+      var d = Math.abs(rows[j - 1].y - rows[j].y);
+      if (d > lineH * 1.6) paras.push(rows[j].text);   // 行距明显大 → 换段
+      else paras[paras.length - 1] = pdfSmartJoin(paras[paras.length - 1], rows[j].text);
+    }
+    return paras.join("\n");
+  }
+
   function extractPdfText(arrayBuffer){
     return new Promise(function(resolve, reject){
       if (typeof pdfjsLib === "undefined") { reject(new Error("PDF 组件未加载")); return; }
@@ -2934,9 +2994,7 @@
             chain = chain.then(function(){
               return pdf.getPage(pn).then(function(page){
                 return page.getTextContent().then(function(tc){
-                  var s = "";
-                  tc.items.forEach(function(it){ s += (it.str || "") + " "; });
-                  texts.push(s.replace(/\s+/g, " ").trim());
+                  texts.push(pdfPageText(tc.items));
                 });
               });
             });
@@ -2983,7 +3041,7 @@
         var ab = fr3.result;
         if (typeof mammoth === "undefined") { toast("Word 组件未加载"); return; }
         mammoth.convertToHtml({ arrayBuffer: ab }).then(function(r){
-          finish(r.value || "", parseHtmlDoc(r.value || ""));
+          finish(r.value || "", parseAny(r.value || ""));
         }).catch(function(e){ toast("Word 解析失败：" + String(e.message || e)); });
       };
       fr3.readAsArrayBuffer(f);

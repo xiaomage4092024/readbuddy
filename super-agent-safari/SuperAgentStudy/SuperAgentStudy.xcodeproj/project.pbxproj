@@ -27,6 +27,7 @@
 		AC6C3F685254CF2745C0ECB9 /* i18n.js in Resources */ = {isa = PBXBuildFile; fileRef = DA5C08867C1559B1BAABAB5B /* i18n.js */; };
 		8B7FFB71EB1F915679442231 /* theme-init.js in Resources */ = {isa = PBXBuildFile; fileRef = 6AC09FD0B24010C014B5991F /* theme-init.js */; };
 		EA18DA37F1A47351C6EE11EB /* theme.css in Resources */ = {isa = PBXBuildFile; fileRef = B62D67D08E617233D114F47A /* theme.css */; };
+		627C7459EDF34EFBA19C64BC /* lib in Resources */ = {isa = PBXBuildFile; fileRef = 1F68D449FF0A490DB4C66E70 /* lib */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -75,6 +76,7 @@
 		DA5C08867C1559B1BAABAB5B /* i18n.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = i18n.js; path = Resources/i18n.js; sourceTree = "<group>"; };
 		6AC09FD0B24010C014B5991F /* theme-init.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; name = "theme-init.js"; path = "Resources/theme-init.js"; sourceTree = "<group>"; };
 		B62D67D08E617233D114F47A /* theme.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; name = theme.css; path = Resources/theme.css; sourceTree = "<group>"; };
+		1F68D449FF0A490DB4C66E70 /* lib */ = {isa = PBXFileReference; lastKnownFileType = folder; name = lib; path = Resources/lib; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -156,6 +158,7 @@
 				DA5C08867C1559B1BAABAB5B /* i18n.js */,
 				6AC09FD0B24010C014B5991F /* theme-init.js */,
 				B62D67D08E617233D114F47A /* theme.css */,
+				1F68D449FF0A490DB4C66E70 /* lib */,
 			);
 			name = Resources;
 			path = "SuperAgentStudy Extension";
@@ -261,6 +264,7 @@
 				AC6C3F685254CF2745C0ECB9 /* i18n.js in Resources */,
 				8B7FFB71EB1F915679442231 /* theme-init.js in Resources */,
 				EA18DA37F1A47351C6EE11EB /* theme.css in Resources */,
+				627C7459EDF34EFBA19C64BC /* lib in Resources */,
 			);
 		};
 /* End PBXResourcesBuildPhase section */

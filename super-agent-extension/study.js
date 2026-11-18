@@ -2384,7 +2384,7 @@
       });
       if (!items.length) return;
       shown += items.length;
-      if (!g.g) { html += items.map(wsItem).join("") + '<div class="sepline"></div>'; return; }
+      if (!g.g) { html += items.map(wsItem).join(""); return; }
 
       var fold = !q && !!wsFold[g.key];
       var limit = (g.key === "lib" && !libExp && !q) ? LIB_SHOW : items.length;
@@ -2912,15 +2912,49 @@
     $("#tocTog").setAttribute("aria-expanded", f ? "false" : "true");
   });
 
+  function pdfWorkerSrc(){
+    try {
+      if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getURL) return chrome.runtime.getURL("lib/pdf.worker.min.js");
+    } catch(e){}
+    try {
+      if (typeof browser !== "undefined" && browser.runtime && browser.runtime.getURL) return browser.runtime.getURL("lib/pdf.worker.min.js");
+    } catch(e){}
+    return "lib/pdf.worker.min.js";
+  }
+  // PDF → 纯文本（逐页提取，页与页之间空行分隔）
+  function extractPdfText(arrayBuffer){
+    return new Promise(function(resolve, reject){
+      if (typeof pdfjsLib === "undefined") { reject(new Error("PDF 组件未加载")); return; }
+      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc();
+      pdfjsLib.getDocument({ data: arrayBuffer }).promise.then(function(pdf){
+        var texts = [];
+        var chain = Promise.resolve();
+        for (var i = 1; i <= pdf.numPages; i++) {
+          (function(pn){
+            chain = chain.then(function(){
+              return pdf.getPage(pn).then(function(page){
+                return page.getTextContent().then(function(tc){
+                  var s = "";
+                  tc.items.forEach(function(it){ s += (it.str || "") + " "; });
+                  texts.push(s.replace(/\s+/g, " ").trim());
+                });
+              });
+            });
+          })(i);
+        }
+        chain.then(function(){ resolve(texts.join("\n\n")); }).catch(reject);
+      }).catch(reject);
+    });
+  }
+
   $("#fileIn").addEventListener("change", function(ev){
     var f = ev.target.files && ev.target.files[0];
     ev.target.value = "";
     if (!f) return;
-    var fr = new FileReader();
-    fr.onload = function(){
-      var raw = String(fr.result || "");
-      var name = f.name.replace(/\.[^.]+$/, "");
-      var secs = /\.html?$/i.test(f.name) ? parseHtmlDoc(raw) : parseDoc(raw);
+    var name = f.name.replace(/\.[^.]+$/, "");
+    var ext = (f.name.match(/\.([^.]+)$/) || [,""])[1].toLowerCase();
+
+    function finish(raw, secs){
       var words = 0;
       secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
       if (!words) { toast("这个文件里没读到正文"); return; }
@@ -2929,8 +2963,43 @@
       saveLocal(id, name, raw);
       openText(id, name, raw, meta);
       toast(window.t("已打开") + name + window.t("（") + secs.length + " " + window.t("节") + window.t("）"));
-    };
-    fr.readAsText(f);
+    }
+
+    if (ext === "md" || ext === "markdown" || ext === "txt") {
+      var fr = new FileReader();
+      fr.onload = function(){ finish(String(fr.result || ""), parseDoc(String(fr.result || ""))); };
+      fr.readAsText(f);
+      return;
+    }
+    if (ext === "html" || ext === "htm") {
+      var fr2 = new FileReader();
+      fr2.onload = function(){ finish(String(fr2.result || ""), parseHtmlDoc(String(fr2.result || ""))); };
+      fr2.readAsText(f);
+      return;
+    }
+    if (ext === "docx") {
+      var fr3 = new FileReader();
+      fr3.onload = function(){
+        var ab = fr3.result;
+        if (typeof mammoth === "undefined") { toast("Word 组件未加载"); return; }
+        mammoth.convertToHtml({ arrayBuffer: ab }).then(function(r){
+          finish(r.value || "", parseHtmlDoc(r.value || ""));
+        }).catch(function(e){ toast("Word 解析失败：" + String(e.message || e)); });
+      };
+      fr3.readAsArrayBuffer(f);
+      return;
+    }
+    if (ext === "pdf") {
+      var fr4 = new FileReader();
+      fr4.onload = function(){
+        extractPdfText(fr4.result).then(function(txt){
+          finish(txt, parseDoc(txt));
+        }).catch(function(e){ toast("PDF 解析失败：" + String(e.message || e)); });
+      };
+      fr4.readAsArrayBuffer(f);
+      return;
+    }
+    toast("暂不支持该格式，请用 Markdown / TXT / HTML / Word(.docx) / PDF");
   });
 
   function linkOf(body){

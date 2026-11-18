@@ -2484,6 +2484,18 @@
     if (/[，、：；]/.test(inner)) return false;                     // 含逗号/顿号/冒号 → 完整句子
     return true;
   }
+  // 中文公文/合同编号标题：一、二、…（一级）；（一）（二）…（二级）；第一章/第一条… → 返回层级(1=章,2=节)，非标题返回 0
+  function cnHeadLevel(t){
+    if (!t) return 0;
+    var b = String(t).trim();
+    if (b.length > 30) return 0;
+    if (/^第[一二三四五六七八九十百零\d]+[章节]/.test(b)) return 1;
+    if (/^第[一二三四五六七八九十百零\d]+[条节]/.test(b)) return 2;
+    if (/^[一二三四五六七八九十百]+[、．.]\s*/.test(b)) return 1;
+    if (/^[（(][一二三四五六七八九十百]+[)）]\s*/.test(b)) return 2;
+    if (/^[（(]\d{1,2}[)）]\s*/.test(b)) return 2;
+    return 0;
+  }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
     var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
@@ -2519,11 +2531,20 @@
           sub = null;
         }
       } else if (t.trim()) {
-        // 保留列表(- / 1.) 与引用(>)标记，供渲染层识别；仅用去标记后的文本判断结尾标记
         var p = t.trim();
         var bare = p.replace(/^\s*[-*+]\s+/, "").replace(/^\s*\d+[.)]\s+/, "").replace(/^>\s*/, "");
         if (isJunkLine(bare)) return;                     // 结尾标记跳过
-        (sub || cur).paras.push(p);
+        var cl = cnHeadLevel(p);
+        if (cl === 1) {                                    // 「一、」「第一章」→ 一级章节
+          endSec();
+          cur = { title: p.slice(0, 90), paras: [], subs: [] };
+          sub = null;
+        } else if (cl === 2) {                             // 「（一）」「第一条」→ 二级小节
+          sub = { title: p.slice(0, 90), paras: [] };
+          cur.subs.push(sub);
+        } else {
+          (sub || cur).paras.push(p);
+        }
       }
     });
     endSec();
@@ -2552,9 +2573,19 @@
         sub = { title: t.slice(0, 90), paras: [] };
         cur.subs.push(sub);
       } else if (tag === "P") {
+        var cl = cnHeadLevel(t);
         // 整段加粗的短标题（Word 手动加粗小标题，如「第一章 总则」）→ 识别为章节
         var wrapped = /^<(strong|b)(?:\s[^>]*)?>[\s\S]*<\/\1>$/i.test((el.innerHTML || "").trim());
-        if (wrapped && isBoldHeading("**" + t + "**")) {
+        if (cl === 1) {                                   // 「一、」「第一章」→ 一级章节
+          if (isJunkLine(t) || isBylineLine(t)) return;
+          endSec();
+          cur = { title: t.slice(0, 90), paras: [], subs: [] };
+          sub = null;
+        } else if (cl === 2) {                            // 「（一）」「第一条」→ 二级小节
+          if (isJunkLine(t) || isBylineLine(t)) return;
+          sub = { title: t.slice(0, 90), paras: [] };
+          cur.subs.push(sub);
+        } else if (wrapped && isBoldHeading("**" + t + "**")) {
           if (isJunkLine(t) || isBylineLine(t)) return;
           endSec();
           cur = { title: t.slice(0, 90), paras: [], subs: [] };
@@ -2976,7 +3007,7 @@
     var paras = [rows[0].text];
     for (var j = 1; j < rows.length; j++) {
       var d = Math.abs(rows[j - 1].y - rows[j].y);
-      if (d > lineH * 1.6) paras.push(rows[j].text);   // 行距明显大 → 换段
+      if (d > lineH * 1.6 || cnHeadLevel(rows[j].text) > 0) paras.push(rows[j].text);   // 行距明显大 或 是编号标题 → 换段
       else paras[paras.length - 1] = pdfSmartJoin(paras[paras.length - 1], rows[j].text);
     }
     return paras.join("\n");

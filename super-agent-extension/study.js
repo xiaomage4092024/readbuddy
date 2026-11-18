@@ -3998,8 +3998,8 @@
     updateOrgUndo();
     orgAiBusyFlag = true; orgAiBusy(true);
     var sys = window.__LANG__ === "en"
-      ? "You are a document-organizing assistant. The user gives you a Markdown outline and a request. Return the FULL revised Markdown outline only (no preamble, no code fences)."
-      : "你是文档整理助手。用户会给出一份 Markdown 大纲，并提出修改要求。请直接返回修改后的完整 Markdown 大纲，不要解释、不要加代码块围栏、不要加前后缀。";
+      ? "You are a document-organizing assistant. The user gives you a Markdown outline and a request. Return the FULL revised Markdown outline only.\nRules:\n1. Output pure Markdown text ONLY — never output any HTML tags (no <span>, <div>, style=, etc.).\n2. The environment does NOT support rich-text styling (color/font/size). If the user asks for such styling (e.g. \"make it red\"), use Markdown semantics instead: **bold** for emphasis, > for quotes.\n3. Use # for headings, - or numbers for lists. Do not put > and ## on the same line.\n4. No preamble, no code fences, no extra text — only the Markdown body."
+      : "你是文档整理助手。用户会给出一份 Markdown 大纲，并提出修改要求。请直接返回修改后的完整 Markdown 大纲。\n硬性规则：\n1. 只输出纯 Markdown 文本，严禁输出任何 HTML 标签（如 <span>、<div>、style= 等）。\n2. 当前环境不支持颜色、字体、字号等富文本样式；若用户要求此类样式（如「变红色」），请用 Markdown 语义替代：强调重点用 **加粗**，引用/金句用 > 引用块。\n3. 标题用 # 表示，列表用 - 或数字，不要把 > 和 ## 混在同一行。\n4. 不要输出任何解释、代码块围栏、前缀或后缀，只返回 Markdown 正文本身。";
     var user = window.t("当前大纲：") + "\n" + current + "\n\n" + window.t("要求：") + userMsg;
     fetch(prov.base + "/chat/completions", {
       method: "POST",
@@ -4012,12 +4012,18 @@
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       if (!content) throw new Error(window.t("模型返回为空"));
       content = content.trim().replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
+      // 兜底：剥离 AI 误输出的 HTML 标签（当前编辑器为纯文本 Markdown，不支持颜色/字体样式）
+      var htmlHint = "";
+      if (/<\/?[a-zA-Z][^>]*>/.test(content)) {
+        content = content.replace(/<\/?[a-zA-Z][^>]*>/g, "");
+        htmlHint = window.t("（已把 HTML 样式标签转为纯文本，当前编辑器不支持颜色/字体等富文本样式）");
+      }
       $("#orgEditor").value = content;
       orgMode = "text";
       $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
       $("#orgTextPane").classList.remove("hide");
       $("#orgMapPane").classList.add("hide");
-      orgChat.push({ role: "ai", text: window.t("已按你的要求整理完成，可继续提出要求，或直接导出。") });
+      orgChat.push({ role: "ai", text: window.t("已按你的要求整理完成，可继续提出要求，或直接导出。") + htmlHint });
       renderOrgChat();
       toast(window.t("整理完成"));
     }).catch(function(e){

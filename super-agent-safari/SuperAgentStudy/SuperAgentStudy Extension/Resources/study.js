@@ -2501,9 +2501,11 @@
     var out = [];
     list.forEach(function(p){
       var last = out[out.length - 1];
+      var isImgP = /^\[\[IMG\|/.test(p);
+      var isImgLast = last ? /^\[\[IMG\|/.test(last) : false;
       var tailOk = last ? !/[。！？；：…"」）】]$/.test(last.replace(/\s+$/, "")) : false;
       var nextHead = /^\s*[-*+>]/.test(p) || cnHeadLevel(p) > 0 || /^第[一二三四五六七八九十百零\d]+[章节条]/.test(p);
-      if (last && tailOk && !nextHead) {
+      if (last && !isImgP && !isImgLast && tailOk && !nextHead) {
         var ca = last.charCodeAt(last.length - 1);
         var cb = p.charCodeAt(0);
         var alnum = function(c){ return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122); };
@@ -3031,10 +3033,14 @@
     var lineH = gaps.length ? gaps[Math.floor(gaps.length / 2)] : 12;
     if (!lineH) lineH = 12;
     var paras = [rows[0].text];
+    var prevIsHead = cnHeadLevel(rows[0].text) > 0;
     for (var j = 1; j < rows.length; j++) {
       var d = Math.abs(rows[j - 1].y - rows[j].y);
-      if (d > lineH * 1.6 || cnHeadLevel(rows[j].text) > 0) paras.push(rows[j].text);   // 行距明显大 或 是编号标题 → 换段
+      var curIsHead = cnHeadLevel(rows[j].text) > 0;
+      // 行距明显大 / 当前是编号标题 / 上一行是标题（标题后的正文另起段，不与标题粘连）→ 换段
+      if (d > lineH * 1.6 || curIsHead || prevIsHead) paras.push(rows[j].text);
       else paras[paras.length - 1] = pdfSmartJoin(paras[paras.length - 1], rows[j].text);
+      prevIsHead = curIsHead;
     }
     return paras.join("\n");
   }

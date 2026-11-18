@@ -70,15 +70,15 @@
   .doc-head h1.canedit:focus,.doc-head .docmeta.canedit:focus{outline:2px solid var(--accent);outline-offset:2px;background:var(--bg-hover)}
 
   .art{background:var(--bg-card);border:var(--card-border);border-radius:var(--card-radius);padding:var(--card-pad);box-shadow:var(--card-shadow);margin-bottom:16px}
-  .art h2{font-family:var(--font-display);font-size:var(--fs-h2);margin:6px 0 18px;letter-spacing:var(--ls-head);font-weight:700;line-height:var(--lh-head);scroll-margin-top:70px}
+  .art h2{font-family:var(--font-display);font-size:var(--fs-h2);margin:6px auto 18px;letter-spacing:var(--ls-head);font-weight:700;line-height:var(--lh-head);scroll-margin-top:70px;max-width:var(--meas)}
   .art h2 .sn{font-family:var(--font-mono);font-size:11px;color:var(--sn-color);letter-spacing:.1em;display:block;margin-bottom:6px;font-weight:600}
-  .art h3{font-family:var(--font-display);font-size:var(--fs-h3);margin:30px 0 12px;font-weight:600;color:var(--text-1);display:flex;gap:8px;align-items:baseline}
+  .art h3{font-family:var(--font-display);font-size:var(--fs-h3);margin:30px auto 12px;font-weight:600;color:var(--text-1);display:flex;gap:8px;align-items:baseline;max-width:var(--meas)}
   .art h3 .sn{font-family:var(--font-mono);font-size:11px;color:var(--sn-color);font-weight:600}
   .art p,.art li{font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);color:var(--text-1);max-width:var(--meas);font-family:var(--font-serif)}
-  .art p{margin:0 -10px var(--para-gap);padding:2px 10px;border-radius:8px;cursor:text;transition:background .16s}
+  .art p{margin:0 auto var(--para-gap);padding:2px 10px;border-radius:8px;cursor:text;transition:background .16s}
   .art p:hover{background:var(--bg-hover)}
   .art p.on{background:var(--accent-weak);box-shadow:inset 3px 0 0 var(--accent)}
-  .art ul,.art ol{margin:0 0 1.05em;padding-left:1.15em;max-width:var(--meas)}
+  .art ul,.art ol{margin:0 auto 1.05em;padding-left:1.15em;max-width:var(--meas)}
   .art li{margin:.3em 0;border-radius:8px;padding:1px 4px;margin-left:-4px}
   .art li.on{background:var(--accent-weak);box-shadow:inset 2px 0 0 var(--accent)}
   .art b{font-weight:600;color:var(--text-1)}
@@ -88,9 +88,9 @@
   /* 原文自带高亮（==文字==），区别于用户标注的 mark.hl */
   .art mark:not([class]){background:var(--hl1);border-radius:4px;padding:.02em .18em;color:inherit}
   /* 引用块 / 高亮块（> 文字）——来自原文的 callout / 提示框 */
-  .art blockquote{font-size:var(--fs-body);line-height:var(--lh-body);margin:0 0 1.05em;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-weak);color:var(--text-1);max-width:var(--meas);font-family:var(--font-serif)}
+  .art blockquote{font-size:var(--fs-body);line-height:var(--lh-body);margin:0 auto 1.05em;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-weak);color:var(--text-1);max-width:var(--meas);font-family:var(--font-serif)}
   .art .figref{
-    max-width:var(--meas);margin:8px 0 18px;padding:9px 12px;border:1px dashed var(--border-strong);border-radius:8px;
+    max-width:var(--meas);margin:8px auto 18px;padding:9px 12px;border:1px dashed var(--border-strong);border-radius:8px;
     font-size:12px;color:var(--text-3);line-height:1.6;cursor:pointer;display:flex;gap:8px;align-items:center;background:var(--bg-soft);
   }
   .art .figref:hover{border-color:var(--accent);color:var(--accent)}

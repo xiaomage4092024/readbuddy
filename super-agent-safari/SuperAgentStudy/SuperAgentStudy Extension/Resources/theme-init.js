@@ -4,6 +4,6 @@
 (function () {
   try {
     var t = localStorage.getItem("sa2_theme_v1") || "warm";
-    if (/^(cold|warm|dark)$/.test(t)) document.documentElement.setAttribute("data-theme", t);
+    if (/^(warm|dark)$/.test(t)) document.documentElement.setAttribute("data-theme", t);
   } catch (e) {}
 })();

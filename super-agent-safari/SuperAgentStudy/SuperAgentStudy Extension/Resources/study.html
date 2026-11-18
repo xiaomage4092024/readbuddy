@@ -1216,6 +1216,32 @@
   </div>
 </div>
 
+<!-- ============ 整理空间（全屏沉浸式工作台） ============ -->
+<div class="organizer" id="organizer">
+  <header class="orghead">
+    <div class="orgtitle">
+      <b data-i18n="整理空间">整理空间</b>
+      <span id="orgSub">—</span>
+    </div>
+    <div class="orgmodes" id="orgModes">
+      <button data-m="text" class="on" data-i18n="文本">文本</button>
+      <button data-m="map" data-i18n="脑图">脑图</button>
+      <button data-m="sec" data-i18n="章节">章节</button>
+    </div>
+    <button class="orgai" id="orgAiBtn">✦ <span data-i18n="AI 一键整理">AI 一键整理</span></button>
+    <span class="orgspacer"></span>
+    <div class="orgexp" id="orgExp"></div>
+    <button class="orgclose" id="orgClose" aria-label="关闭" title="关闭">×</button>
+  </header>
+  <div class="orgbody">
+    <div class="orgpane" id="orgTextPane">
+      <textarea id="orgEditor" spellcheck="false" data-i18n-placeholder="在这里整理你的标注内容，也可点右上角「AI 一键整理」"></textarea>
+      <div class="orgrender" id="orgRender"></div>
+    </div>
+    <div class="orgpane" id="orgMapPane"></div>
+  </div>
+</div>
+
 <div class="modal" id="newModal">
   <div class="mbox" style="width:min(640px,100%)">
     <div class="mhead">

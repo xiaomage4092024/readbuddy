@@ -3553,6 +3553,195 @@
   });
 
 
+  /* ---------------- 整理空间（全屏沉浸式工作台） ---------------- */
+  var orgMode = "text";
+  var ORG_EXP = [
+    { id: "md", t: "Markdown" },
+    { id: "docx", t: "Word" },
+    { id: "pdf", t: "PDF" },
+    { id: "xlsx", t: "Excel" },
+    { id: "xmind", t: "XMind" },
+    { id: "png", t: "卡片" }
+  ];
+
+  // 生成整理内容（文本 / 章节两种组织方式）
+  function orgTextContent(mode){
+    var d = grab(), out = [];
+    out.push("# " + d.title, "");
+    if (mode === "sec") {
+      d.secs.forEach(function(s){
+        var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
+        if (!list.length) return;
+        out.push("## " + s.num + " " + s.title, "");
+        list.forEach(function(a){
+          out.push("- " + window.t(TAGN[a.color] || "高亮") + "「" + a.text + "」" + (a.note ? "　—　" + a.note : ""));
+        });
+        out.push("");
+      });
+    } else {
+      var m = buildMindMap();
+      m.map.forEach(function(item){
+        out.push("## " + item.topic.text, "");
+        item.kids.forEach(function(k){
+          out.push("- 「" + k.ann.text + "」" + (k.ann.note ? "　—　" + k.ann.note : ""));
+        });
+        out.push("");
+      });
+      if (m.orphans.length) {
+        out.push("## " + window.t("未归类"), "");
+        m.orphans.forEach(function(o){
+          out.push("- 「" + o.ann.text + "」" + (o.ann.note ? "　—　" + o.ann.note : ""));
+        });
+        out.push("");
+      }
+    }
+    if (!d.anns.length) return "# " + d.title + "\n\n" + window.t("还没有标注。选中正文划线后，这里会生成可整理的大纲。");
+    return out.join("\n");
+  }
+
+  // 脑图预览（只读 SVG 树，复用脑图数据）
+  function renderOrgMap(){
+    var box = $("#orgMapPane");
+    var m = buildMindMap();
+    if (!m.map.length && !m.orphans.length) {
+      box.innerHTML = '<div class="orgempty">' + window.t("还没有主题。选中一句论点点「主题」，或用右上角「AI 一键整理」生成结构。") + '</div>';
+      return;
+    }
+    var root = { id: "__root", type: "root", label: curDoc.title || window.t("本文"), kids: [] };
+    m.map.forEach(function(item){
+      var tn = { id: item.topic.id, type: "topic", label: item.topic.text, kids: [] };
+      item.kids.forEach(function(k){ tn.kids.push({ id: k.ann.id, type: "kid", label: k.ann.text, note: k.ann.note, rel: k.rel, kids: [] }); });
+      root.kids.push(tn);
+    });
+    if (m.orphans.length) {
+      var on = { id: "__orphan", type: "orphan", label: window.t("未归类"), kids: [] };
+      m.orphans.forEach(function(o){ on.kids.push({ id: o.ann.id, type: "kid", label: o.ann.text, note: o.ann.note, rel: o.rel, kids: [] }); });
+      root.kids.push(on);
+    }
+    var NW = 180, NH = 46, GX = 46, GY = 14, PAD = 24;
+    function maxDepth(n){ if (!n.kids.length) return 0; var dd = 0; n.kids.forEach(function(c){ dd = Math.max(dd, maxDepth(c)); }); return dd + 1; }
+    var D = maxDepth(root);
+    function xOf(lv){ return PAD + lv * (NW + GX); }
+    function subH(n){ if (!n.kids.length) return NH; var s = 0; n.kids.forEach(function(c){ s += subH(c); }); s += GY * (n.kids.length - 1); return Math.max(NH, s); }
+    var totalH = subH(root) + PAD * 2;
+    function place(n, lv, top){
+      var sh = subH(n);
+      n.x = xOf(lv); n.y = top + (sh - NH) / 2;
+      if (n.kids.length) {
+        var kt = 0; n.kids.forEach(function(c){ kt += subH(c); });
+        kt += GY * (n.kids.length - 1);
+        var cy = top + (sh - kt) / 2;
+        n.kids.forEach(function(c){ place(c, lv + 1, cy); cy += subH(c) + GY; });
+      }
+    }
+    place(root, 0, PAD);
+    var nodes = [];
+    (function collect(n){ nodes.push(n); n.kids.forEach(collect); })(root);
+    var CW = xOf(D) + NW + PAD;
+    var LINE = { topic: "#9a8cf0", kid: "#e0b347", orphan: "#b6bcc6" };
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + CW + '" height="' + totalH + '">';
+    function elbow(p, c, color){
+      var px = p.x + NW, py = p.y + NH / 2, cx = c.x, cy = c.y + NH / 2, mx = (px + cx) / 2;
+      svg += '<path d="M' + px + ' ' + py + ' H' + mx + ' V' + cy + ' H' + cx + '" fill="none" stroke="' + color + '" stroke-width="1.6"/>';
+    }
+    root.kids.forEach(function(t){ elbow(root, t, LINE.topic); t.kids.forEach(function(k){ elbow(t, k, t.type === "orphan" ? LINE.orphan : LINE.kid); }); });
+    svg += '</svg>';
+    var html = '<div class="mmcanvas" style="width:' + CW + 'px;height:' + totalH + 'px">' + svg;
+    nodes.forEach(function(n){
+      var cls = "mmn " + n.type;
+      var noteIc = n.note ? '<i class="nnote" title="' + esc(n.note) + '">✎</i>' : "";
+      html += '<div class="' + cls + '" style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
+        + '<span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + '</div>';
+    });
+    html += '</div>';
+    box.innerHTML = html;
+  }
+
+  function renderOrganizer(){
+    var d = grab();
+    $("#orgSub").textContent = d.title + " · " + d.secs.length + " " + window.t("节") + " · " + d.anns.length + " " + window.t("条标注");
+    $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
+    $("#orgTextPane").classList.toggle("hide", orgMode === "map");
+    $("#orgMapPane").classList.toggle("hide", orgMode !== "map");
+    if (orgMode === "map") renderOrgMap();
+    else $("#orgEditor").value = orgTextContent(orgMode);
+  }
+
+  function openOrganizer(){ renderOrganizer(); $("#organizer").classList.add("on"); }
+  function closeOrganizer(){ $("#organizer").classList.remove("on"); }
+
+  function renderOrgExp(){
+    $("#orgExp").innerHTML = ORG_EXP.map(function(f){
+      return '<button data-oe="' + f.id + '">' + f.t + '</button>';
+    }).join("");
+  }
+
+  // AI 一键归类 + 提炼大纲
+  function aiOrganize(){
+    var c = aiCfg() || {};
+    var provId = c.provider || "deepseek";
+    var key = c.apiKey || "";
+    var model = fixModel(provId, c.model || "");
+    var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
+    if (!prov || !key || !model) { toast(window.t("先配置模型 API Key")); openAiSettings(); return; }
+    var d = grab();
+    var lines = d.anns.map(function(a){
+      return "- " + window.t(TAGN[a.color] || "高亮") + "「" + a.text + "」" + (a.note ? window.t("（批注：") + a.note + "）" : "");
+    });
+    if (!lines.length) { toast(window.t("还没有标注，先在正文里划线")); return; }
+    var btn = $("#orgAiBtn");
+    btn.classList.add("busy");
+    btn.innerHTML = "✦ " + window.t("整理中…");
+    var sys = window.__LANG__ === "en"
+      ? "You are a note-organizing assistant. The user gives you a list of highlights/notes from an article. Group and distill them into a structured Markdown outline:\n- Start with \"# <title>\"\n- Use \"## <topic>\" to group related highlights into a few topics\n- Under each topic, list distilled points with \"- \" (merge similar items, keep the original meaning)\n- Only use the given highlights, never fabricate; keep it concise."
+      : "你是内容整理助手。用户会给出一篇文章的若干条标注（划线+批注）。请把这些标注归类、提炼成一个结构化的 Markdown 大纲：\n- 用 `# 标题` 开头\n- 用 `## 主题名` 把相关标注归为几个主题\n- 每个主题下用 `- 要点` 列出提炼后的要点（可合并相近标注，保留原意）\n- 只基于给出的标注，不要编造；语言简洁。";
+    var user = window.t("文章标题：《") + d.title + window.t("》") + "\n\n" + lines.join("\n");
+    fetch(prov.base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({ model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 })
+    }).then(function(r){
+      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 120)); });
+      return r.json();
+    }).then(function(j){
+      var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+      if (!content) throw new Error(window.t("模型返回为空"));
+      orgMode = "text";
+      $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
+      $("#orgTextPane").classList.remove("hide");
+      $("#orgMapPane").classList.add("hide");
+      $("#orgEditor").value = content.trim();
+      toast(window.t("AI 整理完成，可再手动调整后导出"));
+    }).catch(function(e){
+      toast(window.t("整理失败：") + String(e.message || e));
+    }).then(function(){
+      btn.classList.remove("busy");
+      btn.innerHTML = "✦ " + window.t("AI 一键整理");
+    });
+  }
+
+  function bindOrganizer(){
+    $$("#orgModes button").forEach(function(b){
+      b.addEventListener("click", function(){ orgMode = b.dataset.m; renderOrganizer(); });
+    });
+    $("#orgClose").addEventListener("click", closeOrganizer);
+    $("#orgAiBtn").addEventListener("click", aiOrganize);
+    renderOrgExp();
+    document.addEventListener("click", function(ev){
+      var b = ev.target.closest && ev.target.closest("[data-oe]");
+      if (!b) return;
+      var d = grab(), nm = safeName(d.title);
+      switch (b.dataset.oe) {
+        case "md": saveText(nm + ".md", $("#orgEditor").value || toMarkdown(), "text/markdown"); toast(window.t("已导出 Markdown")); break;
+        case "docx": saveBlob(nm + ".docx", toDocx()); toast(window.t("已导出 Word")); break;
+        case "pdf": toPdf(); break;
+        case "xlsx": saveBlob(nm + ".xlsx", toXlsx()); toast(window.t("已导出 Excel")); break;
+        case "xmind": saveBlob(nm + ".xmind", toXmind()); toast(window.t("已导出 XMind")); break;
+        case "png": toPng(); break;
+      }
+    });
+  }
+
   /* ---------------- init ---------------- */
   initRecall();
   renderMarks();
@@ -3561,7 +3750,8 @@
   switchTab("ana");
   bindDocHeadEdit();
   bindAiAnnotate();
-  $("#expBtn").addEventListener("click", openExport);
+  bindOrganizer();
+  $("#expBtn").addEventListener("click", openOrganizer);
   setActive("s1-1", { scroll: false });
   spy();
   window.addEventListener("resize", function(){ if (window.innerWidth > 1220) closePanel(); });

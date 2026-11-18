@@ -565,6 +565,35 @@
   .fnote{font-size:11px;color:var(--text-3);line-height:1.75;border-top:1px dashed var(--border-strong);padding-top:9px}
   .fnote b{color:var(--text-2)}
 
+  /* ---------------- 整理空间（全屏沉浸式工作台） ---------------- */
+  .organizer{position:fixed;inset:0;background:var(--bg);z-index:150;display:none;flex-direction:column}
+  .organizer.on{display:flex}
+  .orghead{display:flex;align-items:center;gap:14px;padding:10px 18px;border-bottom:1px solid var(--border);background:var(--bg-card);flex:0 0 auto;flex-wrap:wrap}
+  .orgtitle{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .orgtitle b{font-size:15px;font-weight:700;color:var(--text-1)}
+  .orgtitle span{font-size:11px;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40vw}
+  .orgmodes{display:flex;gap:3px;background:var(--bg-inset);padding:3px;border-radius:10px}
+  .orgmodes button{font-size:12px;font-weight:600;color:var(--text-2);padding:5px 12px;border:0;background:transparent;border-radius:7px;cursor:pointer;transition:.14s}
+  .orgmodes button:hover{color:var(--text-1)}
+  .orgmodes button.on{background:var(--bg-card);color:var(--accent);box-shadow:var(--sh-xs)}
+  .orgai{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:7px 13px;cursor:pointer;transition:.14s}
+  .orgai:hover{background:var(--accent-strong)}
+  .orgai.busy{opacity:.6;cursor:wait}
+  .orgspacer{flex:1}
+  .orgexp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+  .orgexp button{font-size:11px;font-weight:600;color:var(--text-2);background:var(--bg-inset);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:.14s}
+  .orgexp button:hover{border-color:var(--accent-border);color:var(--accent)}
+  .orgclose{width:30px;height:30px;border:0;background:transparent;color:var(--text-3);font-size:20px;border-radius:8px;cursor:pointer;line-height:1}
+  .orgclose:hover{background:var(--bg-hover);color:var(--text-1)}
+  .orgbody{flex:1;display:flex;min-height:0;position:relative}
+  .orgpane{flex:1;min-width:0;min-height:0}
+  .orgpane.hide{display:none}
+  #orgTextPane{display:flex;flex-direction:column}
+  #orgEditor{flex:1;width:100%;border:0;background:var(--bg);color:var(--text-1);font-family:var(--font-mono);font-size:13px;line-height:1.75;padding:22px 28px;resize:none;outline:none;box-sizing:border-box}
+  #orgEditor:focus{background:var(--bg-card)}
+  #orgMapPane{overflow:auto;padding:18px}
+  .orgempty{color:var(--text-3);font-size:13px;padding:48px 24px;text-align:center;line-height:2}
+
   .nlabel{font-size:11px;color:var(--text-2);font-weight:600;margin:10px 0 4px}
   .ninput,.ntext{width:100%;font-family:inherit;font-size:13px;color:var(--text-1);background:var(--bg-card);border:1px solid var(--border-strong);border-radius:8px;padding:7px 10px;outline:none}
   .ninput:focus,.ntext:focus{border-color:var(--accent-border);box-shadow:0 0 0 2px rgba(61,90,254,.08)}

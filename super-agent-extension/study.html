@@ -1229,6 +1229,7 @@
       <button data-m="sec" data-i18n="章节">章节</button>
     </div>
     <button class="orgai" id="orgAiBtn"><span data-i18n="AI 一键整理">AI 一键整理</span></button>
+    <button class="orgaichat" id="orgAiChatBtn"><span class="orgaichat-ic"></span><span data-i18n="AI 助手">AI 助手</span></button>
     <span class="orgspacer"></span>
     <div class="orgexp" id="orgExp"></div>
     <button class="orgclose" id="orgClose" aria-label="关闭" title="关闭">×</button>
@@ -1239,6 +1240,20 @@
       <div class="orgrender" id="orgRender"></div>
     </div>
     <div class="orgpane" id="orgMapPane"></div>
+    <!-- AI 助手对话抽屉（从右滑出，占 1/3） -->
+    <aside class="orgai-panel" id="orgAiPanel">
+      <header class="orgai-head">
+        <b data-i18n="AI 助手">AI 助手</b>
+        <button class="orgai-undo" id="orgAiUndo" title="撤销上一次改动">↶ <span data-i18n="撤销">撤销</span></button>
+        <span class="orgspacer"></span>
+        <button class="orgai-x" id="orgAiClose" aria-label="收起" title="收起">×</button>
+      </header>
+      <div class="orgai-log" id="orgAiLog"></div>
+      <footer class="orgai-input">
+        <textarea id="orgAiInput" rows="1" data-i18n-placeholder="告诉 AI 你想怎么整理，如「把主题合并成三大类」"></textarea>
+        <button id="orgAiSend" data-i18n="发送">发送</button>
+      </footer>
+    </aside>
   </div>
 </div>
 

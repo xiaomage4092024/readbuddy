@@ -587,6 +587,31 @@
   .orgai.busy{opacity:.6;cursor:wait}
   .orgai.busy::before{animation:orgspin 1s linear infinite}
   @keyframes orgspin{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
+  .orgaichat{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:var(--accent);background:var(--accent-weak);border:1px solid var(--accent-border);border-radius:8px;padding:7px 13px;cursor:pointer;transition:.14s}
+  .orgaichat:hover{background:var(--accent);color:#fff}
+  .orgaichat-ic{width:12px;height:10px;background:currentColor;border-radius:3px;position:relative;flex:0 0 auto;opacity:.92}
+  .orgaichat-ic::after{content:"";position:absolute;left:3px;bottom:-3px;width:0;height:0;border-left:3px solid transparent;border-right:1px solid transparent;border-top:4px solid currentColor}
+  .orgai-panel{position:absolute;top:0;right:0;bottom:0;width:33.33%;min-width:300px;max-width:480px;background:var(--bg-card);border-left:1px solid var(--border);box-shadow:var(--sh-lg);transform:translateX(102%);transition:transform .25s ease;display:flex;flex-direction:column;z-index:6}
+  .orgai-panel.on{transform:translateX(0)}
+  .orgai-head{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--border);flex:0 0 auto}
+  .orgai-head b{font-size:14px;color:var(--text-1)}
+  .orgai-undo{font-size:11px;color:var(--text-2);background:var(--bg-inset);border:1px solid var(--border);border-radius:7px;padding:4px 9px;cursor:pointer;transition:.14s}
+  .orgai-undo:hover{color:var(--accent);border-color:var(--accent-border)}
+  .orgai-undo:disabled{opacity:.45;cursor:not-allowed}
+  .orgai-x{width:26px;height:26px;border:0;background:transparent;color:var(--text-3);font-size:18px;border-radius:7px;cursor:pointer;line-height:1}
+  .orgai-x:hover{background:var(--bg-hover);color:var(--text-1)}
+  .orgai-log{flex:1;overflow-y:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+  .orgai-msg{max-width:88%;padding:8px 11px;border-radius:11px;font-size:12px;line-height:1.65;white-space:pre-wrap;word-break:break-word}
+  .orgai-msg.user{align-self:flex-end;background:var(--accent);color:#fff;border-bottom-right-radius:3px}
+  .orgai-msg.ai{align-self:flex-start;background:var(--bg-inset);color:var(--text-1);border:1px solid var(--border);border-bottom-left-radius:3px}
+  .orgai-msg.err{align-self:flex-start;background:var(--danger-weak);color:var(--danger);border:1px solid var(--danger)}
+  .orgai-msg .hint{display:block;margin-top:6px;font-size:11px;color:var(--text-3)}
+  .orgai-input{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--border);flex:0 0 auto;align-items:flex-end}
+  .orgai-input textarea{flex:1;resize:none;border:1px solid var(--border-strong);background:var(--bg);color:var(--text-1);border-radius:9px;padding:8px 10px;font-size:12px;line-height:1.5;outline:none;font-family:inherit;max-height:110px}
+  .orgai-input textarea:focus{border-color:var(--accent-border)}
+  .orgai-input button{flex:0 0 auto;border:0;background:var(--accent);color:#fff;font-size:12px;font-weight:600;border-radius:8px;padding:8px 14px;cursor:pointer;transition:.14s}
+  .orgai-input button:hover{background:var(--accent-strong)}
+  .orgai-input button:disabled{opacity:.5;cursor:not-allowed}
   .orgspacer{flex:1}
   .orgexp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .orgexp button{font-size:11px;font-weight:600;color:var(--text-2);background:var(--bg-inset);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:.14s}

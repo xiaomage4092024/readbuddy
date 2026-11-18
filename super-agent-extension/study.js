@@ -3942,7 +3942,7 @@
       $("#orgTextPane").classList.remove("hide");
       $("#orgMapPane").classList.add("hide");
       $("#orgEditor").value = content.trim();
-      toast(window.t("AI 整理完成，可再手动调整后导出"));
+      toast(window.t("AI 整理完成，不满意可点「AI 助手」继续调整"));
     }).catch(function(e){
       toast(window.t("整理失败：") + String(e.message || e));
     }).then(function(){
@@ -3952,16 +3952,115 @@
     });
   }
 
+  /* ---------------- AI 助手对话（整理空间内指挥 AI） ---------------- */
+  var orgChat = [];
+  var orgUndoStack = [];
+  var orgAiBusyFlag = false;
+  function openOrgAi(){ $("#orgAiPanel").classList.add("on"); renderOrgChat(); }
+  function closeOrgAi(){ $("#orgAiPanel").classList.remove("on"); }
+  function updateOrgUndo(){ var u = $("#orgAiUndo"); if (u) u.disabled = !orgUndoStack.length; }
+  function renderOrgChat(){
+    var log = $("#orgAiLog");
+    if (!log) return;
+    if (!orgChat.length) {
+      log.innerHTML = '<div class="orgai-msg ai">' + window.t("我是你的整理助手。直接告诉我你想怎么改，例如：「把主题合并成三大类」「润色这段语言」「给每个主题加一句总结」。每次修改都保留历史，可点「撤销」。") + '</div>';
+      return;
+    }
+    log.innerHTML = orgChat.map(function(m){
+      if (m.role === "user") return '<div class="orgai-msg user">' + esc(m.text) + '</div>';
+      if (m.role === "err") return '<div class="orgai-msg err">' + esc(m.text) + '</div>';
+      return '<div class="orgai-msg ai">' + esc(m.text) + (m.hint ? '<span class="hint">' + esc(m.hint) + '</span>' : '') + '</div>';
+    }).join("");
+    log.scrollTop = log.scrollHeight;
+  }
+  function orgAiBusy(on){
+    var send = $("#orgAiSend");
+    if (send) { send.disabled = on; send.textContent = on ? window.t("整理中…") : window.t("发送"); }
+  }
+  function sendOrgChat(){
+    var input = $("#orgAiInput");
+    var text = (input.value || "").trim();
+    if (!text || orgAiBusyFlag) return;
+    orgChat.push({ role: "user", text: text });
+    input.value = "";
+    renderOrgChat();
+    aiOrganizeChat(text);
+  }
+  function aiOrganizeChat(userMsg){
+    var c = aiCfg() || {};
+    var provId = c.provider || "deepseek";
+    var key = c.apiKey || "";
+    var model = fixModel(provId, c.model || "");
+    var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
+    if (!prov || !key || !model) { orgChat.push({ role: "err", text: window.t("请先配置模型 API Key") }); renderOrgChat(); openAiSettings(); return; }
+    var current = ($("#orgEditor").value || "").trim() || orgTextContent(orgMode);
+    orgUndoStack.push(current);
+    updateOrgUndo();
+    orgAiBusyFlag = true; orgAiBusy(true);
+    var sys = window.__LANG__ === "en"
+      ? "You are a document-organizing assistant. The user gives you a Markdown outline and a request. Return the FULL revised Markdown outline only (no preamble, no code fences)."
+      : "你是文档整理助手。用户会给出一份 Markdown 大纲，并提出修改要求。请直接返回修改后的完整 Markdown 大纲，不要解释、不要加代码块围栏、不要加前后缀。";
+    var user = window.t("当前大纲：") + "\n" + current + "\n\n" + window.t("要求：") + userMsg;
+    fetch(prov.base + "/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+      body: JSON.stringify({ model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 })
+    }).then(function(r){
+      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 120)); });
+      return r.json();
+    }).then(function(j){
+      var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
+      if (!content) throw new Error(window.t("模型返回为空"));
+      content = content.trim().replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
+      $("#orgEditor").value = content;
+      orgMode = "text";
+      $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
+      $("#orgTextPane").classList.remove("hide");
+      $("#orgMapPane").classList.add("hide");
+      orgChat.push({ role: "ai", text: window.t("已按你的要求整理完成，可继续提出要求，或直接导出。") });
+      renderOrgChat();
+      toast(window.t("整理完成"));
+    }).catch(function(e){
+      orgChat.push({ role: "err", text: window.t("整理失败：") + String(e.message || e) });
+      renderOrgChat();
+    }).then(function(){
+      orgAiBusyFlag = false; orgAiBusy(false);
+    });
+  }
+  function undoOrgAi(){
+    if (!orgUndoStack.length) { toast(window.t("没有可撤销的操作")); return; }
+    var prev = orgUndoStack.pop();
+    $("#orgEditor").value = prev;
+    orgMode = "text";
+    $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
+    $("#orgTextPane").classList.remove("hide");
+    $("#orgMapPane").classList.add("hide");
+    orgChat.push({ role: "ai", text: window.t("已撤销上一次改动。") });
+    renderOrgChat();
+    updateOrgUndo();
+    toast(window.t("已撤销"));
+  }
+
   function bindOrganizer(){
     $$("#orgModes button").forEach(function(b){
       b.addEventListener("click", function(){ orgMode = b.dataset.m; renderOrganizer(); });
     });
     $("#orgClose").addEventListener("click", closeOrganizer);
     $("#orgAiBtn").addEventListener("click", aiOrganize);
+    // AI 助手对话抽屉
+    $("#orgAiChatBtn").addEventListener("click", openOrgAi);
+    $("#orgAiClose").addEventListener("click", closeOrgAi);
+    $("#orgAiUndo").addEventListener("click", undoOrgAi);
+    $("#orgAiSend").addEventListener("click", sendOrgChat);
+    $("#orgAiInput").addEventListener("keydown", function(ev){
+      if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendOrgChat(); }
+    });
+    updateOrgUndo();
     renderOrgExp();
     document.addEventListener("click", function(ev){
       var b = ev.target.closest && ev.target.closest("[data-oe]");
       if (!b) return;
+      closeOrgAi(); // 导出时自动收起 AI 抽屉
       var d = grab(), nm = safeName(d.title);
       switch (b.dataset.oe) {
         case "md": saveText(nm + ".md", $("#orgEditor").value || toMarkdown(), "text/markdown"); toast(window.t("已导出 Markdown")); break;

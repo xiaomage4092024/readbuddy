@@ -68,6 +68,30 @@ function extractArticle() {
     return false;
   }
 
+  // 作者/图文署名行（文丨xx / 编辑丨xx / 图文丨xx / 作者：xx 等）——不应成为标题，
+  // 应统一归为「byline（编辑团队署名）」。分隔符兼容微信的「丨」(U+4E28)、全角「｜」、半角「|」等。
+  function isBylineText(t) {
+    t = String(t == null ? "" : t).trim();
+    t = t.replace(/^\s{0,3}#{1,6}\s+/, "");
+    if (/^\*\*(.+?)\*\*$/.test(t)) t = t.slice(2, -2);
+    if (!t || t.length > 40) return false;
+    return /^(图文|编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|责编|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像|审核|终审|排版|美编|统稿)(\s*[丨｜|:：\/·、]|\s+)/.test(t);
+  }
+
+  // 从 markdown 行数组开头剥离署名行，合并为 byline（编辑团队）；其余保留为正文
+  function stripByline(lines) {
+    var body = [], bys = [];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = (lines[i] || "").trim();
+      if (bys.length < 4 && isBylineText(ln)) {
+        bys.push(ln.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\*\*|\*\*$/g, "").trim());
+        continue;
+      }
+      body.push(lines[i]);
+    }
+    return { byline: bys.join(" · "), lines: body };
+  }
+
   // 容器 → markdown 行数组：用 querySelectorAll 收集块元素（可靠，不漏内容），行内用 inline 保留格式
   function collect(root) {
     var lines = [];
@@ -155,7 +179,9 @@ function extractArticle() {
   if (js) {
     var by = document.querySelector("#meta_content, .rich_media_meta_text, .wx_byline, #js_name");
     if (by) out.byline = clean(by.textContent);
-    out.text = collect(js).join("\n\n");
+    var r1 = stripByline(collect(js));
+    if (r1.byline && !out.byline) out.byline = r1.byline;
+    out.text = r1.lines.join("\n\n");
     return out;
   }
 
@@ -169,12 +195,16 @@ function extractArticle() {
   // 3) 通用网页：优先 <article>
   var root = document.querySelector("article");
   if (root) {
-    out.text = collect(root).join("\n\n");
+    var r2 = stripByline(collect(root));
+    if (r2.byline) out.byline = r2.byline;
+    out.text = r2.lines.join("\n\n");
     if (out.text.replace(/\s+/g, "").length > 40) return out;
   }
 
   // 4) 兜底：整页 body（collect 只取块元素，天然排除 script/nav 里的散文本）
-  out.text = collect(document.body).join("\n\n");
+  var r3 = stripByline(collect(document.body));
+  if (r3.byline) out.byline = r3.byline;
+  out.text = r3.lines.join("\n\n");
   return out;
 }
 
@@ -334,6 +364,26 @@ function grabBodyText() {
     }
     return false;
   }
+  // 作者/图文署名行（与 extractArticle 内实现保持一致）
+  function isBylineText(t) {
+    t = String(t == null ? "" : t).trim();
+    t = t.replace(/^\s{0,3}#{1,6}\s+/, "");
+    if (/^\*\*(.+?)\*\*$/.test(t)) t = t.slice(2, -2);
+    if (!t || t.length > 40) return false;
+    return /^(图文|编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|责编|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像|审核|终审|排版|美编|统稿)(\s*[丨｜|:：\/·、]|\s+)/.test(t);
+  }
+  function stripByline(lines) {
+    var body = [], bys = [];
+    for (var i = 0; i < lines.length; i++) {
+      var ln = (lines[i] || "").trim();
+      if (bys.length < 4 && isBylineText(ln)) {
+        bys.push(ln.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\*\*|\*\*$/g, "").trim());
+        continue;
+      }
+      body.push(lines[i]);
+    }
+    return { byline: bys.join(" · "), lines: body };
+  }
   function collect(root) {
     var lines = [];
     var els = root.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,img");
@@ -394,8 +444,10 @@ function grabBodyText() {
     if (tx.length > bestLen) { bestLen = tx.length; bestEl = el; }
   }
   var root = bestEl || document.body;
-  var text = root ? collect(root).join("\n\n") : (document.body ? (document.body.innerText || "") : "");
-  return { title: document.title || "", url: location.href, text: text.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: "" };
+  var bodyLines = root ? collect(root) : [];
+  var r4 = stripByline(bodyLines);
+  var text = bodyLines.length ? r4.lines.join("\n\n") : (document.body ? (document.body.innerText || "") : "");
+  return { title: document.title || "", url: location.href, text: text.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: r4.byline || "" };
 }
 
 function grabDiagnostic() {

@@ -3734,40 +3734,44 @@
 
   /* ---------------- pdf（浏览器打印） ---------------- */
   // 简易 Markdown → HTML（标题/列表/段落），用于打印导出
-  function mdToHtml(md){
-    var lines = String(md || "").split("\n");
-    var html = "", inList = false;
-    function closeList(){ if (inList) { html += "</ul>"; inList = false; } }
-    lines.forEach(function(ln){
-      var t = ln.replace(/\s+$/, "");
-      var h = t.match(/^(#{1,6})\s+(.*)$/);
-      var li = t.match(/^[-*+]\s+(.*)$/);
-      if (h) {
-        closeList();
-        var lv = Math.min(6, h[1].length);
-        html += "<h" + lv + ">" + esc(h[2]) + "</h" + lv + ">";
-      } else if (li) {
-        if (!inList) { html += "<ul>"; inList = true; }
-        html += "<li>" + esc(li[1]) + "</li>";
-      } else if (t.trim()) {
-        closeList();
-        html += "<p>" + esc(t.trim()) + "</p>";
-      }
-    });
-    closeList();
-    return html;
+  // HTML 片段 → Markdown（导出 md 用；颜色/高亮等样式降级为纯文本）
+  function htmlToMd(html){
+    var s = String(html || "");
+    s = s.replace(/<br\s*\/?>/gi, "\n");
+    s = s.replace(/<\/(h1|h2|h3|h4|h5|h6|p|div|ul|ol|li|blockquote|tr)>/gi, "\n");
+    s = s.replace(/<\/?(span|font|mark|u|s|small|sup|sub)[^>]*>/gi, "");
+    s = s.replace(/<(strong|b)>/gi, "**").replace(/<\/(strong|b)>/gi, "**");
+    s = s.replace(/<(em|i)>/gi, "*").replace(/<\/(em|i)>/gi, "*");
+    s = s.replace(/<li[^>]*>/gi, "- ");
+    s = s.replace(/<h1[^>]*>/gi, "# ").replace(/<h2[^>]*>/gi, "## ").replace(/<h3[^>]*>/gi, "### ").replace(/<h4[^>]*>/gi, "#### ").replace(/<h5[^>]*>/gi, "##### ").replace(/<h6[^>]*>/gi, "###### ");
+    s = s.replace(/<\/?(ul|ol|p|div|blockquote|section|table|thead|tbody|tr|td|th)[^>]*>/gi, "");
+    s = s.replace(/<[^>]+>/g, "");
+    var d = document.createElement("div");
+    d.innerHTML = s;
+    s = d.textContent || "";
+    s = s.replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+    return s;
+  }
+
+  // HTML → Word（.doc，用 Word 兼容 HTML 包裹，保留颜色/字号/加粗等富文本样式）
+  function htmlToDoc(html, title){
+    var full = '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" xmlns="http://www.w3.org/TR/REC-html40">'
+      + '<head><meta charset="utf-8"><title>' + esc(title || "") + '</title>'
+      + '<style>body{font-family:"PingFang SC","Microsoft YaHei",sans-serif;font-size:11pt;line-height:1.7}h1{font-size:20pt}h2{font-size:15pt}h3{font-size:13pt}li{margin:3pt 0}</style></head>'
+      + '<body>' + html + '</body></html>';
+    return new Blob(["\ufeff" + full], { type: "application/msword" });
   }
 
   function toPdf(){
     var d = grab();
     var editor = $("#orgEditor");
-    // 整理空间里优先导出当前编辑/组织后的内容，否则导出默认文本大纲
-    var content = (editor && editor.value && editor.value.trim()) ? editor.value : orgTextContent(orgMode);
+    // 优先导出当前富文本编辑内容（含颜色/高亮等样式），否则用默认大纲
+    var content = (editor && editor.innerHTML && editor.innerHTML.trim()) ? editor.innerHTML : orgTextContent(orgMode);
     var old = document.getElementById("printAnn");
     if (old) old.remove();
     var box = document.createElement("div");
     box.id = "printAnn";
-    box.innerHTML = "<h1>" + esc(d.title) + "</h1>" + mdToHtml(content);
+    box.innerHTML = content;
     $(".reader").appendChild(box);
     toast(window.t("在打印对话框里选「存储为 PDF」"));
     setTimeout(function(){
@@ -3826,6 +3830,7 @@
 
   /* ---------------- 整理空间（全屏沉浸式工作台） ---------------- */
   var orgMode = "text";
+  var orgCache = { text: "", sec: "" }; // 文本/章节两种模式的富文本缓存（避免切换丢失编辑）
   var ORG_EXP = [
     { id: "md", t: "Markdown" },
     { id: "docx", t: "Word" },
@@ -3837,41 +3842,43 @@
 
   // 生成整理内容（文本 / 章节两种组织方式）
   function orgTextContent(mode){
-    var d = grab(), out = [];
-    out.push("# " + d.title, "");
+    var d = grab(), html = "";
+    html += "<h1>" + esc(d.title) + "</h1>";
     if (mode === "sec") {
       d.secs.forEach(function(s){
         var list = d.anns.filter(function(a){ return String(a.key).split("-")[0] === s.id; });
         if (!list.length) return;
-        out.push("## " + s.num + " " + s.title, "");
+        html += "<h2>" + esc(s.num + " " + s.title) + "</h2><ul>";
         list.forEach(function(a){
-          out.push("- " + window.t(TAGN[a.color] || "高亮") + "「" + a.text + "」" + (a.note ? "　—　" + a.note : ""));
+          html += "<li><b>" + esc(window.t(TAGN[a.color] || "高亮")) + "</b>　" + esc(a.text) + (a.note ? "　—　" + esc(a.note) : "") + "</li>";
         });
-        out.push("");
+        html += "</ul>";
       });
     } else {
-      // 文本模式：递归输出脑图树（主题多层级 ## / ### …，高亮 - 列表）
+      // 文本模式：递归输出脑图树（主题 h2/h3 标题，高亮 ul/li）
       var m = buildMindMap();
       function emitNode(node, lv){
-        var h = new Array(lv + 1).join("#"); // lv=1 → "##"，lv=2 → "###"
-        out.push(h + " " + node.label, "");
-        node.kids.forEach(function(k){
-          if (k.type === "topic") emitNode(k, lv + 1);
-          else out.push("- " + "「" + k.label + "」" + (k.note ? "　—　" + k.note : ""));
-        });
-        out.push("");
+        var h = lv === 1 ? "h2" : "h3";
+        html += "<" + h + ">" + esc(node.label) + "</" + h + ">";
+        var kids = node.kids.filter(function(k){ return k.type === "kid"; });
+        if (kids.length) {
+          html += "<ul>";
+          kids.forEach(function(k){ html += "<li>「" + esc(k.label) + "」" + (k.note ? "　—　" + esc(k.note) : "") + "</li>"; });
+          html += "</ul>";
+        }
+        node.kids.filter(function(k){ return k.type === "topic"; }).forEach(function(sub){ emitNode(sub, lv + 1); });
       }
       m.map.forEach(function(n){ emitNode(n, 1); });
       if (m.orphans.length) {
-        out.push("## " + window.t("未归类"), "");
+        html += "<h2>" + esc(window.t("未归类")) + "</h2><ul>";
         m.orphans.forEach(function(o){
-          out.push("- " + "「" + o.ann.text + "」" + (o.ann.note ? "　—　" + o.ann.note : ""));
+          html += "<li>「" + esc(o.ann.text) + "」" + (o.ann.note ? "　—　" + esc(o.ann.note) : "") + "</li>";
         });
-        out.push("");
+        html += "</ul>";
       }
     }
-    if (!d.anns.length) return "# " + d.title + "\n\n" + window.t("还没有标注。选中正文划线后，这里会生成可整理的大纲。");
-    return out.join("\n");
+    if (!d.anns.length) return "<h1>" + esc(d.title) + "</h1><p>" + window.t("还没有标注。选中正文划线后，这里会生成可整理的大纲。") + "</p>";
+    return html;
   }
 
   // 脑图预览（只读 SVG 树，复用脑图数据）
@@ -3893,7 +3900,11 @@
     $("#orgTextPane").classList.toggle("hide", orgMode === "map");
     $("#orgMapPane").classList.toggle("hide", orgMode !== "map");
     if (orgMode === "map") renderOrgMap();
-    else $("#orgEditor").value = orgTextContent(orgMode);
+    else {
+      // 有缓存用缓存（保留手动编辑/AI 结果），首次才生成
+      if (!orgCache[orgMode]) orgCache[orgMode] = orgTextContent(orgMode);
+      $("#orgEditor").innerHTML = orgCache[orgMode];
+    }
   }
 
   function openOrganizer(){ renderOrganizer(); $("#organizer").classList.add("on"); }
@@ -3903,6 +3914,17 @@
     $("#orgExp").innerHTML = ORG_EXP.map(function(f){
       return '<button data-oe="' + f.id + '">' + f.t + '</button>';
     }).join("");
+  }
+
+  // 清理 AI 返回的 HTML：剥离代码块围栏与外层 html/head/body 标签，只留正文片段
+  function sanitizeAiHtml(content){
+    content = String(content || "").trim();
+    content = content.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
+    content = content.replace(/^\s*<!DOCTYPE[^>]*>/i, "");
+    content = content.replace(/^\s*<html[^>]*>/i, "").replace(/<\/html>\s*$/i, "");
+    content = content.replace(/^\s*<head[\s\S]*?<\/head>/i, "");
+    content = content.replace(/^\s*<body[^>]*>/i, "").replace(/<\/body>\s*$/i, "");
+    return content.trim();
   }
 
   // AI 一键归类 + 提炼大纲
@@ -3924,8 +3946,8 @@
     var lbl = btn.querySelector("span");
     if (lbl) lbl.textContent = window.t("整理中…");
     var sys = window.__LANG__ === "en"
-      ? "You are a note-organizing assistant. The user gives you annotations of an article in two types:\n- 【主题】(topic): the core thesis/section heading → use as a \"## <topic>\" heading.\n- 【高亮】(highlight): supporting evidence/detail → list under the matching topic with \"- \".\n\nProduce a structured Markdown outline:\n- Start with \"# <title>\"\n- Each 【主题】 becomes one \"## \" heading (keep its original wording, do not rewrite or expand)\n- Put 【高亮】 under the most relevant topic as \"- \" points (you may merge similar highlights and rephrase, but NEVER repeat the topic's own wording as a point)\n- If a topic has no 【高亮】, keep only the \"## \" heading, do not invent points\n- Only use the given annotations, never fabricate; keep it concise."
-      : "你是内容整理助手。用户会给出一篇文章的标注，标注分两类：\n- 【主题】：文章的核心论点/小节标题，应作为大纲的 `##` 标题。\n- 【高亮】：支持论点的具体内容（论据/细节），应作为 `-` 要点归到对应的主题下。\n\n请整理成一个结构化的 Markdown 大纲：\n- 用 `# 文章标题` 开头\n- 每个【主题】作为一个 `## 主题名`（标题直接用主题原文，不要改写、不要展开）\n- 把【高亮】归到最相关的主题下，用 `- 要点` 列出（可合并相近高亮、提炼语言，但绝不要把主题原文重复成要点）\n- 若某主题下没有【高亮】，只保留 `## 标题`，不要凭空生成要点\n- 只基于给出的标注，不要编造；语言简洁。";
+      ? "You are a note-organizing assistant. The user gives you annotations of an article in two types:\n- 【主题】(topic): core thesis/section heading → use as <h2> heading.\n- 【高亮】(highlight): supporting detail → list under the matching topic as <li>.\n\nProduce a structured HTML fragment for a rich-text editor (colors/highlight/font-size supported):\n- Start with <h1>title</h1>\n- Each 【主题】 becomes one <h2> heading (keep original wording)\n- Put 【高亮】 under the most relevant topic as <ul><li> points (merge similar, rephrase ok, but NEVER repeat the topic wording as a point)\n- If a topic has no 【高亮】, keep only its <h2>, do not invent points\n- Only use the given annotations, never fabricate; keep concise\n- Output ONLY the HTML fragment (<h1>/<h2>/<ul>/<li>/<p>), no <html>/<head>/<body>, no code fences."
+      : "你是内容整理助手。用户会给出一篇文章的标注，标注分两类：\n- 【主题】：文章的核心论点/小节标题，应作为 <h2> 标题。\n- 【高亮】：支持论点的具体内容（论据/细节），应作为 <li> 要点归到对应的主题下。\n\n请整理成一个结构化的 HTML 片段（用于富文本编辑器，支持颜色/高亮/字号）：\n- 用 <h1>文章标题</h1> 开头\n- 每个【主题】作为一个 <h2>主题名</h2>（标题直接用主题原文，不要改写、不要展开）\n- 把【高亮】归到最相关的主题下，用 <ul><li>要点</li></ul> 列出（可合并相近高亮、提炼语言，但绝不要把主题原文重复成要点）\n- 若某主题下没有【高亮】，只保留 <h2>标题</h2>，不要凭空生成要点\n- 只基于给出的标注，不要编造；语言简洁\n- 只输出 HTML 片段（<h1>/<h2>/<ul>/<li>/<p>），不要输出 <html>/<head>/<body> 等外层标签，不要输出代码块围栏。";
     var user = window.t("文章标题：《") + d.title + window.t("》") + "\n\n" + lines.join("\n");
     fetch(prov.base + "/chat/completions", {
       method: "POST",
@@ -3941,7 +3963,9 @@
       $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
       $("#orgTextPane").classList.remove("hide");
       $("#orgMapPane").classList.add("hide");
-      $("#orgEditor").value = content.trim();
+      var html0 = sanitizeAiHtml(content);
+      $("#orgEditor").innerHTML = html0;
+      orgCache["text"] = html0;
       toast(window.t("AI 整理完成，不满意可点「AI 助手」继续调整"));
     }).catch(function(e){
       toast(window.t("整理失败：") + String(e.message || e));
@@ -3993,14 +4017,14 @@
     var model = fixModel(provId, c.model || "");
     var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
     if (!prov || !key || !model) { orgChat.push({ role: "err", text: window.t("请先配置模型 API Key") }); renderOrgChat(); openAiSettings(); return; }
-    var current = ($("#orgEditor").value || "").trim() || orgTextContent(orgMode);
+    var current = (($("#orgEditor").innerHTML || "").trim()) || orgTextContent(orgMode);
     orgUndoStack.push(current);
     updateOrgUndo();
     orgAiBusyFlag = true; orgAiBusy(true);
     var sys = window.__LANG__ === "en"
-      ? "You are a document-organizing assistant. The user gives you a Markdown outline and a request. Return the FULL revised Markdown outline only.\nRules:\n1. Output pure Markdown text ONLY — never output any HTML tags (no <span>, <div>, style=, etc.).\n2. The environment does NOT support rich-text styling (color/font/size). If the user asks for such styling (e.g. \"make it red\"), use Markdown semantics instead: **bold** for emphasis, > for quotes.\n3. Use # for headings, - or numbers for lists. Do not put > and ## on the same line.\n4. No preamble, no code fences, no extra text — only the Markdown body."
-      : "你是文档整理助手。用户会给出一份 Markdown 大纲，并提出修改要求。请直接返回修改后的完整 Markdown 大纲。\n硬性规则：\n1. 只输出纯 Markdown 文本，严禁输出任何 HTML 标签（如 <span>、<div>、style= 等）。\n2. 当前环境不支持颜色、字体、字号等富文本样式；若用户要求此类样式（如「变红色」），请用 Markdown 语义替代：强调重点用 **加粗**，引用/金句用 > 引用块。\n3. 标题用 # 表示，列表用 - 或数字，不要把 > 和 ## 混在同一行。\n4. 不要输出任何解释、代码块围栏、前缀或后缀，只返回 Markdown 正文本身。";
-    var user = window.t("当前大纲：") + "\n" + current + "\n\n" + window.t("要求：") + userMsg;
+      ? "You are a document-organizing assistant. The user gives you an HTML fragment (a rich-text outline) and a request. Return the FULL revised HTML fragment only.\nRules:\n1. Keep the existing structure (<h1>/<h2>/<ul>/<li>/<p>). You MAY use <b>, <i>, <u>, <mark>, or <span style=\"color:...\"> to satisfy styling requests (color/highlight/bold/size).\n2. Output ONLY the HTML fragment — no <html>/<head>/<body>, no code fences.\n3. No preamble, no extra text — only the HTML body."
+      : "你是文档整理助手。用户会给出一份富文本 HTML 文档（正文片段），并提出修改要求。请直接返回修改后的完整 HTML 片段。\n硬性规则：\n1. 保留原有 HTML 结构（<h1>/<h2>/<ul>/<li>/<p>），可在文字上加 <b>、<i>、<u>、<mark> 或 <span style=\"color:...\"> 来满足颜色/高亮/加粗/字号等样式需求。\n2. 只输出 HTML 片段，不要输出 <html>/<head>/<body> 等外层标签，不要输出代码块围栏。\n3. 不要输出任何解释、前缀或后缀，只返回 HTML 正文本身。";
+    var user = window.t("当前文档：") + "\n" + current + "\n\n" + window.t("要求：") + userMsg;
     fetch(prov.base + "/chat/completions", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
@@ -4011,19 +4035,14 @@
     }).then(function(j){
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       if (!content) throw new Error(window.t("模型返回为空"));
-      content = content.trim().replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
-      // 兜底：剥离 AI 误输出的 HTML 标签（当前编辑器为纯文本 Markdown，不支持颜色/字体样式）
-      var htmlHint = "";
-      if (/<\/?[a-zA-Z][^>]*>/.test(content)) {
-        content = content.replace(/<\/?[a-zA-Z][^>]*>/g, "");
-        htmlHint = window.t("（已把 HTML 样式标签转为纯文本，当前编辑器不支持颜色/字体等富文本样式）");
-      }
-      $("#orgEditor").value = content;
+      content = sanitizeAiHtml(content);
+      $("#orgEditor").innerHTML = content;
+      orgCache["text"] = content;
       orgMode = "text";
       $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
       $("#orgTextPane").classList.remove("hide");
       $("#orgMapPane").classList.add("hide");
-      orgChat.push({ role: "ai", text: window.t("已按你的要求整理完成，可继续提出要求，或直接导出。") + htmlHint });
+      orgChat.push({ role: "ai", text: window.t("已按你的要求整理完成，可继续提出要求，或直接导出。") });
       renderOrgChat();
       toast(window.t("整理完成"));
     }).catch(function(e){
@@ -4036,7 +4055,8 @@
   function undoOrgAi(){
     if (!orgUndoStack.length) { toast(window.t("没有可撤销的操作")); return; }
     var prev = orgUndoStack.pop();
-    $("#orgEditor").value = prev;
+    $("#orgEditor").innerHTML = prev;
+    orgCache["text"] = prev;
     orgMode = "text";
     $$("#orgModes button").forEach(function(b){ b.classList.toggle("on", b.dataset.m === orgMode); });
     $("#orgTextPane").classList.remove("hide");
@@ -4062,15 +4082,41 @@
       if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); sendOrgChat(); }
     });
     updateOrgUndo();
+    // 富文本格式工具栏（execCommand）
+    function syncOrgFmt(){
+      $$("#orgFmt button[data-cmd]").forEach(function(btn){
+        var c = btn.dataset.cmd;
+        if (c === "bold" || c === "italic" || c === "underline" || c === "strikeThrough") {
+          try { btn.classList.toggle("on", document.queryCommandState(c)); } catch(e){}
+        }
+      });
+    }
+    function execCmd(cmd, val){
+      $("#orgEditor").focus();
+      document.execCommand(cmd, false, val);
+      syncOrgFmt();
+    }
+    $$("#orgFmt button[data-cmd]").forEach(function(btn){
+      btn.addEventListener("click", function(){ execCmd(btn.dataset.cmd, btn.dataset.val || null); });
+    });
+    var oc = $("#orgColor"); if (oc) oc.addEventListener("input", function(){ execCmd("foreColor", this.value); });
+    var oh = $("#orgHilite"); if (oh) oh.addEventListener("input", function(){ execCmd("hiliteColor", this.value); });
+    var os = $("#orgSize"); if (os) os.addEventListener("change", function(){ execCmd("fontSize", this.value); });
+    var oe2 = $("#orgEditor"); if (oe2) {
+      oe2.addEventListener("keyup", syncOrgFmt);
+      oe2.addEventListener("mouseup", syncOrgFmt);
+      oe2.addEventListener("input", function(){ if (orgMode !== "map") orgCache[orgMode] = oe2.innerHTML; });
+    }
     renderOrgExp();
     document.addEventListener("click", function(ev){
       var b = ev.target.closest && ev.target.closest("[data-oe]");
       if (!b) return;
       closeOrgAi(); // 导出时自动收起 AI 抽屉
       var d = grab(), nm = safeName(d.title);
+      var ed = $("#orgEditor"), html = ed ? ed.innerHTML : "";
       switch (b.dataset.oe) {
-        case "md": saveText(nm + ".md", $("#orgEditor").value || toMarkdown(), "text/markdown"); toast(window.t("已导出 Markdown")); break;
-        case "docx": saveBlob(nm + ".docx", toDocx()); toast(window.t("已导出 Word")); break;
+        case "md": saveText(nm + ".md", htmlToMd(html) || toMarkdown(), "text/markdown"); toast(window.t("已导出 Markdown")); break;
+        case "docx": saveBlob(nm + ".doc", htmlToDoc(html, d.title)); toast(window.t("已导出 Word")); break;
         case "pdf": toPdf(); break;
         case "xlsx": saveBlob(nm + ".xlsx", toXlsx()); toast(window.t("已导出 Excel")); break;
         case "xmind": saveBlob(nm + ".xmind", toXmind()); toast(window.t("已导出 XMind")); break;

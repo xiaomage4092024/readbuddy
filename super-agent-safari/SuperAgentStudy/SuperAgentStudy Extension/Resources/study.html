@@ -1236,8 +1236,33 @@
   </header>
   <div class="orgbody">
     <div class="orgpane" id="orgTextPane">
-      <textarea id="orgEditor" spellcheck="false" data-i18n-placeholder="在这里整理你的标注内容，也可点右上角「AI 一键整理」"></textarea>
-      <div class="orgrender" id="orgRender"></div>
+      <div class="orgfmt" id="orgFmt">
+        <button data-cmd="bold" title="加粗"><b>B</b></button>
+        <button data-cmd="italic" title="斜体"><i>I</i></button>
+        <button data-cmd="underline" title="下划线"><u>U</u></button>
+        <button data-cmd="strikeThrough" title="删除线"><s>S</s></button>
+        <span class="orgsep"></span>
+        <label class="orgcolor" title="文字颜色"><input type="color" id="orgColor" value="#d64545">颜色</label>
+        <label class="orgcolor" title="高亮背景"><input type="color" id="orgHilite" value="#ffe08a">高亮</label>
+        <select id="orgSize" title="字号">
+          <option value="2">小</option>
+          <option value="3" selected>标准</option>
+          <option value="5">大</option>
+          <option value="7">特大</option>
+        </select>
+        <span class="orgsep"></span>
+        <button data-cmd="formatBlock" data-val="H1" title="一级标题">H1</button>
+        <button data-cmd="formatBlock" data-val="H2" title="二级标题">H2</button>
+        <button data-cmd="formatBlock" data-val="H3" title="三级标题">H3</button>
+        <button data-cmd="formatBlock" data-val="P" title="正文">正文</button>
+        <span class="orgsep"></span>
+        <button data-cmd="insertUnorderedList" title="无序列表">•≡</button>
+        <button data-cmd="insertOrderedList" title="有序列表">1≡</button>
+        <span class="orgsep"></span>
+        <button data-cmd="undo" title="撤销">↶</button>
+        <button data-cmd="redo" title="重做">↷</button>
+      </div>
+      <div class="orgeditor" id="orgEditor" contenteditable="true" spellcheck="false" data-placeholder="在这里整理你的标注内容，也可点右上角「AI 一键整理」"></div>
     </div>
     <div class="orgpane" id="orgMapPane"></div>
     <!-- AI 助手对话抽屉（从右滑出，占 1/3） -->

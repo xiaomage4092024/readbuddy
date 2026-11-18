@@ -623,8 +623,24 @@
   .orgpane.hide{display:none}
   #orgTextPane.hide,#orgMapPane.hide{display:none}
   #orgTextPane{display:flex;flex-direction:column}
-  #orgEditor{flex:1;width:100%;border:0;background:var(--bg);color:var(--text-1);font-family:var(--font-mono);font-size:13px;line-height:1.75;padding:22px 28px;resize:none;outline:none;box-sizing:border-box}
-  #orgEditor:focus{background:var(--bg-card)}
+  .orgfmt{display:flex;align-items:center;gap:3px;padding:6px 12px;border-bottom:1px solid var(--border);background:var(--bg-card);flex:0 0 auto;flex-wrap:wrap}
+  .orgfmt button{min-width:26px;height:26px;border:0;background:transparent;color:var(--text-2);font-size:12px;border-radius:6px;cursor:pointer;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
+  .orgfmt button:hover{background:var(--bg-hover);color:var(--text-1)}
+  .orgsep{width:1px;height:18px;background:var(--border);margin:0 4px;flex:0 0 auto}
+  .orgcolor{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-2);cursor:pointer;padding:0 4px}
+  .orgcolor input[type=color]{width:18px;height:18px;border:0;padding:0;background:none;cursor:pointer;border-radius:4px}
+  .orgfmt select{height:26px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-2);font-size:11px;border-radius:6px;padding:0 4px;outline:none}
+  .orgeditor{flex:1;overflow:auto;background:var(--bg);color:var(--text-1);font-size:14px;line-height:1.8;padding:22px 28px;outline:none}
+  .orgeditor:empty::before{content:attr(data-placeholder);color:var(--text-4);pointer-events:none}
+  .orgeditor h1{font-size:22px;font-weight:700;margin:0 0 12px}
+  .orgeditor h2{font-size:17px;font-weight:700;margin:16px 0 8px}
+  .orgeditor h3{font-size:15px;font-weight:700;margin:12px 0 6px}
+  .orgeditor p{margin:6px 0}
+  .orgeditor ul,.orgeditor ol{margin:6px 0;padding-left:22px}
+  .orgeditor li{margin:2px 0}
+  .orgeditor blockquote{margin:8px 0;padding:4px 12px;border-left:3px solid var(--amber);color:var(--text-2);background:var(--amber-weak);border-radius:0 6px 6px 0}
+  .orgeditor a{color:var(--accent)}
+  .orgeditor ::selection{background:var(--accent-weak)}
   #orgMapPane{overflow:auto;padding:18px;display:flex}
   #orgMapPane .mmcanvas{margin:auto;flex:0 0 auto}
   .orgempty{color:var(--text-3);font-size:13px;padding:48px 24px;text-align:center;line-height:2}

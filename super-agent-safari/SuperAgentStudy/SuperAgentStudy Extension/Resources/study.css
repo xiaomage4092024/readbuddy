@@ -281,7 +281,12 @@
   .mmn.orphan .txt{color:var(--mm-orphan-text)}
   .mmn[kid="1"], .mmn[draggable="true"]{cursor:grab}
   .mmn[draggable="true"]:active{cursor:grabbing}
-  .mmn.drop{box-shadow:0 0 0 2px var(--purple), 0 8px 20px -8px rgba(123,91,255,.5);transform:translateY(-1px)}
+  .mmn.dragging{opacity:.45}
+  .mmn.drop-child{box-shadow:0 0 0 2px var(--purple), 0 8px 20px -8px rgba(123,91,255,.5);transform:translateY(-1px)}
+  .mmn.drop-before{box-shadow:0 -2px 0 0 var(--purple)}
+  .mmn.drop-after{box-shadow:0 2px 0 0 var(--purple)}
+  .mmn.sum{background:var(--amber-weak);border-color:var(--amber-border)}
+  .mmn.sum .txt{color:var(--amber);font-weight:600}
   .mmn .mmbtn{position:absolute;right:4px;top:3px;font-size:12px;color:rgba(0,0,0,.4);opacity:0;line-height:1;padding:1px 3px;border-radius:6px;transition:opacity .12s}
   .mmn:hover .mmbtn{opacity:1}
   .mmn .mmbtn:hover{background:rgba(0,0,0,.08);color:var(--text-1)}
@@ -577,8 +582,11 @@
   .orgmodes button:hover{color:var(--text-1)}
   .orgmodes button.on{background:var(--bg-card);color:var(--accent);box-shadow:var(--sh-xs)}
   .orgai{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;color:#fff;background:var(--accent);border:0;border-radius:8px;padding:7px 13px;cursor:pointer;transition:.14s}
+  .orgai::before{content:"";width:7px;height:7px;background:#fff;transform:rotate(45deg);border-radius:1.5px;flex:0 0 auto;margin-right:2px}
   .orgai:hover{background:var(--accent-strong)}
   .orgai.busy{opacity:.6;cursor:wait}
+  .orgai.busy::before{animation:orgspin 1s linear infinite}
+  @keyframes orgspin{from{transform:rotate(45deg)}to{transform:rotate(405deg)}}
   .orgspacer{flex:1}
   .orgexp{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
   .orgexp button{font-size:11px;font-weight:600;color:var(--text-2);background:var(--bg-inset);border:1px solid var(--border);border-radius:8px;padding:6px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:4px;transition:.14s}
@@ -588,10 +596,12 @@
   .orgbody{flex:1;display:flex;min-height:0;position:relative}
   .orgpane{flex:1;min-width:0;min-height:0}
   .orgpane.hide{display:none}
+  #orgTextPane.hide,#orgMapPane.hide{display:none}
   #orgTextPane{display:flex;flex-direction:column}
   #orgEditor{flex:1;width:100%;border:0;background:var(--bg);color:var(--text-1);font-family:var(--font-mono);font-size:13px;line-height:1.75;padding:22px 28px;resize:none;outline:none;box-sizing:border-box}
   #orgEditor:focus{background:var(--bg-card)}
-  #orgMapPane{overflow:auto;padding:18px}
+  #orgMapPane{overflow:auto;padding:18px;display:flex}
+  #orgMapPane .mmcanvas{margin:auto;flex:0 0 auto}
   .orgempty{color:var(--text-3);font-size:13px;padding:48px 24px;text-align:center;line-height:2}
 
   .nlabel{font-size:11px;color:var(--text-2);font-weight:600;margin:10px 0 4px}
@@ -628,9 +638,12 @@
     .ann-note .x{display:none}
     .figref{border:1px dashed #bbb;color:#666}
     #printAnn{display:block;page-break-before:always}
-    #printAnn h2{font-size:13pt;border-bottom:1px solid #999;padding-bottom:2mm}
-    #printAnn .pa{margin:0 0 3mm;font-size:9.5pt}
-    #printAnn .pa b{color:#000}
+    #printAnn h1{font-size:16pt;margin:0 0 3mm}
+    #printAnn h2{font-size:13pt;border-bottom:1px solid #999;padding-bottom:2mm;margin:4mm 0 2mm}
+    #printAnn h3{font-size:12pt;margin:3mm 0 1.5mm}
+    #printAnn p{margin:0 0 2mm;font-size:9.5pt}
+    #printAnn ul{margin:0 0 2mm;padding-left:6mm}
+    #printAnn li{font-size:9.5pt;margin:0 0 1mm}
   }
 
   @media (max-width:1440px){

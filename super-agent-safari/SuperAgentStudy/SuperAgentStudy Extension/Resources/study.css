@@ -290,7 +290,8 @@
   .mmn[kid="1"], .mmn[draggable="true"]{cursor:grab}
   .mmn[draggable="true"]:active{cursor:grabbing}
   .mmn.dragging{opacity:.45}
-  .mmn.drop-child{box-shadow:0 0 0 2px var(--purple), 0 8px 20px -8px rgba(123,91,255,.5);transform:translateY(-1px)}
+  .mmn.drop-child{box-shadow:0 0 0 2px var(--purple), 0 8px 20px -8px rgba(123,91,255,.5);transform:translateX(10px);background:var(--mm-topic-bg-2);border-color:var(--purple)}
+  .mmn.drop-child .txt{color:var(--mm-topic-text-2)}
   .mmn.drop-before{box-shadow:0 -2px 0 0 var(--purple)}
   .mmn.drop-after{box-shadow:0 2px 0 0 var(--purple)}
   .mmn.sum{background:var(--amber-weak);border-color:var(--amber-border)}

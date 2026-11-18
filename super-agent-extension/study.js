@@ -925,7 +925,7 @@
         var relY = (ev.clientY - rect.top) / rect.height;
         var mode;
         if (id === "__orphan" || id === "__root") mode = "child";
-        else if (el.classList.contains("topic")) mode = relY < 0.3 ? "before" : (relY > 0.7 ? "after" : "child");
+        else if (el.classList.contains("topic")) mode = relY < 0.22 ? "before" : (relY > 0.78 ? "after" : "child");
         else mode = relY < 0.5 ? "before" : "after";
         el.classList.remove("drop-before", "drop-after", "drop-child");
         el.classList.add("drop-" + mode);
@@ -944,7 +944,7 @@
         var relY = (ev.clientY - rect.top) / rect.height;
         var mode;
         if (id === "__orphan" || id === "__root") mode = "child";
-        else if (el.classList.contains("topic")) mode = relY < 0.3 ? "before" : (relY > 0.7 ? "after" : "child");
+        else if (el.classList.contains("topic")) mode = relY < 0.22 ? "before" : (relY > 0.78 ? "after" : "child");
         else mode = relY < 0.5 ? "before" : "after";
         mmMove(srcId, id, mode);
       });

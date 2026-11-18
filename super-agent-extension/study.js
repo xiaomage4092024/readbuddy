@@ -671,7 +671,7 @@
         if (sub.id !== t.id && parentOf(sub.id) === t.id) node.kids.push(buildTopic(sub));
       });
       highlights.forEach(function(h){
-        if (effParent(h) === t.id) node.kids.push({ id: h.id, type: "kid", label: h.text, note: h.note, rel: mmRelType(h.id), kids: [] });
+        if (effParent(h) === t.id) node.kids.push({ id: h.id, type: "kid", label: h.text, note: h.note, rel: mmRelType(h.id), follow: true, kids: [] });
       });
       sortKids(node);
       return node;
@@ -770,6 +770,12 @@
       root.kids.push(on);
     }
 
+    // 标注层级深度（0=根，1=一级主题，2=二级主题…），用于主题按层级着色
+    (function mark(n, lv){
+      n.lv = lv;
+      n.kids.forEach(function(c){ mark(c, lv + 1); });
+    })(root, 0);
+
     // XMind「逻辑图」式布局：左→右三列，正交连线，父节点垂直居中于子节点块
     var NW = 150, NH = 38, GX = 44, GY = 10, PAD = 16;
     function maxDepth(n){ if (!n.kids.length) return 0; var d = 0; n.kids.forEach(function(c){ d = Math.max(d, maxDepth(c)); }); return d + 1; }
@@ -826,7 +832,7 @@
     layoutBoundary(root);
 
     var CW = xOf(D) + NW + PAD;
-    var LINE = { topic: "#9a8cf0", kid: "#e0b347", orphan: "#b6bcc6" };
+    var LINE = { topic: "#9a8cf0", topicKid: "#c9b7f4", kid: "#e0b347", orphan: "#b6bcc6" };
 
     // 正交肘型连线（XMind 逻辑图风格），关系类型标注在连线中点
     var svg = '<svg class="mmlines" xmlns="http://www.w3.org/2000/svg" width="' + CW + '" height="' + totalH + '">';
@@ -840,7 +846,10 @@
     // 递归连线（任意层级），关系类型标注在连线中点
     (function drawEdges(n){
       n.kids.forEach(function(c){
-        var color = n.type === "orphan" ? LINE.orphan : (c.type === "kid" ? LINE.kid : LINE.topic);
+        var color;
+        if (n.type === "orphan") color = LINE.orphan;
+        else if (c.type === "kid") color = c.follow ? LINE.topicKid : LINE.kid;
+        else color = LINE.topic;
         var w = c.type === "kid" ? 1.4 : 1.8;
         elbow(n, c, color, w, c.type === "kid" ? relName(c.rel) : null);
         drawEdges(c);
@@ -860,10 +869,13 @@
     var html = '<div class="mmcanvas" style="width:' + CW + 'px;height:' + totalH + 'px">' + svg;
     nodes.forEach(function(n){
       var cls = "mmn " + n.type;
+      var lvAttr = "";
+      if (n.type === "topic") lvAttr = ' data-lv="' + Math.min(n.lv, 4) + '"';
+      else if (n.type === "kid" && n.follow) cls += " follow";
       var noteIc = n.note ? '<i class="nnote" title="' + esc(n.note) + '">✎</i>' : "";
       var draggable = (n.type === "topic" || n.type === "kid") ? ' draggable="true"' : "";
       var menuBtn = (n.type === "root" || n.type === "topic" || n.type === "kid") ? '<span class="mmbtn" data-mmbtn="' + esc(n.id) + '">⋯</span>' : "";
-      html += '<div class="' + cls + '" data-id="' + esc(n.id) + '"' + draggable + ' style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
+      html += '<div class="' + cls + '" data-id="' + esc(n.id) + '"' + lvAttr + draggable + ' style="left:' + n.x + 'px;top:' + n.y + 'px;width:' + NW + 'px;height:' + NH + 'px" title="' + esc((n.label || "").slice(0, 90)) + '">'
         + '<span class="txt">' + esc((n.label || "").slice(0, 64)) + '</span>' + noteIc + menuBtn + '</div>';
     });
     // 概要节点

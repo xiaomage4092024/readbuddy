@@ -273,7 +273,15 @@
   .mmn.topic{background:var(--mm-topic-bg);border-color:var(--mm-topic-border)}
   .mmn.topic .lbl{background:var(--purple);color:#fff}
   .mmn.topic .txt{color:var(--mm-topic-text);font-weight:600}
+  .mmn.topic[data-lv="2"]{background:var(--mm-topic-bg-2);border-color:var(--mm-topic-border-2)}
+  .mmn.topic[data-lv="2"] .txt{color:var(--mm-topic-text-2)}
+  .mmn.topic[data-lv="3"]{background:var(--mm-topic-bg-3);border-color:var(--mm-topic-border-3)}
+  .mmn.topic[data-lv="3"] .txt{color:var(--mm-topic-text-3)}
+  .mmn.topic[data-lv="4"]{background:var(--mm-topic-bg-4);border-color:var(--mm-topic-border-4)}
+  .mmn.topic[data-lv="4"] .txt{color:var(--mm-topic-text-4)}
   .mmn.kid{background:var(--mm-kid-bg);border-color:var(--mm-kid-border)}
+  .mmn.kid.follow{background:var(--mm-kid-follow-bg);border-color:var(--mm-kid-follow-border)}
+  .mmn.kid.follow .txt{color:var(--mm-kid-follow-text)}
   .mmn.kid .lbl{background:#f0c14b;color:#6b5200}
   .mmn.kid .txt{color:var(--mm-kid-text)}
   .mmn.orphan{background:var(--mm-orphan-bg);border-color:var(--mm-orphan-border)}

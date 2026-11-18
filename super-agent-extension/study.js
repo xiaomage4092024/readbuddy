@@ -2496,11 +2496,33 @@
     if (/^[（(]\d{1,2}[)）]\s*/.test(b)) return 2;
     return 0;
   }
+  // 合并「假分段」：前一段不以句末标点结尾、后一段非编号标题/列表开头时，视为同段被误拆（PDF 转 Word 的换行），拼回一句
+  function mergeParas(list){
+    var out = [];
+    list.forEach(function(p){
+      var last = out[out.length - 1];
+      var tailOk = last ? !/[。！？；：…"」）】]$/.test(last.replace(/\s+$/, "")) : false;
+      var nextHead = /^\s*[-*+>]/.test(p) || cnHeadLevel(p) > 0 || /^第[一二三四五六七八九十百零\d]+[章节条]/.test(p);
+      if (last && tailOk && !nextHead) {
+        var ca = last.charCodeAt(last.length - 1);
+        var cb = p.charCodeAt(0);
+        var alnum = function(c){ return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122); };
+        out[out.length - 1] = (alnum(ca) && alnum(cb)) ? last + " " + p : last + p;
+      } else {
+        out.push(p);
+      }
+    });
+    return out;
+  }
   function parseDoc(text){
     var lines = String(text).replace(/\r\n?/g, "\n").split("\n");
     var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
     function endSec(){
-      if (cur.title || cur.paras.length || cur.subs.length) secs.push(cur);
+      if (cur.title || cur.paras.length || cur.subs.length) {
+        cur.paras = mergeParas(cur.paras);
+        (cur.subs || []).forEach(function(sb){ sb.paras = mergeParas(sb.paras); });
+        secs.push(cur);
+      }
       cur = { title: "", paras: [], subs: [] }; sub = null;
     }
     lines.forEach(function(ln){
@@ -2556,7 +2578,11 @@
     $$("script,style,noscript,nav,footer", doc).forEach(function(e){ e.remove(); });
     var secs = [], cur = { title: "", paras: [], subs: [] }, sub = null;
     function endSec(){
-      if (cur.title || cur.paras.length || cur.subs.length) secs.push(cur);
+      if (cur.title || cur.paras.length || cur.subs.length) {
+        cur.paras = mergeParas(cur.paras);
+        (cur.subs || []).forEach(function(sb){ sb.paras = mergeParas(sb.paras); });
+        secs.push(cur);
+      }
       cur = { title: "", paras: [], subs: [] }; sub = null;
     }
     $$("h1,h2,h3,p,li,blockquote", doc.body || doc.documentElement).forEach(function(el){

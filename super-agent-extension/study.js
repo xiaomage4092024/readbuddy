@@ -113,6 +113,7 @@
     $("#tabAnnCnt").textContent = anns.length;
     renderAnnList();
     if (mindView === "map") renderMindMap();
+    renderWsStat();
   }
 
   /* ---------------- active / follow ---------------- */
@@ -158,7 +159,7 @@
   window.addEventListener("scroll", function(){
     if (ticking) return;
     ticking = true;
-    requestAnimationFrame(function(){ ticking = false; pickActive(); spy(); });
+    requestAnimationFrame(function(){ ticking = false; pickActive(); spy(); updateReadProgress(); });
   }, { passive: true });
 
   document.addEventListener("click", function(ev){
@@ -2277,6 +2278,65 @@
     return lib.filter(function(x){ return x.doc === id; }).length;
   }
 
+  // 本篇阅读统计（设计稿「左下角统计数据」：字数 + 已读进度条 + 标注/主题/批注）
+  function fmtWords(n){
+    n = n || 0;
+    return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+  // 阅读时长记录（设计稿「本周阅读时长」数据基础）
+  var RT_KEY = "wb_readtime_v1";
+  var rtTimer = null;
+  function rtStore(){ return jload(RT_KEY, { total: 0, days: {} }) || { total: 0, days: {} }; }
+  function rtDay(d){
+    d = d || new Date();
+    return d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate());
+  }
+  function rtAdd(secs){
+    var s = rtStore();
+    s.total = (s.total || 0) + secs;
+    var k = rtDay();
+    s.days[k] = (s.days[k] || 0) + secs;
+    jsave(RT_KEY, s);
+  }
+  function rtStart(){
+    if (rtTimer) return;
+    rtTimer = setInterval(function(){ rtAdd(30); }, 30000);
+  }
+  function rtWeekMin(){
+    var s = rtStore(), sum = 0, now = new Date();
+    for (var i = 0; i < 7; i++) {
+      var d = new Date(now.getTime() - i * 86400000);
+      sum += (s.days[rtDay(d)] || 0);
+    }
+    return Math.round(sum / 60);
+  }
+  function renderWsStat(){
+    var w = $("#wsStatWords");
+    if (w) w.textContent = window.t("全文") + " " + fmtWords(docWords()) + " " + window.t("字");
+    var topicCnt = anns.filter(function(a){ return a.color === "2"; }).length;
+    var noteCnt = anns.filter(function(a){ return a.note; }).length;
+    var grid = $("#wsStatGrid");
+    if (grid) grid.innerHTML =
+      '<div class="wsstat-item"><b>' + anns.length + '</b><span>' + window.t("标注") + '</span></div>'
+      + '<div class="wsstat-item"><b>' + topicCnt + '</b><span>' + window.t("主题") + '</span></div>'
+      + '<div class="wsstat-item"><b>' + noteCnt + '</b><span>' + window.t("批注") + '</span></div>';
+    var t = $("#wsStatTime");
+    if (t) {
+      var min = rtWeekMin();
+      t.textContent = min > 0 ? window.t("本周阅读") + " " + min + " " + window.t("分钟") : window.t("本周还没有阅读记录");
+    }
+    updateReadProgress();
+  }
+  function updateReadProgress(){
+    var doc = document.documentElement;
+    var total = doc.scrollHeight - window.innerHeight;
+    var pct = total > 1 ? Math.min(100, Math.round(window.scrollY / total * 100)) : 0;
+    var fill = $("#wsStatFill");
+    if (fill) fill.style.width = pct + "%";
+    var p = $("#wsStatPct");
+    if (p) p.textContent = window.t("已读") + " " + pct + "%";
+  }
+
   var WS_FOLD = "wb_wsfold_v1";
   var wsFold = jload(WS_FOLD, { recent: false, lib: false });
   var LIB_SHOW = 5, libExp = jload("wb_wslib_v1", false) === true;
@@ -4213,6 +4273,7 @@
     window.setLang(window.__LANG__ === "en" ? "zh" : "en");
   });
   applyLang();
+  rtStart();
 
   /* ---------------- 网页采集箱（扩展特性） ---------------- */
   (function(){

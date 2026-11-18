@@ -543,6 +543,19 @@
   .navsubs a{display:block;padding:3px 8px 3px 29px;border-radius:8px;font-size:12px;color:var(--side-dim);line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .navsubs a:hover{background:var(--side-hover);color:var(--side-text)}
 
+  /* 本篇阅读统计（设计稿「左下角统计数据」：进度条 + 数字标签） */
+  .wsstat{flex:0 0 auto;margin:8px;padding:10px 12px;background:rgba(255,255,255,.06);border:1px solid var(--side-line);border-radius:8px}
+  .wsstat-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:7px}
+  .wsstat-w{font-size:11px;color:var(--side-dim);font-weight:500;font-family:var(--font-num)}
+  .wsstat-p{font-size:11px;color:var(--side-accent);font-weight:600;font-variant-numeric:tabular-nums;font-family:var(--font-num)}
+  .wsstat-bar{height:5px;background:rgba(255,255,255,.12);border-radius:99px;overflow:hidden;margin-bottom:9px}
+  .wsstat-fill{height:100%;width:0;background:var(--side-accent);border-radius:99px;transition:width .3s ease}
+  .wsstat-grid{display:flex;gap:6px}
+  .wsstat-item{flex:1;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 2px;background:rgba(255,255,255,.05);border-radius:6px}
+  .wsstat-item b{font-size:15px;font-weight:700;color:var(--side-text);font-variant-numeric:tabular-nums;font-family:var(--font-num);line-height:1.1}
+  .wsstat-item span{font-size:10px;color:var(--side-dim)}
+  .wsstat-time{margin-top:8px;padding-top:7px;border-top:1px solid var(--side-line);font-size:10px;color:var(--side-dim);text-align:center;font-family:var(--font-num)}
+
   /* 底部：两个低调入口，撑起导出与说明 */
   .sbfoot{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:7px 8px;border-top:1px solid var(--side-line)}
   .sbfoot button{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:0;border-radius:8px;background:none;font-family:inherit;font-size:11px;color:var(--side-dim);cursor:pointer}

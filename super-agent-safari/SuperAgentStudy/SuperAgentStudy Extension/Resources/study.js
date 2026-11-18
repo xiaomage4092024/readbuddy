@@ -722,7 +722,7 @@
   function mmMove(srcId, targetId, mode){
     if (srcId === targetId) return;
     if (mode === "child") {
-      if (targetId === "__orphan" || targetId === "__root") { mmSetParent(srcId, null); renderMindMap(); return; }
+      if (targetId === "__orphan" || targetId === "__root") { mmSetParent(srcId, null); mmRefresh(); return; }
       var m = buildMindMap();
       var target = mmFind(m.map, targetId);
       if (!target || target.type !== "topic") return; // 高亮不能有子节点
@@ -750,7 +750,7 @@
       sibs.splice(idx, 0, srcId);
       mmSetOrder(parentId, sibs);
     }
-    renderMindMap();
+    mmRefresh();
   }
 
   function renderMindMap(targetId){
@@ -946,7 +946,7 @@
       var srcId = ev.dataTransfer.getData("text/plain") || dragSrc;
       if (!srcId) return;
       mmSetParent(srcId, null);
-      renderMindMap();
+      mmRefresh();
     });
   }
 
@@ -1011,7 +1011,7 @@
     anns.push({ id: id, key: null, start: 0, end: 0, text: v, color: "2", note: "", ts: Date.now(), sec: "", ref: null, tags: [], src: "map" });
     if (parentId) mmSetParent(id, parentId);
     save(); buildSummary();
-    renderMindMap();
+    mmRefresh();
     toast(window.t("已添加主题"));
   }
   // 在 id 同级之后新建主题
@@ -1040,16 +1040,22 @@
     if (v == null) return;
     v = v.trim();
     mmSetSummary(id, v);
-    renderMindMap();
+    mmRefresh();
     toast(v ? window.t("已添加概要") : window.t("已删除概要"));
   }
   function mmToggleBoundary(id){
     var on = !mmBoundary(id);
     mmSetBoundary(id, on);
-    renderMindMap();
+    mmRefresh();
     toast(on ? window.t("已添加外框") : window.t("已删除外框"));
   }
   function mmMenuClose(){ var m = $("#mmmenu"); if (m) m.remove(); }
+  // 统一刷新脑图：主脑图视图（标注 tab）与整理空间脑图（若打开且处于脑图模式）按需刷新
+  function mmRefresh(){
+    if (tabCur === "ann" && mindView === "map") renderMindMap("#mindmap");
+    var org = $("#organizer");
+    if (org && org.classList.contains("on") && orgMode === "map") renderMindMap("#orgMapPane");
+  }
   function mmRename(id){
     if (id === "__root") {
       var rv = prompt(window.t("重命名标题"), curDoc.title || "");
@@ -1060,7 +1066,7 @@
       var h1 = document.querySelector(".doc-head h1");
       if (h1) h1.textContent = rv;
       syncDocTitleUI();
-      renderMindMap();
+      mmRefresh();
       toast("标题已更新");
       return;
     }
@@ -1070,20 +1076,20 @@
     if (v == null) return;
     v = v.trim(); if (!v) return;
     ann.text = v;
-    save(); renderMarks(); buildSummary();
+    save(); renderMarks(); buildSummary(); mmRefresh();
     toast("已重命名");
   }
   function mmSetColor(id, color){
     var ann = anns.filter(function(a){ return a.id === id; })[0];
     if (!ann) return;
     ann.color = color;
-    save(); renderMarks(); buildSummary();
+    save(); renderMarks(); buildSummary(); mmRefresh();
     toast(color === "2" ? "已升级为主题" : "已降级为高亮");
   }
   function mmDel(id){
     anns = anns.filter(function(a){ return a.id !== id; });
     mmSetRel(id, null, null);
-    save(); renderMarks(); buildSummary();
+    save(); renderMarks(); buildSummary(); mmRefresh();
     toast("已删除");
   }
   function mmChangeRel(id, rel){
@@ -1091,7 +1097,7 @@
     var p = mmFindParent(m.map, id);
     var parent = p && p.parent ? p.parent.id : null;
     mmSetRel(id, parent, rel);
-    renderMindMap();
+    mmRefresh();
     toast(window.t("关系已设为「") + relName(rel) + window.t("」"));
   }
   document.addEventListener("mousedown", function(ev){ if (!ev.target.closest("#mmmenu")) mmMenuClose(); });
@@ -4099,8 +4105,42 @@
     $$("#orgFmt button[data-cmd]").forEach(function(btn){
       btn.addEventListener("click", function(){ execCmd(btn.dataset.cmd, btn.dataset.val || null); });
     });
-    var oc = $("#orgColor"); if (oc) oc.addEventListener("input", function(){ execCmd("foreColor", this.value); });
-    var oh = $("#orgHilite"); if (oh) oh.addEventListener("input", function(){ execCmd("hiliteColor", this.value); });
+    // 基础色板：点按钮弹出固定基础色，点颜色块直接应用（不做深浅渐变/高级取色）
+    var ORG_COLORS = ["#333333", "#888888", "#d64545", "#e8862e", "#c99800", "#3fa66a", "#3d5afe", "#8a63d2", "#e05a8a"];
+    var ORG_HILITES = ["#ffe08a", "#c8f0c0", "#cfe0ff", "#ffd0d0", "#ffe0c0", "#e8d8ff", "#ffffff"];
+    var orgPalType = "color";
+    function closeOrgPal(){ var p = $("#orgPal"); if (p) p.remove(); }
+    function openOrgPal(type, btn){
+      closeOrgPal();
+      orgPalType = type;
+      var colors = type === "color" ? ORG_COLORS : ORG_HILITES;
+      var pal = document.createElement("div");
+      pal.id = "orgPal"; pal.className = "orgpal";
+      var row = document.createElement("div"); row.className = "orgpal-row";
+      colors.forEach(function(c){
+        var s = document.createElement("span");
+        s.className = "orgpal-c"; s.style.background = c; s.title = c;
+        s.addEventListener("mousedown", function(ev){ ev.preventDefault(); }); // 保持编辑器选区不失焦
+        s.addEventListener("click", function(){
+          var cmd = orgPalType === "color" ? "foreColor" : "hiliteColor";
+          execCmd(cmd, c);
+          var sw = $(orgPalType === "color" ? "#orgColorSwatch" : "#orgHiliteSwatch");
+          if (sw) sw.style.background = c;
+          closeOrgPal();
+        });
+        row.appendChild(s);
+      });
+      pal.appendChild(row);
+      document.body.appendChild(pal);
+      var r = btn.getBoundingClientRect();
+      pal.style.top = Math.min(r.bottom + 6, window.innerHeight - 60) + "px";
+      pal.style.left = Math.min(r.left, window.innerWidth - 220) + "px";
+    }
+    var ocb = $("#orgColorBtn"); if (ocb) ocb.addEventListener("click", function(ev){ ev.stopPropagation(); openOrgPal("color", ocb); });
+    var ohb = $("#orgHiliteBtn"); if (ohb) ohb.addEventListener("click", function(ev){ ev.stopPropagation(); openOrgPal("hilite", ohb); });
+    document.addEventListener("mousedown", function(ev){
+      if (!ev.target.closest("#orgPal") && !ev.target.closest("#orgColorBtn") && !ev.target.closest("#orgHiliteBtn")) closeOrgPal();
+    });
     var os = $("#orgSize"); if (os) os.addEventListener("change", function(){ execCmd("fontSize", this.value); });
     var oe2 = $("#orgEditor"); if (oe2) {
       oe2.addEventListener("keyup", syncOrgFmt);

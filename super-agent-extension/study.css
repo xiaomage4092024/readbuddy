@@ -627,8 +627,13 @@
   .orgfmt button{min-width:26px;height:26px;border:0;background:transparent;color:var(--text-2);font-size:12px;border-radius:6px;cursor:pointer;padding:0 6px;display:inline-flex;align-items:center;justify-content:center}
   .orgfmt button:hover{background:var(--bg-hover);color:var(--text-1)}
   .orgsep{width:1px;height:18px;background:var(--border);margin:0 4px;flex:0 0 auto}
-  .orgcolor{display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--text-2);cursor:pointer;padding:0 4px}
-  .orgcolor input[type=color]{width:18px;height:18px;border:0;padding:0;background:none;cursor:pointer;border-radius:4px}
+  .orgfmt button.orgcolorbtn{display:inline-flex;align-items:center;gap:5px;height:26px;border:0;background:transparent;color:var(--text-2);font-size:11px;border-radius:6px;cursor:pointer;padding:0 8px;flex:0 0 auto;min-width:0}
+  .orgfmt button.orgcolorbtn:hover{background:var(--bg-hover);color:var(--text-1)}
+  .cswatch{width:13px;height:13px;border-radius:4px;display:inline-block;border:1px solid var(--border-strong);box-sizing:border-box;flex:0 0 auto}
+  .orgpal{position:fixed;z-index:260;background:var(--bg-card);border:1px solid var(--border-strong);border-radius:10px;padding:8px;box-shadow:0 10px 28px -10px rgba(0,0,0,.35)}
+  .orgpal-row{display:flex;gap:6px;flex-wrap:wrap;max-width:200px}
+  .orgpal-c{width:22px;height:22px;border-radius:6px;cursor:pointer;border:1px solid var(--border);box-sizing:border-box}
+  .orgpal-c:hover{transform:scale(1.18);box-shadow:0 0 0 2px var(--accent)}
   .orgfmt select{height:26px;border:1px solid var(--border);background:var(--bg-card);color:var(--text-2);font-size:11px;border-radius:6px;padding:0 4px;outline:none}
   .orgeditor{flex:1;overflow:auto;background:var(--bg);color:var(--text-1);font-size:14px;line-height:1.8;padding:22px 28px;outline:none}
   .orgeditor:empty::before{content:attr(data-placeholder);color:var(--text-4);pointer-events:none}

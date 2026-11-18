@@ -497,7 +497,7 @@
       var tag = t(TAGN[x.color] || "高亮");
       var tagCls = x.color === "2" ? "topic" : "";
       html += '<div class="aitem" data-id="' + x.id + '">'
-        + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + (isAi ? '' : ' · ¶' + esc(x.key.replace("s", "").replace("-", "·")))
+        + '<div class="st"><b class="ty ' + tagCls + '">' + esc(tag) + '</b>' + esc(nm) + ((isAi || !x.key) ? '' : ' · ¶' + esc(x.key.replace("s", "").replace("-", "·")))
         + (x.ref ? ' <span style="color:#0e7c6b">↺ ' + t("关联") + '《' + esc(x.ref.docTitle) + '》</span>' : '') + '</div>'
         + '<div class="qtx">「' + esc(x.text) + '」</div>'
         + (x.note ? '<div class="nt">' + esc(x.note) + '</div>' : "")

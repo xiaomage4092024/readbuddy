@@ -4,7 +4,7 @@
   html{scroll-behavior:smooth}
   body{
     margin:0;background:var(--bg);color:var(--text-1);font-size:16px;line-height:1.6;
-    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-family:var(--font-sans);
     -webkit-font-smoothing:antialiased;
   }
   a{color:inherit;text-decoration:none}
@@ -74,7 +74,7 @@
   .art h2 .sn{font-family:var(--font-mono);font-size:11px;color:var(--sn-color);letter-spacing:.1em;display:block;margin-bottom:6px;font-weight:600}
   .art h3{font-family:var(--font-display);font-size:var(--fs-h3);margin:30px 0 12px;font-weight:600;color:var(--text-1);display:flex;gap:8px;align-items:baseline}
   .art h3 .sn{font-family:var(--font-mono);font-size:11px;color:var(--sn-color);font-weight:600}
-  .art p,.art li{font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);color:var(--text-1);max-width:var(--meas)}
+  .art p,.art li{font-size:var(--fs-body);line-height:var(--lh-body);letter-spacing:var(--ls-body);color:var(--text-1);max-width:var(--meas);font-family:var(--font-serif)}
   .art p{margin:0 -10px var(--para-gap);padding:2px 10px;border-radius:8px;cursor:text;transition:background .16s}
   .art p:hover{background:var(--bg-hover)}
   .art p.on{background:var(--accent-weak);box-shadow:inset 3px 0 0 var(--accent)}
@@ -88,7 +88,7 @@
   /* 原文自带高亮（==文字==），区别于用户标注的 mark.hl */
   .art mark:not([class]){background:var(--hl1);border-radius:4px;padding:.02em .18em;color:inherit}
   /* 引用块 / 高亮块（> 文字）——来自原文的 callout / 提示框 */
-  .art blockquote{font-size:var(--fs-body);line-height:var(--lh-body);margin:0 0 1.05em;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-weak);color:var(--text-1);max-width:var(--meas)}
+  .art blockquote{font-size:var(--fs-body);line-height:var(--lh-body);margin:0 0 1.05em;padding:10px 14px;border-left:3px solid var(--accent);border-radius:0 8px 8px 0;background:var(--accent-weak);color:var(--text-1);max-width:var(--meas);font-family:var(--font-serif)}
   .art .figref{
     max-width:var(--meas);margin:8px 0 18px;padding:9px 12px;border:1px dashed var(--border-strong);border-radius:8px;
     font-size:12px;color:var(--text-3);line-height:1.6;cursor:pointer;display:flex;gap:8px;align-items:center;background:var(--bg-soft);

@@ -14,8 +14,10 @@
   --r-xs:5px; --r-sm:8px; --r-md:10px; --r-lg:14px; --r-xl:18px; --r-full:999px;
   --t-fast:.14s; --t-med:.2s; --t-slow:.3s;
   --ease:cubic-bezier(.3,.85,.3,1);
-  --font-sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
-  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --font-sans:"Noto Sans SC",-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --font-serif:"Noto Serif SC","Songti SC","STSong","SimSun",serif;
+  --font-num:"Geist",-apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  --font-mono:"Geist Mono",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
   --meas:35em; /* 正文测量宽度 */
   --reader-max:760px; /* 正文列最大宽度（收起右栏后卡片居中限宽） */
   --side-bg:transparent; --side-text:var(--text-2); --side-dim:var(--text-4);
@@ -96,64 +98,64 @@
 }
 
 /* ============================================================
-   warm · Readwise 阅读风
+   warm · 伴读设计稿「柔和墨绿 × 暖纸 × 衬线正文」
    ============================================================ */
 :root[data-theme="warm"]{
-  /* Workable「常青绿 x 暖亚麻」：无衬线、粉彩卡片、扁平(几乎无阴影)、靠填充色与色差分层的现代 SaaS 暖色 */
+  /* 设计稿视觉系统：纸张#F5F2ED · 卡片#FFFFFF · 墨色#37352F · 主色墨绿#3D6A56 · 浅主色#E8F0EA · 高亮#F2E3B8 · 圆角8px */
   --font-display:var(--font-sans);
   --fs-body:17px; --fs-h1:26px; --fs-h2:20px; --fs-h3:15px;
   --lh-body:1.85; --lh-head:1.35;
   --ls-head:-.015em; --ls-body:0;
   --para-gap:1.4em;
 
-  --card-radius:16px; --card-pad:28px 34px;
-  --card-shadow:0 1px 3px rgba(21,26,33,.04);
-  --card-border:1px solid #ece8e0;
+  --card-radius:8px; --card-pad:26px 32px;
+  --card-shadow:0 1px 2px rgba(55,53,47,.05);
+  --card-border:1px solid #e9e4da;
   --sn-color:var(--accent);
   --sep-style:solid;
 
-  --bg:#f7f5f1;
+  --bg:#f5f2ed;
   --bg-card:#ffffff;
-  --bg-soft:#fbfaf8;
-  --bg-hover:#f1eee8;
-  --bg-inset:#fbfaf8;
-  --bg-blur:rgba(247,245,241,.9);
+  --bg-soft:#faf8f4;
+  --bg-hover:#efece5;
+  --bg-inset:#faf8f4;
+  --bg-blur:rgba(245,242,237,.92);
 
-  --text-1:#151a21;
-  --text-2:#3d3e45;
-  --text-3:#6f7073;
-  --text-4:#9aa0a6;
+  --text-1:#37352f;
+  --text-2:#57524a;
+  --text-3:#8a857d;
+  --text-4:#b0aba3;
 
-  --border:#e1dede;
-  --border-strong:#d3d0d0;
+  --border:#e8e3da;
+  --border-strong:#d8d2c7;
 
-  --accent:#004038;  --accent-strong:#012620; --accent-weak:#e0f9eb; --accent-border:#c0dbd2;
+  --accent:#3d6a56;  --accent-strong:#2f5243; --accent-weak:#e8f0ea; --accent-border:#c6d5cb;
   --purple:#5b48b8;  --purple-weak:#e5def8;   --purple-border:#d2c8f0;
-  --teal:#0e7c6b;    --teal-weak:#e0f9eb;     --teal-border:#bfe6d9;
-  --amber:#b4690e;   --amber-weak:#fff2d4;    --amber-border:#ecd9ba;
-  --danger:#be6464;  --danger-weak:#fdeaea;
+  --teal:#3d6a56;    --teal-weak:#e8f0ea;     --teal-border:#c6d5cb;
+  --amber:#a1762a;   --amber-weak:#f2e3b8;    --amber-border:#e5d3a0;
+  --danger:#c05b5b;  --danger-weak:#fdeaea;
 
-  --fill-strong:#012620;
+  --fill-strong:#2f5243;
   --fill-strong-text:#ffffff;
 
-  --hl1:#fff2d4; --hl2:#ffead8; --hl3:#e0f9eb;
+  --hl1:#f2e3b8; --hl2:#f6e2cd; --hl3:#dcebe0;
 
-  --sh-xs:0 1px 2px rgba(21,26,33,.04);
-  --sh-sm:0 1px 3px rgba(21,26,33,.05),0 4px 12px -6px rgba(21,26,33,.08);
-  --sh-md:0 2px 8px rgba(21,26,33,.05),0 12px 28px -12px rgba(21,26,33,.12);
-  --sh-lg:0 4px 14px rgba(21,26,33,.08),0 24px 60px -20px rgba(21,26,33,.2);
+  --sh-xs:0 1px 2px rgba(55,53,47,.04);
+  --sh-sm:0 1px 3px rgba(55,53,47,.05),0 4px 12px -6px rgba(55,53,47,.08);
+  --sh-md:0 2px 8px rgba(55,53,47,.05),0 12px 28px -12px rgba(55,53,47,.12);
+  --sh-lg:0 4px 14px rgba(55,53,47,.08),0 24px 60px -20px rgba(55,53,47,.2);
 
-  --mm-root-bg:linear-gradient(135deg,#012620,#004038); --mm-root-border:#012620; --mm-root-text:#fff;
+  --mm-root-bg:linear-gradient(135deg,#2f5243,#3d6a56); --mm-root-border:#2f5243; --mm-root-text:#fff;
   --mm-topic-bg:linear-gradient(135deg,#cdbaf0,#bba4ec); --mm-topic-border:#b39de6; --mm-topic-text:#241a60;
   --mm-topic-bg-2:linear-gradient(135deg,#e0d7f6,#d3c6f1); --mm-topic-border-2:#cdbdee; --mm-topic-text-2:#33257a;
   --mm-topic-bg-3:linear-gradient(135deg,#ebe5f9,#e2daf6); --mm-topic-border-3:#dcd2f2; --mm-topic-text-3:#453694;
   --mm-topic-bg-4:linear-gradient(135deg,#f5f2fb,#f0ebfa); --mm-topic-border-4:#e8e2f5; --mm-topic-text-4:#5748a8;
   --mm-kid-follow-bg:linear-gradient(135deg,#e8e0f8,#ded2f5); --mm-kid-follow-border:#d2c4ee; --mm-kid-follow-text:#453694;
-  --mm-kid-bg:linear-gradient(135deg,#fff2d4,#ffe9b8); --mm-kid-border:#ecd9ba; --mm-kid-text:#7a5c00;
+  --mm-kid-bg:linear-gradient(135deg,#f6e8c0,#f2e3b8); --mm-kid-border:#e5d3a0; --mm-kid-text:#7a5c00;
   --mm-orphan-bg:linear-gradient(135deg,#fbfaf8,#f1eee8); --mm-orphan-border:#e1dede; --mm-orphan-text:#494b51;
-  --side-bg:#012620; --side-text:#e7efe9; --side-dim:#93a99f;
-  --side-hover:rgba(255,255,255,.08); --side-active:rgba(111,224,184,.2);
-  --side-line:rgba(255,255,255,.1); --side-accent:#7be7c0;
+  --side-bg:#2f5243; --side-text:#e8f0ea; --side-dim:#a8bfb2;
+  --side-hover:rgba(255,255,255,.08); --side-active:rgba(61,106,86,.25);
+  --side-line:rgba(255,255,255,.12); --side-accent:#a8d4b8;
 }
 
 /* ============================================================

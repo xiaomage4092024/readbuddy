@@ -176,7 +176,7 @@ function extractArticle() {
 
   // 1) 微信公众号正文（#js_content）
   var js = document.querySelector("#js_content");
-  if (js) {
+  if (js && host === "mp.weixin.qq.com") {
     var by = document.querySelector("#meta_content, .rich_media_meta_text, .wx_byline, #js_name");
     if (by) out.byline = clean(by.textContent);
     var r1 = stripByline(collect(js));
@@ -186,39 +186,196 @@ function extractArticle() {
   }
 
   // 2) WorkBuddy 顶层：只取正文容器，取不到就返回空（让 pickBest 去 iframe 里找正文，不抓导航）
-  if (/workbuddy\.cn$/.test(host)) {
+  if (/(^|\.)workbuddy\.cn$/.test(host)) {
     var wb = findWbContent();
     out.text = wb ? collect(wb).join("\n\n") : "";
     return out;
   }
 
-  // 3) 通用网页：优先 <article>
-  var root = document.querySelector("article");
-  if (root) {
-    var r2 = stripByline(collect(root));
-    if (r2.byline) out.byline = r2.byline;
-    out.text = r2.lines.join("\n\n");
-    if (out.text.replace(/\s+/g, "").length > 40) return out;
+  // 3) Generic pages: select a coherent content root, never import the whole body.
+  var skipSelector = "nav,footer,aside,script,style,template,noscript,svg,iframe,form,button,select,input,textarea,label,[hidden],[inert],[aria-hidden='true'],[role='navigation'],[role='complementary'],[role='banner'],[role='contentinfo'],[role='search'],[role='dialog'],[role='menu'],[role='doc-toc'],[epub\\:type='toc']";
+  var chromeName = /(?:^|[\s_-])(?:toc|table[-_ ]of[-_ ]contents|sidebar|breadcrumb[s]?|pagination|cookie[-_ ]banner|related[-_ ]posts|comments|feedback|share[-_ ](?:links|bar|tools)|site[-_ ]header|site[-_ ]footer)(?:$|[\s_-])/i;
+  var allowedBlocks = /^(h[1-6]|p|blockquote|pre|ol|ul|table|figure|img)$/;
+  function omitted(el) {
+    if (el.matches(skipSelector) || chromeName.test((el.getAttribute("id") || "") + " " + (el.getAttribute("class") || ""))) return true;
+    var style = window.getComputedStyle(el);
+    return style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse";
   }
-
-  // 4) 兜底：整页 body（collect 只取块元素，天然排除 script/nav 里的散文本）
-  var r3 = stripByline(collect(document.body));
-  if (r3.byline) out.byline = r3.byline;
-  out.text = r3.lines.join("\n\n");
+  function insideChrome(el) {
+    for (var a = el; a && a !== document.body; a = a.parentElement) if (omitted(a)) return true;
+    return false;
+  }
+  var budget = 0;
+  function readText(el, preserve, linksOnly, depth) {
+    if (!el || depth > 45 || ++budget > 18000) return "";
+    if (el.nodeType === 3) return linksOnly ? "" : el.textContent.slice(0, 180000);
+    if (el.nodeType !== 1 || omitted(el)) return "";
+    var tag = el.localName;
+    if (tag === "br") return "\n";
+    if (linksOnly && tag === "a") return readText(el, false, false, depth + 1);
+    var result = "";
+    for (var n = el.firstChild; n && result.length < 180000 && budget < 18000; n = n.nextSibling) {
+      var part = readText(n, preserve, linksOnly, depth + 1);
+      if (part && !preserve && n.nodeType === 1 && /^(p|li|div|section|tr|td|th|h[1-6])$/.test(n.localName)) part = " " + part + " ";
+      result += part;
+    }
+    return result.slice(0, 180000);
+  }
+  function textOf(el) { return clean(readText(el, false, false, 0)); }
+  function safeImage(img, caption) {
+    if (omitted(img)) return null;
+    var width = Number(img.getAttribute("width")), height = Number(img.getAttribute("height"));
+    if ((width > 0 && width <= 2) || (height > 0 && height <= 2)) return null;
+    var raw = img.getAttribute("data-src") || img.getAttribute("data-original") || img.currentSrc || img.getAttribute("src");
+    if (!raw || raw.length > 2048 || raw.charAt(0) === "#") return null;
+    try {
+      var u = new URL(raw, document.baseURI);
+      if (!/^https?:$/.test(u.protocol) || u.username || u.password || u.href.length > 2048) return null;
+      return { type: "image", src: u.href, alt: (img.getAttribute("alt") || "").slice(0, 300), caption: (caption || "").slice(0, 1000) };
+    } catch (e) { return null; }
+  }
+  function collectBlocks(el, depth) {
+    if (!el || depth > 45 || ++budget > 18000 || omitted(el)) return [];
+    var tag = el.localName;
+    if (tag === "img") { var one = safeImage(el); return one ? [one] : []; }
+    if (tag === "figure") {
+      var captionNode = el.querySelector("figcaption");
+      var imgs = Array.from(el.querySelectorAll("img")).slice(0, 40).filter(function (x) { return !insideChrome(x); }).map(function (x, i) {
+        return safeImage(x, !i && captionNode ? textOf(captionNode) : "");
+      }).filter(Boolean);
+      if (imgs.length) return imgs;
+    }
+    if (tag === "ol" || tag === "ul") {
+      var items = getChildren(el).filter(function (n) { return n.localName === "li" && !omitted(n); }).map(function (li) {
+        return { blocks: mixed(li, depth + 1, true) };
+      }).filter(function (item) { return item.blocks.length; });
+      var list = { type: "list", ordered: tag === "ol", items: items };
+      var start = Number(el.getAttribute("start"));
+      if (list.ordered && el.hasAttribute("start") && Number.isSafeInteger(start)) list.start = start;
+      return items.length ? [list] : [];
+    }
+    if (tag === "table") {
+      var rows = Array.from(el.rows || []).slice(0, 200).filter(function (r) { return !insideChrome(r); }).map(function (tr) {
+        return Array.from(tr.cells).slice(0, 40).filter(function (td) { return !omitted(td); }).map(function (td) {
+          return { text: textOf(td).slice(0, 8000), header: td.localName === "th", colspan: Math.min(td.colSpan || 1, 40), rowspan: Math.min(td.rowSpan || 1, 200) };
+        });
+      }).filter(function (row) { return row.length; });
+      return rows.length ? [{ type: "table", caption: el.caption ? textOf(el.caption).slice(0, 1000) : "", rows: rows }] : [];
+    }
+    var heading = /^h([1-6])$/.exec(tag);
+    if (heading || tag === "pre" || tag === "blockquote" || tag === "p") {
+      var t = tag === "pre" ? readText(el, true, false, 0).replace(/^\n+|\n+$/g, "") : textOf(el);
+      var type = heading ? "heading" : tag === "pre" ? "code" : tag === "blockquote" ? "quote" : "paragraph";
+      var block = { type: type, text: t };
+      if (heading) block.level = Number(heading[1]);
+      if (tag === "p" && el.querySelector("img")) return mixed(el, depth, true);
+      return t ? [block] : [];
+    }
+    return mixed(el, depth, true);
+  }
+  function getChildren(el) { return Array.from(el.children).slice(0, 3000); }
+  function mixed(el, depth, allowText) {
+    var blocks = [], buffer = "";
+    function flush() { var p = clean(buffer); if (p) blocks.push({ type: "paragraph", text: p }); buffer = ""; }
+    for (var n = el.firstChild; n && budget < 18000 && blocks.length < 3000; n = n.nextSibling) {
+      if (n.nodeType === 3) { if (allowText) buffer = (buffer + n.textContent.slice(0, 180000)).slice(0, 180000); continue; }
+      if (n.nodeType !== 1 || omitted(n)) continue;
+      var tag = n.localName;
+      if (allowedBlocks.test(tag) || /^(div|section|article|main|header|details|dl)$/.test(tag) || n.querySelector("img")) {
+        flush();
+        var children = collectBlocks(n, depth + 1);
+        for (var i = 0; i < children.length && blocks.length < 3000; i++) blocks.push(children[i]);
+      } else if (allowText) {
+        buffer = (buffer + (tag === "br" ? "\n" : readText(n, false, false, 0))).slice(0, 180000);
+      }
+    }
+    flush();
+    return blocks;
+  }
+  var roots = Array.from(document.querySelectorAll("article,main,[role='main'],[itemprop='articleBody'],[role='article'],#content,#main,#article,#article-section,#doc-content,.article-body,.article-content,.post-content,.entry-content,.prose")).slice(0, 45);
+  var best = null, bestScore = -1;
+  roots.forEach(function (root) {
+    if (insideChrome(root)) return;
+    budget = 0;
+    var full = textOf(root);
+    var len = full.replace(/\s/g, "").length;
+    budget = 0;
+    var linked = clean(readText(root, false, true, 0)).replace(/\s/g, "").length;
+    if (len < 45 || linked / len > 0.58) return;
+    budget = 0;
+    var blocks = collectBlocks(root, 0);
+    var prose = blocks.filter(function (b) { return b.type === "paragraph" || b.type === "quote"; });
+    var meaningful = prose.some(function (b) { return b.text.replace(/\s/g, "").length >= 45; }) ||
+      (blocks.some(function (b) { return b.type === "heading"; }) && blocks.some(function (b) { return b.type === "list" || b.type === "table" || b.type === "code"; }));
+    if (!meaningful) return;
+    var score = Math.min(len, 4500) / 12 - linked / len * 180;
+    if (root.matches("[itemprop='articleBody'],#article-section,#doc-content,.article-body")) score += 530;
+    else if (root.matches("article,[role='article']")) score += 450;
+    else if (root.matches("main,[role='main']")) score += 160;
+    else score += 260;
+    if (score > bestScore) { bestScore = score; best = blocks; }
+  });
+  if (!best) return out;
+  var marker = "[[RB_WEB_V1]]\n", encoded = [], size = marker.length + 2;
+  for (var i = 0; i < best.length; i++) {
+    var blockJson = JSON.stringify(best[i]);
+    if (size + blockJson.length + (encoded.length ? 1 : 0) > 180000) break;
+    encoded.push(blockJson);
+    size += blockJson.length + (encoded.length > 1 ? 1 : 0);
+  }
+  if (!encoded.length || (encoded.length < best.length && !best.slice(0, encoded.length).some(function (b) { return b.type !== "heading"; }))) return out;
+  out.text = marker + "[" + encoded.join(",") + "]";
+  out.captureStructured = true;
+  out.captureTruncated = encoded.length < best.length;
+  out.captureConfidence = bestScore;
   return out;
 }
 
-function openStudy() {
-  chrome.tabs.create({ url: chrome.runtime.getURL("study.html") });
+function openStudy(noArticle) {
+  chrome.tabs.create({ url: chrome.runtime.getURL(noArticle ? "study.html?captureNoArticle=1" : "study.html") });
 }
 
-// 把抓取结果带入研读台；空结果/失败都直接打开研读台
+// Each capture is addressed to one new reading tab, never broadcast to every open study page.
+function storeArticleAndOpen(article, fallbackUrl) {
+  var id = newCaptureId();
+  var key = "pendingArticle:" + id;
+  if (!article.captureStructured && article.text.length > 180000) article.text = article.text.slice(0, 180000);
+  var data = {};
+  data[key] = { article: article, createdAt: Date.now() };
+  chrome.storage.local.set(data, function () {
+    if (chrome.runtime.lastError) {
+      if (fallbackUrl) chrome.tabs.create({ url: fallbackUrl });
+      else chrome.tabs.create({ url: chrome.runtime.getURL("study.html?captureError=1") });
+      return;
+    }
+    chrome.tabs.create({ url: chrome.runtime.getURL("study.html?capture=" + id) }, function (tab) {
+      if (chrome.runtime.lastError || !tab) chrome.storage.local.remove(key, function () { void chrome.runtime.lastError; });
+    });
+  });
+}
+
+// Reclaim handoffs left by an interrupted tab launch on the next browser startup.
+function clearExpiredCaptures() {
+  chrome.storage.local.get(null, function (items) {
+    if (chrome.runtime.lastError || !items) return;
+    var cutoff = Date.now() - 86400000;
+    var keys = Object.keys(items).filter(function (key) {
+      return /^pendingArticle:[a-f0-9]{32}$/.test(key) && items[key] && items[key].createdAt < cutoff;
+    });
+    if (keys.length) chrome.storage.local.remove(keys, function () { void chrome.runtime.lastError; });
+  });
+}
+if (chrome.runtime.onStartup) chrome.runtime.onStartup.addListener(clearExpiredCaptures);
+
+function newCaptureId() {
+  return Array.from(crypto.getRandomValues(new Uint8Array(16)), function (n) {
+    return n.toString(16).padStart(2, "0");
+  }).join("");
+}
+
 function handleArticle(a) {
-  if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
-    chrome.storage.local.set({ pendingArticle: a }, openStudy);
-  } else {
-    openStudy();
-  }
+  if (a && a.text && a.text.replace(/\s+/g, "").length > 40) storeArticleAndOpen(a);
+  else openStudy(true);
 }
 
 // 点击扩展图标：先抓正文，再打开研读台
@@ -274,181 +431,49 @@ chrome.runtime.onInstalled.addListener(function () {
   } catch (e) {}
 });
 
+// The background is the only writer. Wait for each storage write before starting the next.
+var inboxQueue = [];
+var inboxActive = false;
+function changeInbox(change, done) {
+  inboxQueue.push({ change: change, done: done });
+  drainInbox();
+}
+function drainInbox() {
+  if (inboxActive || !inboxQueue.length) return;
+  inboxActive = true;
+  var job = inboxQueue.shift();
+  function finish(ok) {
+    inboxActive = false;
+    try { if (job.done) job.done({ ok: ok }); } finally { drainInbox(); }
+  }
+  chrome.storage.local.get({ inbox: [] }, function (r) {
+    if (chrome.runtime.lastError) { finish(false); return; }
+    var inbox = Array.isArray(r.inbox) ? r.inbox : [];
+    inbox = job.change(inbox);
+    chrome.storage.local.set({ inbox: inbox }, function () {
+      if (chrome.runtime.lastError) { finish(false); return; }
+      try { chrome.action.setBadgeText({ text: inbox.length ? String(inbox.length) : "" }, function () { void chrome.runtime.lastError; }); } catch (e) {}
+      finish(true);
+    });
+  });
+}
+
 chrome.contextMenus.onClicked.addListener(function (info, tab) {
-  if (info.menuItemId !== "send-to-study") return;
-  if (!info.selectionText) return;
+  if (info.menuItemId !== "send-to-study" || !info.selectionText) return;
   var payload = {
+    id: newCaptureId(),
     title: (tab && tab.title) || "",
     url: (tab && tab.url) || "",
     text: String(info.selectionText).slice(0, 20000),
     ts: Date.now()
   };
-  chrome.storage.local.get({ inbox: [] }, function (r) {
-    var inbox = Array.isArray(r.inbox) ? r.inbox : [];
+  changeInbox(function (inbox) {
     inbox.push(payload);
-    if (inbox.length > 200) inbox = inbox.slice(-200);
-    chrome.storage.local.set({ inbox: inbox }, function () {
-      try { chrome.action.setBadgeText({ text: String(inbox.length) }); } catch (e) {}
-    });
+    return inbox.slice(-200);
+  }, function (result) {
+    if (!result.ok) chrome.tabs.create({ url: chrome.runtime.getURL("study.html?captureError=1") });
   });
 });
-
-/* ---------------- 侧栏资料库：后台抓取指定 URL → 伴读内打开 ----------------
- * 场景：侧栏「资料库」点击一条文档，不再 window.open 跳外站，
- * 而是后台开标签页（复用浏览器登录态）→ 注入抓取脚本 → 抓正文 →
- * 关掉后台标签 → 存 pendingArticle → 焦点回到伴读页打开。 */
-function focusStudy() {
-  var studyUrl = chrome.runtime.getURL("study.html");
-  chrome.tabs.query({}, function (tabs) {
-    var hit = null;
-    (tabs || []).forEach(function (t) {
-      if (!hit && t.url && t.url.split("#")[0] === studyUrl) hit = t;
-    });
-    if (hit) chrome.tabs.update(hit.id, { active: true });
-    else openStudy();
-  });
-}
-
-function grabBodyText() {
-  // 兜底：优先取「正文容器」，用结构化提取保留标题层级（避免纯文本导致目录 0 节）。
-  // 说明：executeScript 注入的 func 必须自包含、可序列化，故此处内联一份 collect/inline，
-  // 逻辑与 extractArticle 内的实现保持一致，修改时需两处同步。
-  function clean(s) { return (s || "").replace(/\s+/g, " ").trim(); }
-  function inline(node) {
-    var s = "";
-    for (var i = 0; i < node.childNodes.length; i++) {
-      var c = node.childNodes[i];
-      if (c.nodeType === 3) { s += c.textContent; continue; }
-      if (c.nodeType !== 1) continue;
-      var tag = c.tagName.toLowerCase();
-      if (tag === "br") { s += " "; continue; }
-      if (tag === "img") {
-        var isrc = c.getAttribute("data-src") || c.getAttribute("data-original") || c.getAttribute("src") || "";
-        if (/^https?:/.test(isrc)) s += "[[IMG|" + isrc + "]]";
-        continue;
-      }
-      var inner = inline(c);
-      if (tag === "a") {
-        var href = c.getAttribute("href") || "";
-        if (c.querySelector && c.querySelector("img")) s += inner;
-        else if (href && inner.trim()) s += "[" + inner.trim() + "](" + href + ")";
-        else s += inner;
-      } else if (tag === "strong" || tag === "b") s += "**" + inner + "**";
-      else if (tag === "em" || tag === "i") s += "*" + inner + "*";
-      else if (tag === "code") s += "`" + (c.textContent || "") + "`";
-      else if (tag === "mark") s += "==" + inner + "==";
-      else s += inner;
-    }
-    return s;
-  }
-  function hasHighlightBg(root) {
-    var els = root.querySelectorAll("[style]");
-    for (var i = 0; i < els.length; i++) {
-      var st = els[i].getAttribute("style") || "";
-      var m = st.match(/background(?:-color)?\s*:\s*(rgba?\([^)]*\)|#[0-9a-fA-F]{3,8}|[a-zA-Z]+)/i);
-      if (!m) continue;
-      var v = m[1].toLowerCase();
-      if (v === "transparent" || v === "none" || v === "white" || v === "#fff" || v === "#ffffff") continue;
-      if (/^rgba?\(0\s*,\s*0\s*,\s*0\s*,\s*0/.test(v)) continue;
-      return true;
-    }
-    return false;
-  }
-  function isLargerFont(root, base) {
-    var n = root;
-    while (n && n.getAttribute) {
-      var st = n.getAttribute("style") || "";
-      var m = st.match(/font-size\s*:\s*([\d.]+)px/i);
-      if (m) return parseFloat(m[1]) > base;
-      n = n.parentElement;
-    }
-    return false;
-  }
-  // 作者/图文署名行（与 extractArticle 内实现保持一致）
-  function isBylineText(t) {
-    t = String(t == null ? "" : t).trim();
-    t = t.replace(/^\s{0,3}#{1,6}\s+/, "");
-    if (/^\*\*(.+?)\*\*$/.test(t)) t = t.slice(2, -2);
-    if (!t || t.length > 40) return false;
-    return /^(图文|编辑|记者|作者|文|撰文|写作|整理|翻译|校对|责任编辑|责编|摄影|图片|视觉|来源|出品|监制|策划|导演|主播|统筹|插画|制图|设计|录音|摄像|审核|终审|排版|美编|统稿)(\s*[丨｜|:：\/·、]|\s+)/.test(t);
-  }
-  function stripByline(lines) {
-    var body = [], bys = [];
-    for (var i = 0; i < lines.length; i++) {
-      var ln = (lines[i] || "").trim();
-      if (bys.length < 4 && isBylineText(ln)) {
-        bys.push(ln.replace(/^\s{0,3}#{1,6}\s+/, "").replace(/^\*\*|\*\*$/g, "").trim());
-        continue;
-      }
-      body.push(lines[i]);
-    }
-    return { byline: bys.join(" · "), lines: body };
-  }
-  function collect(root) {
-    var lines = [];
-    var els = root.querySelectorAll("h1,h2,h3,h4,h5,h6,p,li,blockquote,pre,img");
-    for (var i = 0; i < els.length; i++) {
-      var el = els[i], tag = el.tagName.toLowerCase();
-      var par = el.parentElement, pt = par ? par.tagName.toLowerCase() : "";
-      if (tag === "img") {
-        if (el.closest && el.closest("p,li,blockquote,h1,h2,h3,h4,h5,h6,a")) continue;
-        var src = el.getAttribute("data-src") || el.getAttribute("data-original") || el.getAttribute("src") || "";
-        if (/^https?:/.test(src)) lines.push("[[IMG|" + src + "]]");
-        continue;
-      }
-      if (tag !== "li" && tag !== "blockquote" && /^(li|blockquote)$/.test(pt)) continue;
-      var t = clean(inline(el));
-      if (!t) continue;
-      if (/^h[1-6]$/.test(tag)) {
-        var lv = parseInt(tag[1], 10);
-        lines.push(new Array(lv + 1).join("#") + " " + t);
-      } else if (tag === "li") {
-        if (pt === "ol") {
-          var po = 0, sibs = par.children;
-          for (var k = 0; k < sibs.length; k++) { if (sibs[k] === el) { po = k + 1; break; } }
-          lines.push(po + ". " + t);
-        } else lines.push("- " + t);
-      } else if (tag === "blockquote") {
-        lines.push("> " + t);
-      } else if (tag === "pre") {
-        lines.push("```");
-        lines.push(String(el.textContent || "").replace(/\s+$/, ""));
-        lines.push("```");
-      } else {
-        if (/^\*\*(.+?)\*\*$/.test(t)) {
-          var innerBold = t.replace(/^\*\*|\*\*$/g, "");
-          var bareBold = innerBold.replace(/\s+/g, "");
-          if (hasHighlightBg(el)) {
-            lines.push(innerBold);
-            continue;
-          }
-          if (bareBold.length >= 4 && bareBold.length <= 40 && isLargerFont(el, 18)) {
-            lines.push("## " + innerBold);
-            continue;
-          }
-        }
-        lines.push(t);
-      }
-    }
-    return lines;
-  }
-
-  var bestEl = null, bestLen = 0;
-  var els = document.querySelectorAll("main, article, section, div");
-  for (var i = 0; i < els.length; i++) {
-    var el = els[i];
-    var tx = (el.innerText || "").trim();
-    if (tx.length < 120 || tx.length > 300000) continue;
-    var s = tx.slice(0, 300);
-    if (/(Library|New|Recent|My Materials|Team spaces|团队空间|我的资料|新建|最近|收藏|回收站)/i.test(s) && tx.length < 4000) continue;
-    if (tx.length > bestLen) { bestLen = tx.length; bestEl = el; }
-  }
-  var root = bestEl || document.body;
-  var bodyLines = root ? collect(root) : [];
-  var r4 = stripByline(bodyLines);
-  var text = bodyLines.length ? r4.lines.join("\n\n") : (document.body ? (document.body.innerText || "") : "");
-  return { title: document.title || "", url: location.href, text: text.replace(/\n{3,}/g, "\n\n").slice(0, 300000), byline: r4.byline || "" };
-}
 
 function grabDiagnostic() {
   // 诊断：iframe 域名 + 长文本容器，定位正文到底在哪
@@ -513,10 +538,10 @@ function pickBest(results) {
     var text = a.text;
     var len = String(text).replace(/\s+/g, "").length;
     if (len < 40) return;
-    if (isCodeLike(text)) return; // 排除 JS 源码
+    if (!a.captureStructured && isCodeLike(text)) return; // 排除 JS 源码
     var url = String(a.url || "").toLowerCase();
     if (/open\.weixin\.qq\.com|openpdf|\.js($|\?)|wxopensdk|\bsdk\b/.test(url)) return; // 排除微信 SDK/PDF iframe
-    var score = len;
+    var score = a.captureStructured ? 5000 + a.captureConfidence : len;
     if (/codebuddy\.work|workbuddy\.cn/.test(url)) score += 1000000; // 文档正文 iframe 强优先
     if (score > bestScore) { bestScore = score; best = a; }
   });
@@ -549,12 +574,12 @@ function openUrlInStudy(url, depth) {
       if (a && a.text && a.text.replace(/\s+/g, "").length > 40) {
         // 链接卡片（内容很短且含外部链接，如 workbuddy 里的「链接」类型文档指向微信公众号）→ 跟随链接再抓
         var clean = a.text.replace(/\s+/g, "");
-        var link = clean.length < 300 ? extractUrl(a.text) : null;
+        var link = !a.captureStructured && clean.length < 300 ? extractUrl(a.text) : null;
         if (link && depth < 2 && !/workbuddy\.cn|codebuddy\.work/.test(link)) {
           openUrlInStudy(link, depth + 1);
           return;
         }
-        chrome.storage.local.set({ pendingArticle: a }, focusStudy);
+        storeArticleAndOpen(a, url);
       } else {
         // 抓不到正文（登录墙 / 反爬 / 渲染异常 / 文件夹列表）→ 降级前台打开原链接
         chrome.tabs.create({ url: url });
@@ -570,23 +595,9 @@ function openUrlInStudy(url, depth) {
           var err = chrome.runtime.lastError; // 消费：No tab with id 等
           if (err) { finish(null); return; } // 标签页已失效 → 降级
           var a = pickBest(results);
-          var len = a && a.text ? a.text.replace(/\s+/g, "").length : 0;
-          if (len > 40 && !looksLikeNav(a.text)) { finish(a); return; }
-          // 抓到导航/空 → 兜底抓整页可见文本
-          chrome.scripting.executeScript({ target: target, func: grabBodyText }, function (results2) {
-            var err2 = chrome.runtime.lastError;
-            if (err2) { finish(null); return; }
-            var b = pickBest(results2);
-            var len2 = b && b.text ? b.text.replace(/\s+/g, "").length : 0;
-            if (len2 > 40 && !looksLikeNav(b.text)) { finish(b); return; }
-            if (attempts < 8) { setTimeout(grab, 3000); return; } // 正文渲染慢 → 更久重试
-            // 仍失败/仍导航 → 存诊断信息后降级
-            chrome.scripting.executeScript({ target: target, func: grabDiagnostic }, function (results3) {
-              var d = results3 && results3[0] && results3[0].result;
-              if (d) chrome.storage.local.set({ fetchDiag: d });
-              finish(null);
-            });
-          });
+          if (a && (a.captureStructured || !looksLikeNav(a.text))) { finish(a); return; }
+          if (attempts < 8) { setTimeout(grab, 3000); return; }
+          finish(null);
         });
       } catch (e) {
         if (attempts < 8) setTimeout(grab, 3000);
@@ -608,7 +619,30 @@ chrome.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
   if (msg && msg.type === "openInStudy" && msg.url && /^https?:\/\//.test(msg.url)) {
     openUrlInStudy(String(msg.url));
   }
+  if (msg && (msg.type === "inboxRemove" || msg.type === "inboxClear")) {
+    var studyUrl = chrome.runtime.getURL("study.html");
+    if (!sender || typeof sender.url !== "string" || sender.url.split(/[?#]/)[0] !== studyUrl) {
+      sendResponse({ ok: false });
+      return false;
+    }
+    changeInbox(function (inbox) {
+      if (msg.type === "inboxClear") {
+        var seen = Array.isArray(msg.entries) ? msg.entries : [];
+        return inbox.filter(function (entry) { return !seen.some(function (item) { return matchesInboxEntry(entry, item); }); });
+      }
+      var index = inbox.findIndex(function (entry) { return matchesInboxEntry(entry, msg.entry); });
+      if (index >= 0) inbox.splice(index, 1);
+      return inbox;
+    }, sendResponse);
+    return true;
+  }
   // 同步回执，关闭消息端口，避免发送端「The message port closed before a response」报错
   try { sendResponse({ ok: true }); } catch (e) {}
   return false;
 });
+
+function matchesInboxEntry(entry, item) {
+  if (!entry || !item) return false;
+  if (entry.id || item.id) return Boolean(entry.id && entry.id === item.id);
+  return entry.ts === item.ts && entry.title === item.title && entry.url === item.url && entry.text === item.text;
+}

@@ -819,3 +819,15 @@
   .aitabs button.on{background:var(--bg-card);color:var(--text-1);font-weight:600;box-shadow:var(--sh-xs)}
   .aiauth-note{font-size:11px;line-height:1.65;color:var(--text-3);background:var(--bg-card);border:1px dashed var(--border-strong);border-radius:8px;padding:9px 11px;margin-top:10px}
 
+
+/* Structured web article content: contain wide tables and code within the reader. */
+.rb-web { min-width: 0; }
+.rb-web .rb-table-scroll, .rb-web .rb-code-scroll { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.rb-web table { width: 100%; min-width: 28rem; border-collapse: collapse; }
+.rb-web th, .rb-web td { border: 1px solid currentColor; padding: .4rem .6rem; vertical-align: top; overflow-wrap: anywhere; }
+.rb-web td p, .rb-web th p, .rb-web li > p { margin: .2em 0; }
+.rb-web .rb-code-scroll { white-space: pre; }
+.rb-web .rb-nested-heading { font-weight: bold; }
+.navsubs a[data-level="4"] { margin-inline-start: .65em; }
+.navsubs a[data-level="5"] { margin-inline-start: 1.3em; }
+.navsubs a[data-level="6"] { margin-inline-start: 1.95em; }

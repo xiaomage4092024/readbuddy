@@ -26,7 +26,7 @@
     });
   }
   assignTitleKeys();
-  $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]").forEach(function(el){
+  $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k], .rb-web h4[data-k], .rb-web h5[data-k], .rb-web h6[data-k], .rb-web pre[data-k], .rb-web caption[data-k], .rb-web figcaption[data-k]").forEach(function(el){
     var k = el.dataset.k;
     blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
   });
@@ -163,7 +163,7 @@
   }, { passive: true });
 
   document.addEventListener("click", function(ev){
-    var p = ev.target.closest(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]");
+    var p = ev.target.closest(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k], .rb-web h4[data-k], .rb-web h5[data-k], .rb-web h6[data-k], .rb-web pre[data-k], .rb-web caption[data-k], .rb-web figcaption[data-k]");
     if (p && !ev.target.closest("mark.hl")) setActive(p.dataset.k, { open: true });
   });
 
@@ -296,6 +296,10 @@
     "推理": "inference；模型根据输入生成输出的过程"
   };
   var lastDict = null;
+  var dictGeneration = 0;
+  var aiRequests = Object.create(null);
+  var aiDocumentGeneration = 0;
+  var AI_TIMEOUT_MS = 90000;
 
   function dictLocalFind(word){
     var w = String(word || "").trim();
@@ -309,6 +313,8 @@
     var word = (sel.text || "").trim();
     if (!word) return;
     if (word.length > 50) { toast("字典仅支持词/短语，请选中更短的内容"); return; }
+    var lookupGeneration = ++dictGeneration;
+    cancelAIRequest("lookup");
     var card = $("#dictcard");
     $("#dcWord").textContent = word;
     $("#dcBody").innerHTML = '<div class="loading">' + window.t("正在查询…") + '</div>';
@@ -323,23 +329,20 @@
 
     var localHit = dictLocalFind(word);
     var c = aiCfg();
-    if (c && c.apiKey && c.provider) dictViaAI(word, localHit);
+    if (c && c.apiKey && c.provider) dictViaAI(word, localHit, lookupGeneration);
     else dictShowLocal(word, localHit);
   }
 
-  function dictViaAI(word, localHit){
+  function dictViaAI(word, localHit, lookupGeneration){
     var c = aiCfg();
     var prov = provOf(c.provider);
-    if (!prov) { dictShowLocal(word, localHit); return; }
+    if (!prov || !confirmAITransfer(prov, "lookup")) { dictShowLocal(word, localHit); return; }
     var isEn = /^[a-zA-Z]/.test(word);
     var sys = "你是词典助手。对用户给出的词或短语，只输出一个 JSON 对象：{\"trans\":\"译文\",\"def\":\"简要释义（含词性，1-2句）\"}。"
       + (isEn ? "这是英文，译成中文并解释。" : "这是中文，给出英文翻译并解释。")
       + "只输出 JSON，不要任何其他文字。";
-    fetch(prov.base + "/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + c.apiKey },
-      body: JSON.stringify({ model: c.model, messages: [{ role: "system", content: sys }, { role: "user", content: word }], temperature: 0.2, stream: false })
-    }).then(function(r){ return r.json(); }).then(function(j){
+    requestAI("lookup", prov, c.apiKey, { model: c.model, messages: [{ role: "system", content: sys }, { role: "user", content: word }], temperature: 0.2, stream: false }).then(function(j){
+      if (lookupGeneration !== dictGeneration || !$("#dictcard").classList.contains("show")) return;
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       var m = content.match(/\{[\s\S]*\}/), obj = null;
       if (m) { try { obj = JSON.parse(m[0]); } catch(e){} }
@@ -349,7 +352,11 @@
       } else {
         dictShowLocal(word, localHit);
       }
-    }).catch(function(){ dictShowLocal(word, localHit); });
+    }).catch(function(e){
+      if (lookupGeneration !== dictGeneration || !$("#dictcard").classList.contains("show")) return;
+      if (e.status === 429 || e.name === "AITimeout") toast(e.message);
+      dictShowLocal(word, localHit);
+    });
   }
 
   function dictRender(isLocal){
@@ -494,7 +501,11 @@
     items.forEach(function(x){
       var isAi = x.src === "ai";
       var secEl = document.getElementById(x.sec);
-      var nm = isAi ? t("AI 伴读") : (secEl ? (secEl.querySelector(".sn").textContent.trim() + " " + secEl.querySelector("h2").textContent.replace(secEl.querySelector(".sn").textContent, "").trim()) : "");
+      var sectionHeading = secEl && secEl.querySelector("h2");
+      var sectionNumber = sectionHeading && sectionHeading.querySelector(".sn");
+      var nm = isAi ? t("AI 伴读") : sectionHeading ? (
+        sectionNumber ? sectionNumber.textContent.trim() + " " + sectionHeading.textContent.slice(sectionNumber.textContent.length).trim()
+        : sectionHeading.textContent.trim()) : "";
       var tag = t(TAGN[x.color] || "高亮");
       var tagCls = x.color === "2" ? "topic" : "";
       html += '<div class="aitem" data-id="' + x.id + '">'
@@ -2633,7 +2644,162 @@
   }
 
   // 自动识别内容类型：含 HTML 块级标签则按 HTML 解析（Word/网页导入），否则按 Markdown/纯文本
+  var WEB_DOC_PREFIX = "[[RB_WEB_V1]]\n";
+  function webImageURL(value){
+    if (typeof value !== "string" || value.length > 2048) return "";
+    try {
+      var u = new URL(value);
+      if (!/^https?:$/.test(u.protocol) || u.username || u.password) return "";
+      return u.href;
+    } catch(e){ return ""; }
+  }
+
+  // Null means a legacy document. An empty array means an unreadable structured document.
+  function readWebBlocks(value){
+    if (typeof value !== "string" || value.indexOf(WEB_DOC_PREFIX) !== 0) return null;
+    if (value.length > 180000 + WEB_DOC_PREFIX.length) return [];
+    var data;
+    try { data = JSON.parse(value.slice(WEB_DOC_PREFIX.length)); } catch(e){ return []; }
+    var nodes = 0;
+    function str(x, max){ return typeof x === "string" ? x.slice(0, max) : ""; }
+    function int(x, lo, hi, fallback){ return Number.isInteger(x) && x >= lo && x <= hi ? x : fallback; }
+    function blocks(xs, depth){
+      if (!Array.isArray(xs) || depth > 8) return [];
+      var out = [];
+      for (var i = 0; i < xs.length && nodes < 2400; i++){
+        var b = xs[i]; nodes++;
+        if (!b || typeof b !== "object" || Array.isArray(b)) continue;
+        var type = b.type, t = str(b.text, 180000);
+        if (type === "heading" && t.trim()){
+          out.push({ type:type, level:int(b.level, 1, 6, 2), text:t.trim() });
+        } else if ((type === "paragraph" || type === "quote" || type === "code") && t.trim()){
+          out.push({ type:type, text:t });
+        } else if (type === "image"){
+          var src = webImageURL(b.src);
+          if (src) out.push({ type:type, src:src, alt:str(b.alt, 1000), caption:str(b.caption, 1000) });
+        } else if (type === "list" && Array.isArray(b.items)){
+          var items = [];
+          for (var j = 0; j < b.items.length && nodes < 2400; j++){
+            nodes++;
+            var item = blocks(b.items[j] && b.items[j].blocks, depth + 1);
+            if (item.length) items.push(item);
+          }
+          if (items.length) out.push({ type:type, ordered:b.ordered === true, start:int(b.start, -1000000, 1000000, 1), items:items });
+        } else if (type === "table" && Array.isArray(b.rows)){
+          var rows = [];
+          for (var y = 0; y < b.rows.length && nodes < 2400; y++){
+            nodes++;
+            if (!Array.isArray(b.rows[y])) continue;
+            var row = [];
+            for (var x = 0; x < b.rows[y].length && nodes < 2400; x++){
+              nodes++;
+              var c = b.rows[y][x];
+              if (!c || typeof c !== "object" || Array.isArray(c)) continue;
+              row.push({ text:str(c.text, 180000), header:c.header === true,
+                colspan:int(c.colspan, 1, 30, 1), rowspan:int(c.rowspan, 1, 30, 1) });
+            }
+            if (row.length) rows.push(row);
+          }
+          if (rows.length) out.push({ type:type, caption:str(b.caption, 1000), rows:rows });
+        }
+      }
+      return out;
+    }
+    return blocks(data, 0);
+  }
+
+  function webBlockText(blocks){
+    return blocks.map(function(b){
+      if (b.type === "image") return b.caption || b.alt;
+      if (b.type === "list") return b.items.map(function(item, i){
+        return (b.ordered ? (b.start + i) + ". " : "- ") + webBlockText(item);
+      }).join("\n");
+      if (b.type === "table") return [b.caption].concat(b.rows.map(function(row){
+        return row.map(function(cell){ return cell.text; }).join(" | ");
+      })).filter(Boolean).join("\n");
+      if (b.type === "heading") return "#".repeat(Math.max(2, b.level)) + " " + b.text;
+      return b.text;
+    }).filter(Boolean).join("\n\n");
+  }
+
+  function makeWebReading(blocks){
+    var frag = document.createDocumentFragment(), sec, si = 0, k = 0, headings = 0;
+    var mainLevel = blocks.reduce(function(n, b){ return b.type === "heading" ? Math.min(n, b.level) : n; }, 7);
+    function add(parent, tag, value){
+      var node = document.createElement(tag);
+      if (value !== undefined) node.textContent = value;
+      parent.appendChild(node);
+      return node;
+    }
+    function key(node){ node.dataset.k = sec.id + "-" + (++k); return node; }
+    function section(){
+      sec = add(frag, "section");
+      sec.className = "art rb-web";
+      sec.id = "L" + (++si); k = 0;
+    }
+    function emit(parent, b, nested){
+      var node;
+      if (b.type === "heading"){
+        if (!nested && b.level === mainLevel){
+          var heading = add(sec, "h2");
+          heading.dataset.k = sec.id + "-t";
+          add(heading, "span", pad2(++headings)).className = "sn";
+          heading.appendChild(document.createTextNode(b.text));
+        } else {
+          node = key(add(parent, nested ? "p" : "h" + Math.min(6, 2 + b.level - mainLevel), b.text));
+          if (nested) node.className = "rb-nested-heading";
+        }
+      } else if (b.type === "paragraph"){
+        key(add(parent, "p", b.text));
+      } else if (b.type === "quote"){
+        key(add(add(parent, "blockquote"), "p", b.text));
+      } else if (b.type === "code"){
+        node = key(add(parent, "pre")); node.className = "rb-code-scroll";
+        node.tabIndex = 0;
+        add(node, "code", b.text);
+      } else if (b.type === "list"){
+        node = add(parent, b.ordered ? "ol" : "ul");
+        if (b.ordered && b.start !== 1) node.start = b.start;
+        b.items.forEach(function(item){
+          var li = add(node, "li");
+          item.forEach(function(child){ emit(li, child, true); });
+        });
+      } else if (b.type === "table"){
+        node = add(parent, "div"); node.className = "rb-table-scroll"; node.tabIndex = 0;
+        var table = add(node, "table");
+        if (b.caption) key(add(table, "caption", b.caption));
+        var body = add(table, "tbody");
+        b.rows.forEach(function(row){
+          var tr = add(body, "tr");
+          row.forEach(function(c){
+            var cell = add(tr, c.header ? "th" : "td");
+            if (c.colspan > 1) cell.colSpan = c.colspan;
+            if (c.rowspan > 1) cell.rowSpan = c.rowspan;
+            key(add(cell, "p", c.text));
+          });
+        });
+      } else if (b.type === "image"){
+        node = add(parent, "figure"); node.className = "figimg";
+        var img = add(node, "img");
+        img.alt = b.alt; img.loading = "lazy"; img.referrerPolicy = "no-referrer";
+        img.src = b.src;
+        if (b.caption) key(add(node, "figcaption", b.caption));
+      }
+    }
+    blocks.forEach(function(b){
+      if (!sec || (b.type === "heading" && b.level === mainLevel)) section();
+      emit(sec, b, false);
+    });
+    if (!sec){
+      section();
+      add(sec, "p", window.__LANG__ === "en" ? "This captured article could not be read. Try capturing the original page again." : "无法读取这次抓取的正文，请重新抓取原网页。");
+    }
+    return frag;
+  }
+
   function parseAny(text){
+    var web = readWebBlocks(text);
+    if (web !== null) return parseDoc(webBlockText(web));
     var s = String(text || "");
     if (/<\/?(p|h[1-6]|li|ul|ol|blockquote|strong|b|div|table|tr|td)[\s>]/i.test(s)) return parseHtmlDoc(s);
     return parseDoc(s);
@@ -2654,7 +2820,7 @@
       a.title = ti;
       a.innerHTML = '<span class="n">' + esc(sn) + '</span><span class="tt">' + esc(ti) + '</span>';
       nav.appendChild(a);
-      var h3s = $$("h3", sec);
+      var h3s = $$(sec.classList.contains("rb-web") ? "h3,h4,h5,h6" : "h3", sec);
       if (!h3s.length) return;
       var box = document.createElement("div");
       box.className = "navsubs"; box.dataset.for = sec.id;
@@ -2663,6 +2829,7 @@
         h3.id = id;
         var s2 = document.createElement("a");
         s2.href = "#" + id;
+        if (sec.classList.contains("rb-web")) s2.dataset.level = h3.tagName.slice(1);
         s2.textContent = h3.textContent.trim().replace(/^(\d+(?:\.\d+)?)\s*/, "$1 ");
         box.appendChild(s2);
       });
@@ -2675,9 +2842,14 @@
 
   /* ---------------- 渲染一篇文档 ---------------- */
   function rebindDoc(){
+    aiDocumentGeneration++;
+    dictGeneration++;
+    cancelAIRequest("lookup");
+    cancelAIRequest("analysis");
+    cancelAIRequest("editor");
     blocks = []; byKey = {}; orig = {};
     assignTitleKeys();
-    $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k]").forEach(function(el){
+    $$(".art p[data-k], .art li[data-k], .art h2[data-k], .art h3[data-k], .rb-web h4[data-k], .rb-web h5[data-k], .rb-web h6[data-k], .rb-web pre[data-k], .rb-web caption[data-k], .rb-web figcaption[data-k]").forEach(function(el){
       var k = el.dataset.k;
       blocks.push(el); byKey[k] = el; orig[k] = el.innerHTML;
     });
@@ -2734,7 +2906,8 @@
   function openText(id, title, text, meta, url, byline){
     snapHome();
     save(); // 保存上一文档的标注（annKey 用旧 curDoc）
-    var secs = parseAny(text), words = 0;
+    var web = readWebBlocks(text);
+    var secs = web === null ? parseAny(text) : parseDoc(webBlockText(web)), words = 0;
     secs.forEach(function(s){ s.paras.forEach(function(p){ words += p.length; }); (s.subs || []).forEach(function(sb){ sb.paras.forEach(function(p){ words += p.length; }); }); });
     var titled = secs.filter(function(s){ return s.title; }).length;
     var secCnt = titled > 0 ? titled : (secs.length || 1);
@@ -2751,7 +2924,7 @@
       + '<div class="lead" data-i18n="选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。">' + window.t("选中正文任意一句即可划线、批注、回查，标注会实时汇总到右侧；读完后自动整理成图文摘要。需要逐段解读时，点击右侧「生成 AI 分析」。") + '</div></div>';
     var IMG_RE = /^\[\[IMG\|(https?:[^\]]+)\]\]$/;
     var secNo = 0;
-    secs.forEach(function(s, i){
+    if (web === null) secs.forEach(function(s, i){
       var hasHead = !!s.title;
       if (hasHead) secNo++;
       html += '<section class="art" id="L' + (i + 1) + '">'
@@ -2794,6 +2967,7 @@
       html += '</section>';
     });
     $(".reader").innerHTML = html;
+    if (web !== null) $(".reader").appendChild(makeWebReading(web));
 
     renderLocalCard();
 
@@ -2809,7 +2983,7 @@
 
   // 本地文档右侧占位卡（「生成 AI 分析」），语言切换时可重渲染
   function renderLocalCard(){
-    var genBtn = '<button class="genana" data-url="' + esc(curDoc.url) + '">' + window.t("生成 AI 分析") + '</button>';
+    var genBtn = '<button class="genana" data-url="' + esc(webImageURL(curDoc.url)).replace(/"/g, "&quot;") + '">' + window.t("生成 AI 分析") + '</button>';
     cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
       + '<div class="ah">' + window.t("这篇是带入的") + '</div>'
       + '<div class="ab"><p>' + window.t("正文已就位，可以划线、批注、回查、导出。右侧") + '<b>' + window.t("逐段分析 + 图示") + '</b>' + window.t("需要 WorkBuddy 读一遍才能生成。") + '</p>'
@@ -3006,7 +3180,10 @@
     if (!b) return a;
     var ca = a.charCodeAt(a.length - 1), cb = b.charCodeAt(0);
     function isAlnum(c){ return (c >= 48 && c <= 57) || (c >= 65 && c <= 90) || (c >= 97 && c <= 122); }
-    return (isAlnum(ca) && isAlnum(cb)) ? a + " " + b : a + b;
+    // Keep Latin sentence boundaries when a PDF wraps right after punctuation.
+    // CJK joining and line-end hyphenation keep the existing behavior.
+    var latinPunctuation = /[A-Za-z0-9][.!?,;:]["')\]]?$/.test(a);
+    return (isAlnum(cb) && (isAlnum(ca) || latinPunctuation)) ? a + " " + b : a + b;
   }
   // 单页文本 → 按坐标还原「行」再按行距切「段」，得到带换行的纯文本
   function pdfPageText(items){
@@ -3045,26 +3222,44 @@
     return paras.join("\n");
   }
 
+  var IMPORT_MAX_BYTES = 20 * 1024 * 1024;
+  var PDF_MAX_PAGES = 300;
+  var PDF_MAX_TEXT = 1000000;
+  var PDF_TIMEOUT_MS = 30000;
   function extractPdfText(arrayBuffer){
-    return new Promise(function(resolve, reject){
-      if (typeof pdfjsLib === "undefined") { reject(new Error("PDF 组件未加载")); return; }
-      if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc();
-      pdfjsLib.getDocument({ data: arrayBuffer }).promise.then(function(pdf){
-        var texts = [];
-        var chain = Promise.resolve();
-        for (var i = 1; i <= pdf.numPages; i++) {
-          (function(pn){
-            chain = chain.then(function(){
-              return pdf.getPage(pn).then(function(page){
-                return page.getTextContent().then(function(tc){
-                  texts.push(pdfPageText(tc.items));
-                });
-              });
-            });
-          })(i);
+    if (typeof pdfjsLib === "undefined") return Promise.reject(new Error(window.t("PDF 组件未加载")));
+    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc();
+    var loading = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false, disableFontFace: true });
+    var timeout;
+    var cancelled = false;
+    var parse = loading.promise.then(async function(pdf){
+      if (pdf.numPages > PDF_MAX_PAGES) throw new Error(
+        window.__LANG__ === "en" ? "PDF exceeds 300 pages; split it before importing." : "PDF 超过 300 页，请拆分后导入。");
+      var texts = [], total = 0;
+      for (var pageNumber = 1; pageNumber <= pdf.numPages && !cancelled; pageNumber++) {
+        var page = await pdf.getPage(pageNumber);
+        try {
+          var text = pdfPageText((await page.getTextContent()).items);
+          total += text.length + 2;
+          if (total > PDF_MAX_TEXT) throw new Error(
+            window.__LANG__ === "en" ? "PDF text exceeds the import limit; split the file." : "PDF 正文过长，请拆分后导入。");
+          texts.push(text);
+        } finally {
+          page.cleanup();
         }
-        chain.then(function(){ resolve(texts.join("\n\n")); }).catch(reject);
-      }).catch(reject);
+      }
+      return texts.join("\n\n");
+    });
+    var deadline = new Promise(function(_, reject){
+      timeout = setTimeout(function(){
+        cancelled = true;
+        reject(new Error(window.__LANG__ === "en" ? "PDF import timed out; try a smaller file." : "PDF 导入超时，请尝试较小的文件。"));
+      }, PDF_TIMEOUT_MS);
+    });
+    return Promise.race([parse, deadline]).finally(function(){
+      clearTimeout(timeout);
+      // Destroy the per-import transport and worker on success, failure, or timeout.
+      Promise.resolve().then(function(){ return loading.destroy(); }).catch(function(){});
     });
   }
 
@@ -3072,6 +3267,10 @@
     var f = ev.target.files && ev.target.files[0];
     ev.target.value = "";
     if (!f) return;
+    if (f.size > IMPORT_MAX_BYTES) {
+      toast(window.__LANG__ === "en" ? "File exceeds 20 MB; split it before importing." : "文件超过 20 MB，请拆分后导入。");
+      return;
+    }
     var name = f.name.replace(/\.[^.]+$/, "");
     var ext = (f.name.match(/\.([^.]+)$/) || [,""])[1].toLowerCase();
 
@@ -3190,6 +3389,61 @@
   var AICFG = "sa2_ai_cfg_v1";
   function aiCfg(){ return jload(AICFG, null); }
   function aiSaveCfg(c){ jsave(AICFG, c); }
+  function cancelAIRequest(lane){
+    if (aiRequests && aiRequests[lane]) aiRequests[lane].abort();
+  }
+  function requestAI(lane, provider, key, body){
+    var controller = new AbortController();
+    var timedOut = false;
+    aiRequests[lane] = controller;
+    var timer = setTimeout(function(){ timedOut = true; controller.abort(); }, AI_TIMEOUT_MS);
+    return Promise.resolve().then(function(){
+      return fetch(provider.base + "/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+        redirect: "error",
+        credentials: "omit",
+        referrerPolicy: "no-referrer"
+      });
+    }).then(function(response){
+      if (response.ok) return response.json();
+      var message = response.status === 429 ? window.t("请求太频繁或额度超限，稍后再试")
+        : response.status === 401 ? window.t("API Key 无效或未经授权")
+        : response.status === 402 ? window.t("账户余额可能不足")
+        : "HTTP " + response.status;
+      var error = new Error(message);
+      error.status = response.status;
+      throw error;
+    }).catch(function(error){
+      if (!timedOut) throw error;
+      var timeout = new Error(window.t("AI 请求超时，请稍后再试"));
+      timeout.name = "AITimeout";
+      throw timeout;
+    }).finally(function(){
+      clearTimeout(timer);
+      if (aiRequests[lane] === controller) delete aiRequests[lane];
+    });
+  }
+  function aiMessage(error){
+    if (error && (error.status || error.name === "AITimeout")) return error.message;
+    return window.t("AI 调用失败，请检查网络和模型设置");
+  }
+  // Browser site access and saving a key do not authorize data disclosure.
+  function confirmAITransfer(provider, operation){
+    var scope = {
+      lookup: ["所选词语或短语", "the selected word or phrase"],
+      analysis: ["标题及最多 60,000 个字符的正文", "the title and up to 60,000 characters of text"],
+      organize: ["标题、标注和批注", "the title, highlights and notes"],
+      revise: ["整理编辑器当前内容及你的指令", "the current editor content and your instructions"]
+    }[operation];
+    if (!provider || !scope) return false;
+    var english = window.__LANG__ === "en";
+    return window.confirm(english
+      ? "Send " + scope[1] + " directly to " + provider.name + " for AI processing? Its data-use and retention policies apply. Cancel keeps this content from being sent."
+      : "将" + scope[0] + "直接发送给 " + provider.name + " 做 AI 处理？数据使用和保留由该服务商的政策决定。取消则不发送。");
+  }
   function provOf(id){ return AI_PROVIDERS.filter(function(p){ return p.id === id; })[0]; }
   // 旧模型名 → 新默认值（DeepSeek 已把 deepseek-chat/deepseek 改为 deepseek-v4-pro / deepseek-flash）
   function fixModel(provId, model){
@@ -3255,6 +3509,7 @@
   }
 
   function runAiAnalysis(){
+    if (aiRequests.analysis) return;
     var c = aiCfg() || {};
     // 若当前在「账号登录」页，提示先切回 API Key
     var loginPane = $("#aiLoginPane");
@@ -3272,6 +3527,7 @@
     if (!key) { toast("填一下 API Key"); openAiSettings(); setTimeout(function(){ $("#aiKey").focus(); }, 60); return; }
     if (!model) { toast("填一下模型名"); openAiSettings(); setTimeout(function(){ $("#aiModel").focus(); }, 60); return; }
 
+    if (!confirmAITransfer(prov, "analysis")) return;
     aiSaveCfg({ provider: provId, apiKey: key, model: model });
     closeModal("aiModal");
 
@@ -3308,44 +3564,27 @@
         + "**图示**：若本章确有流程/层次/对比/因果，用箭头链写，例如「A → B → C」；没有就跳过这一行。\n\n"
         + "要求：精炼、口语化但不空话；只基于原文不编造；每个章节都要有「核心观点」和「重点提示」；标签用加粗的「**核心观点**」「**关键细节**」「**重点提示**」「**图示**」这样的形式。";
 
-    fetch(prov.base + "/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-      body: JSON.stringify({
-        model: model,
-        messages: [
-          { role: "system", content: sys },
-          { role: "user", content: window.t("文章标题：《") + title + window.t("》") + "\n\n" + text.slice(0, 60000) }
-        ],
-        stream: false,
-        temperature: 0.4
-      })
-    }).then(function(r){
-      if (!r.ok) {
-        return r.text().then(function(t){
-          var msg = "HTTP " + r.status;
-          try {
-            var j = JSON.parse(t);
-            var m = j && j.error && j.error.message;
-            if (m) msg += "：" + m;
-          } catch (e2) { msg += "：" + t.slice(0, 140); }
-          if (r.status === 401) msg += window.t("｜提示：这个 API Key 无效，请到平台控制台检查或重新生成");
-          else if (r.status === 402) msg += window.t("｜提示：账户余额可能不足，请充值后再试");
-          else if (r.status === 429) msg += window.t("｜提示：请求太频繁或额度超限，稍后再试");
-          throw new Error(msg);
-        });
-      }
-      return r.json();
+    var documentGeneration = aiDocumentGeneration;
+    requestAI("analysis", prov, key, {
+      model: model,
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: window.t("文章标题：《") + title + window.t("》") + "\n\n" + text.slice(0, 60000) }
+      ],
+      stream: false,
+      temperature: 0.4
     }).then(function(j){
+      if (documentGeneration !== aiDocumentGeneration) return;
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       if (!content) throw new Error(window.t("模型返回为空"));
       renderAiResult(content);
     }).catch(function(e){
+      if (documentGeneration !== aiDocumentGeneration) return;
       cards.innerHTML = '<div class="asec" data-for="L1"><div class="acard on">'
         + '<div class="ah">' + window.t("分析失败") + '</div>'
-        + '<div class="ab"><p>' + esc(String(e.message || e)) + '</p>'
+        + '<div class="ab"><p>' + esc(aiMessage(e)) + '</p>'
         + '<button class="genana">' + window.t("重新生成") + '</button></div></div></div>';
-      toast("调用失败，检查 Key 与网络");
+      toast(aiMessage(e));
     });
   }
 
@@ -3358,7 +3597,14 @@
         var close = src.indexOf("](", i + 1);
         var end = close >= 0 ? src.indexOf(")", close + 2) : -1;
         if (close > i && end > close) {
-          out += '<a href="' + esc(src.slice(close + 2, end)) + '" target="_blank" rel="noopener">' + inlineRich(src.slice(i + 1, close)) + '</a>';
+          var label = inlineRich(src.slice(i + 1, close));
+          var url = null;
+          try { url = new URL(src.slice(close + 2, end)); } catch (e) {}
+          if (url && url.protocol === "https:" && !url.username && !url.password) {
+            out += '<a href="' + esc(url.href).replace(/"/g, "&quot;") + '" target="_blank" rel="noopener noreferrer">' + label + '</a>';
+          } else {
+            out += label;
+          }
           i = end + 1;
           continue;
         }
@@ -3506,8 +3752,11 @@
       var secEl = document.getElementById(si.id);
       var paras = [];
       if (secEl) {
-        $$("p[data-k], li[data-k]", secEl).forEach(function(p){
-          paras.push({ k: p.dataset.k, text: cleanText(p) });
+        var selector = secEl.classList.contains("rb-web")
+          ? "p[data-k], h3[data-k], h4[data-k], h5[data-k], h6[data-k], pre[data-k], caption[data-k], figcaption[data-k]"
+          : "p[data-k], li[data-k]";
+        $$(selector, secEl).forEach(function(p){
+          paras.push({ k: p.dataset.k, text: p.tagName === "PRE" ? p.textContent : cleanText(p) });
         });
       }
       return { id: si.id, num: si.num, title: si.title, paras: paras };
@@ -4184,19 +4433,40 @@
     }).join("");
   }
 
-  // 清理 AI 返回的 HTML：剥离代码块围栏与外层 html/head/body 标签，只留正文片段
+  // Treat model output as untrusted. Parse inertly and rebuild only safe formatting.
   function sanitizeAiHtml(content){
     content = String(content || "").trim();
     content = content.replace(/^```[a-zA-Z]*\s*/, "").replace(/```\s*$/, "").trim();
-    content = content.replace(/^\s*<!DOCTYPE[^>]*>/i, "");
-    content = content.replace(/^\s*<html[^>]*>/i, "").replace(/<\/html>\s*$/i, "");
-    content = content.replace(/^\s*<head[\s\S]*?<\/head>/i, "");
-    content = content.replace(/^\s*<body[^>]*>/i, "").replace(/<\/body>\s*$/i, "");
-    return content.trim();
+    var input = document.createElement("template");
+    input.innerHTML = content;
+    var output = document.createElement("template");
+    var allowed = new Set(["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "li",
+      "b", "strong", "i", "em", "u", "mark", "span", "br", "hr", "blockquote", "pre", "code"]);
+    var wrappers = new Set(["article", "section", "div", "main", "body", "html"]);
+    function appendSafe(node, parent, depth){
+      if (depth > 64) return;
+      if (node.nodeType === 3) { parent.appendChild(document.createTextNode(node.nodeValue)); return; }
+      if (node.nodeType !== 1 || node.namespaceURI !== "http://www.w3.org/1999/xhtml") return;
+      var tag = node.localName;
+      if (!allowed.has(tag) && !wrappers.has(tag)) return;
+      var target = parent;
+      if (allowed.has(tag)) {
+        target = document.createElement(tag);
+        if (tag === "span") {
+          var color = node.style.color;
+          if (/^(?:#[0-9a-f]{3,8}|[a-z]{1,30}|rgba?\([0-9 .,%]+\))$/i.test(color)) target.style.color = color;
+        }
+        parent.appendChild(target);
+      }
+      Array.prototype.forEach.call(node.childNodes, function(child){ appendSafe(child, target, depth + 1); });
+    }
+    Array.prototype.forEach.call(input.content.childNodes, function(node){ appendSafe(node, output.content, 0); });
+    return output.innerHTML.trim();
   }
 
   // AI 一键归类 + 提炼大纲
   function aiOrganize(){
+    if (aiRequests.editor) return;
     var c = aiCfg() || {};
     var provId = c.provider || "deepseek";
     var key = c.apiKey || "";
@@ -4209,6 +4479,7 @@
       return tag + " " + a.text + (a.note ? "（批注：" + a.note + "）" : "");
     });
     if (!lines.length) { toast(window.t("还没有标注，先在正文里划线")); return; }
+    if (!confirmAITransfer(prov, "organize")) return;
     var btn = $("#orgAiBtn");
     btn.classList.add("busy");
     var lbl = btn.querySelector("span");
@@ -4217,14 +4488,14 @@
       ? "You are a note-organizing assistant. The user gives you annotations of an article in two types:\n- 【主题】(topic): core thesis/section heading → use as <h2> heading.\n- 【高亮】(highlight): supporting detail → list under the matching topic as <li>.\n\nProduce a structured HTML fragment for a rich-text editor (colors/highlight/font-size supported):\n- Start with <h1>title</h1>\n- Each 【主题】 becomes one <h2> heading (keep original wording)\n- Put 【高亮】 under the most relevant topic as <ul><li> points (merge similar, rephrase ok, but NEVER repeat the topic wording as a point)\n- If a topic has no 【高亮】, keep only its <h2>, do not invent points\n- Only use the given annotations, never fabricate; keep concise\n- Output ONLY the HTML fragment (<h1>/<h2>/<ul>/<li>/<p>), no <html>/<head>/<body>, no code fences."
       : "你是内容整理助手。用户会给出一篇文章的标注，标注分两类：\n- 【主题】：文章的核心论点/小节标题，应作为 <h2> 标题。\n- 【高亮】：支持论点的具体内容（论据/细节），应作为 <li> 要点归到对应的主题下。\n\n请整理成一个结构化的 HTML 片段（用于富文本编辑器，支持颜色/高亮/字号）：\n- 用 <h1>文章标题</h1> 开头\n- 每个【主题】作为一个 <h2>主题名</h2>（标题直接用主题原文，不要改写、不要展开）\n- 把【高亮】归到最相关的主题下，用 <ul><li>要点</li></ul> 列出（可合并相近高亮、提炼语言，但绝不要把主题原文重复成要点）\n- 若某主题下没有【高亮】，只保留 <h2>标题</h2>，不要凭空生成要点\n- 只基于给出的标注，不要编造；语言简洁\n- 只输出 HTML 片段（<h1>/<h2>/<ul>/<li>/<p>），不要输出 <html>/<head>/<body> 等外层标签，不要输出代码块围栏。";
     var user = window.t("文章标题：《") + d.title + window.t("》") + "\n\n" + lines.join("\n");
-    fetch(prov.base + "/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-      body: JSON.stringify({ model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 })
-    }).then(function(r){
-      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 120)); });
-      return r.json();
-    }).then(function(j){
+    var documentGeneration = aiDocumentGeneration;
+    var originalEditor = $("#orgEditor").innerHTML;
+    requestAI("editor", prov, key, { model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 }).then(function(j){
+      if (documentGeneration !== aiDocumentGeneration) return;
+      if ($("#orgEditor").innerHTML !== originalEditor) {
+        toast(window.t("编辑内容已变化，未覆盖现有内容"));
+        return;
+      }
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       if (!content) throw new Error(window.t("模型返回为空"));
       orgMode = "text";
@@ -4232,11 +4503,12 @@
       $("#orgTextPane").classList.remove("hide");
       $("#orgMapPane").classList.add("hide");
       var html0 = sanitizeAiHtml(content);
+      if (!html0) throw new Error(window.t("模型返回为空"));
       $("#orgEditor").innerHTML = html0;
       orgCache["text"] = html0;
       toast(window.t("AI 整理完成，不满意可点「AI 助手」继续调整"));
     }).catch(function(e){
-      toast(window.t("整理失败：") + String(e.message || e));
+      if (documentGeneration === aiDocumentGeneration) toast(window.t("整理失败：") + aiMessage(e));
     }).then(function(){
       btn.classList.remove("busy");
       var lbl2 = btn.querySelector("span");
@@ -4273,18 +4545,20 @@
     var input = $("#orgAiInput");
     var text = (input.value || "").trim();
     if (!text || orgAiBusyFlag) return;
-    orgChat.push({ role: "user", text: text });
-    input.value = "";
-    renderOrgChat();
-    aiOrganizeChat(text);
+    aiOrganizeChat(text, input);
   }
-  function aiOrganizeChat(userMsg){
+  function aiOrganizeChat(userMsg, input){
+    if (aiRequests.editor) return;
     var c = aiCfg() || {};
     var provId = c.provider || "deepseek";
     var key = c.apiKey || "";
     var model = fixModel(provId, c.model || "");
     var prov = AI_PROVIDERS.filter(function(p){ return p.id === provId; })[0];
     if (!prov || !key || !model) { orgChat.push({ role: "err", text: window.t("请先配置模型 API Key") }); renderOrgChat(); openAiSettings(); return; }
+    if (!confirmAITransfer(prov, "revise")) return;
+    orgChat.push({ role: "user", text: userMsg });
+    input.value = "";
+    renderOrgChat();
     var current = (($("#orgEditor").innerHTML || "").trim()) || orgTextContent(orgMode);
     orgUndoStack.push(current);
     updateOrgUndo();
@@ -4293,17 +4567,18 @@
       ? "You are a document-organizing assistant. The user gives you an HTML fragment (a rich-text outline) and a request. Return the FULL revised HTML fragment only.\nRules:\n1. Keep the existing structure (<h1>/<h2>/<ul>/<li>/<p>). You MAY use <b>, <i>, <u>, <mark>, or <span style=\"color:...\"> to satisfy styling requests (color/highlight/bold/size).\n2. Output ONLY the HTML fragment — no <html>/<head>/<body>, no code fences.\n3. No preamble, no extra text — only the HTML body."
       : "你是文档整理助手。用户会给出一份富文本 HTML 文档（正文片段），并提出修改要求。请直接返回修改后的完整 HTML 片段。\n硬性规则：\n1. 保留原有 HTML 结构（<h1>/<h2>/<ul>/<li>/<p>），可在文字上加 <b>、<i>、<u>、<mark> 或 <span style=\"color:...\"> 来满足颜色/高亮/加粗/字号等样式需求。\n2. 只输出 HTML 片段，不要输出 <html>/<head>/<body> 等外层标签，不要输出代码块围栏。\n3. 不要输出任何解释、前缀或后缀，只返回 HTML 正文本身。";
     var user = window.t("当前文档：") + "\n" + current + "\n\n" + window.t("要求：") + userMsg;
-    fetch(prov.base + "/chat/completions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + key },
-      body: JSON.stringify({ model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 })
-    }).then(function(r){
-      if (!r.ok) return r.text().then(function(t){ throw new Error("HTTP " + r.status + "：" + t.slice(0, 120)); });
-      return r.json();
-    }).then(function(j){
+    var documentGeneration = aiDocumentGeneration;
+    var originalEditor = $("#orgEditor").innerHTML;
+    requestAI("editor", prov, key, { model: model, messages: [{ role: "system", content: sys }, { role: "user", content: user }], stream: false, temperature: 0.4 }).then(function(j){
+      if (documentGeneration !== aiDocumentGeneration) return;
+      if ($("#orgEditor").innerHTML !== originalEditor) {
+        toast(window.t("编辑内容已变化，未覆盖现有内容"));
+        return;
+      }
       var content = (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || "";
       if (!content) throw new Error(window.t("模型返回为空"));
       content = sanitizeAiHtml(content);
+      if (!content) throw new Error(window.t("模型返回为空"));
       $("#orgEditor").innerHTML = content;
       orgCache["text"] = content;
       orgMode = "text";
@@ -4314,7 +4589,8 @@
       renderOrgChat();
       toast(window.t("整理完成"));
     }).catch(function(e){
-      orgChat.push({ role: "err", text: window.t("整理失败：") + String(e.message || e) });
+      if (documentGeneration !== aiDocumentGeneration) return;
+      orgChat.push({ role: "err", text: window.t("整理失败：") + aiMessage(e) });
       renderOrgChat();
     }).then(function(){
       orgAiBusyFlag = false; orgAiBusy(false);
@@ -4473,8 +4749,18 @@
     var box = document.createElement("div");
     box.id = "captBox"; box.className = "captbox"; box.style.display = "none";
     host.parentNode.insertBefore(box, host);
+    function entryRef(it){
+      return it.id ? { id: it.id } : { ts: it.ts, title: it.title, url: it.url, text: it.text };
+    }
+    function mutateInbox(msg){
+      chrome.runtime.sendMessage(msg, function(result){
+        if (chrome.runtime.lastError || !result || !result.ok) toast(window.t("采集箱更新失败，请重试"));
+        render();
+      });
+    }
     function render(){
       chrome.storage.local.get({ inbox: [] }, function(r){
+        if (chrome.runtime.lastError) return;
         var inbox = Array.isArray(r.inbox) ? r.inbox : [];
         box.innerHTML = "";
         if (!inbox.length){ box.style.display = "none"; return; }
@@ -4485,53 +4771,72 @@
         var clr = document.createElement("button"); clr.textContent = window.t("清空");
         head.appendChild(b); head.appendChild(n); head.appendChild(clr);
         box.appendChild(head);
-        clr.addEventListener("click", function(){ chrome.storage.local.set({ inbox: [] }, render); });
+        clr.addEventListener("click", function(){ mutateInbox({ type: "inboxClear", entries: inbox.map(entryRef) }); });
         inbox.slice().reverse().forEach(function(it){
           var row = document.createElement("div"); row.className = "captrow";
           var t = document.createElement("b"); t.textContent = (it.title || window.t("未命名网页")).slice(0, 30);
-          var s = document.createElement("span"); s.textContent = (it.text || "").replace(/\s+/g, " ").slice(0, 48);
+          var structured = typeof it.text === "string" && it.text.indexOf(WEB_DOC_PREFIX) === 0;
+          var preview = structured ? webBlockText(readWebBlocks(it.text) || []) : (it.text || "");
+          var s = document.createElement("span"); s.textContent = preview.replace(/\s+/g, " ").slice(0, 48);
           row.appendChild(t); row.appendChild(s);
           row.title = window.t("点击导入为研读文档");
           row.addEventListener("click", function(){
             var md = (it.title ? "# " + it.title + "\n\n" : "") + "> " + window.t("采集自：") + (it.url || window.t("网页")) + "\n\n" + it.text;
-            openText("cap-" + it.ts, it.title || window.t("网页采集"), md, window.t("网页采集"));
-            chrome.storage.local.get({ inbox: [] }, function(r2){
-              var a2 = Array.isArray(r2.inbox) ? r2.inbox : [];
-              a2 = a2.filter(function(x){ return x.ts !== it.ts; });
-              chrome.storage.local.set({ inbox: a2 }, function(){
-                try { chrome.action.setBadgeText({ text: a2.length ? String(a2.length) : "" }); } catch(e){}
-                render();
-              });
-            });
+            var id = "cap-" + (it.id || it.ts);
+            openText(id, it.title || window.t("网页采集"), structured ? it.text : md, window.t("网页采集"),
+              structured ? it.url : "", structured ? it.byline : "");
+            mutateInbox({ type: "inboxRemove", entry: entryRef(it) });
           });
           box.appendChild(row);
         });
       });
     }
     render();
+    chrome.storage.onChanged.addListener(function(changes, area){
+      if (area === "local" && changes.inbox) render();
+    });
   })();
 
-  /* ---------------- 点图标 / 侧栏资料库 带入文章（伴读内打开） ---------------- */
+  /* ---------------- 将捕获的文档路由到指定研读页 ---------------- */
   function consumePendingArticle(){
-    if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.local) return;
-    chrome.storage.local.get({ pendingArticle: null }, function(r){
-      var a = r.pendingArticle;
-      if (a && a.text && a.text.replace(/\s+/g, "").length > 20) {
-        chrome.storage.local.set({ pendingArticle: null });
-        var title = a.title || window.t("网页文章");
-        openText("web-" + Date.now().toString(36), title, a.text, window.t("网页带入"), a.url || "", a.byline || "");
+    var params = new URLSearchParams(location.search);
+    if (params.has("captureError")) toast(window.t("未能保存采集内容，请检查空间后重试"));
+    if (params.has("captureNoArticle")) {
+      var hint = document.createElement("div");
+      hint.className = "lead";
+      hint.setAttribute("role", "status");
+      hint.textContent = window.__LANG__ === "en"
+        ? "No article was imported. Select the text in the source tab and use the Readbuddy context menu. The selection will appear under Web Captures."
+        : "未导入网页正文。请回到原网页，选中文字，右键点「送入〈研读台〉标注」，再从左栏「网页采集」打开。";
+      var intro = $(".reader .doc-head");
+      if (intro) intro.prepend(hint);
+      else toast(hint.textContent);
+      return;
+    }
+    var id = params.get("capture") || "";
+    if (!/^[a-f0-9]{32}$/.test(id)) return;
+    var key = "pendingArticle:" + id;
+    chrome.storage.local.get(key, function(r){
+      if (chrome.runtime.lastError || !r || !r[key] || !r[key].article) return;
+      var a = r[key].article;
+      var title = a.title || window.t("网页文章");
+      openText("web-" + id, title, a.text, window.t("网页带入"), a.url || "", a.byline || "");
+      chrome.storage.local.remove(key, function(){ void chrome.runtime.lastError; });
+      if (a.captureTruncated) {
+        var hint = document.createElement("div");
+        hint.className = "lead";
+        hint.setAttribute("role", "status");
+        hint.textContent = window.__LANG__ === "en"
+          ? "This page exceeds the import limit. Only the first part was imported; use the original page for the rest."
+          : "这篇文章超过导入上限，只带入了前一部分。其余内容请查看原网页。";
+        $(".reader .doc-head").appendChild(hint);
+      } else {
         toast(window.t("已带入当前文章，划线就能批注"));
       }
     });
   }
   if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
     consumePendingArticle();
-    // 已打开的伴读页实时响应：后台抓取完成后，pendingArticle 变化即在此页打开
-    chrome.storage.onChanged.addListener(function(changes, area){
-      if (area === "local" && changes.pendingArticle && changes.pendingArticle.newValue) {
-        consumePendingArticle();
-      }
-    });
     // 诊断：后台抓取失败/抓到导航时 background 存了 fetchDiag，这里读取展示，帮助定位原因
     chrome.storage.local.get({ fetchDiag: null }, function(r){
       var d = r.fetchDiag;

@@ -45,7 +45,7 @@
 · 接入大模型：DeepSeek / OpenAI / 智谱 / 通义 / Kimi，用自己的 API Key
 · 一键导出：Word / Markdown / Excel / XMind / PNG，深度阅读有沉淀
 
-所有数据保存在本机，不上传、不追踪。适合学生、研究者、产品与内容从业者做深度阅读。
+阅读资料和笔记默认存在本机。可选 AI 功能在你确认后，将对应内容直接发给所选模型服务商。
 ```
 
 ### 关键词（Keywords，逗号分隔，≤100 字符）
@@ -98,81 +98,16 @@ https://xiaomage4092024.github.io/readbuddy/privacy.html
 
 ---
 
-## 三、隐私政策全文（发布用，含 HTML 版）
+## 三、隐私政策（以仓库根目录为准）
 
-### 纯文本版（可放网页）
-
-**伴读 隐私政策**
-
-生效日期：2026 年 11 月 15 日
-
-伴读（以下简称「本应用」）是一款浏览器扩展，帮助你在阅读网页文章时做标注、批注和 AI 解读。我们非常重视你的隐私。
-
-**一、我们收集什么**
-
-我们不收集任何个人信息。本应用没有服务器，不注册账号，不采集你的阅读内容、浏览记录或任何使用数据，也不包含广告或第三方追踪。
-
-**二、数据存储在哪里**
-
-你创建的所有标注、笔记、标签，以及你自行填写的 API Key，都只保存在你本机浏览器的本地存储（localStorage）中，不会上传到任何服务器，也无法被我们访问。
-
-**三、AI 功能如何使用数据**
-
-当你使用「AI 伴读」功能时，选中的文本会发送到你自行配置的第三方 AI 服务商（如 DeepSeek、OpenAI、智谱、通义、Kimi）进行处理。这些请求由你配置的 API Key 直接发起，我们不经手、不转发、不存储这些请求内容。相关数据如何处理，请参考各服务商自身的隐私政策。
-
-**四、数据删除**
-
-卸载扩展或清除浏览器数据，即可删除全部本地存储内容。
-
-**五、联系我们**
-
-如对本隐私政策有任何疑问，请联系：<xiaomage409@126.com>
-
----
-
-### HTML 版（发布到 GitHub Pages 用，另存为 `privacy.html`）
-
-```html
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>伴读 · 隐私政策</title>
-<style>
-body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Helvetica Neue",sans-serif;max-width:720px;margin:40px auto;padding:0 24px;line-height:1.8;color:#1a1a1a}
-h1{font-size:26px}h2{font-size:18px;margin-top:28px}p{margin:12px 0}
-</style>
-</head>
-<body>
-<h1>伴读 · 隐私政策</h1>
-<p>生效日期：2026 年 11 月 15 日</p>
-<p>伴读（以下简称「本应用」）是一款浏览器扩展，帮助你在阅读网页文章时做标注、批注和 AI 解读。我们非常重视你的隐私。</p>
-
-<h2>一、我们收集什么</h2>
-<p>我们不收集任何个人信息。本应用没有服务器，不注册账号，不采集你的阅读内容、浏览记录或任何使用数据，也不包含广告或第三方追踪。</p>
-
-<h2>二、数据存储在哪里</h2>
-<p>你创建的所有标注、笔记、标签，以及你自行填写的 API Key，都只保存在你本机浏览器的本地存储（localStorage）中，不会上传到任何服务器，也无法被我们访问。</p>
-
-<h2>三、AI 功能如何使用数据</h2>
-<p>当你使用「AI 伴读」功能时，选中的文本会发送到你自行配置的第三方 AI 服务商（如 DeepSeek、OpenAI、智谱、通义、Kimi）进行处理。这些请求由你配置的 API Key 直接发起，我们不经手、不转发、不存储这些请求内容。相关数据如何处理，请参考各服务商自身的隐私政策。</p>
-
-<h2>四、数据删除</h2>
-<p>卸载扩展或清除浏览器数据，即可删除全部本地存储内容。</p>
-
-<h2>五、联系我们</h2>
-<p>如对本隐私政策有任何疑问，请联系：xiaomage409@126.com</p>
-</body>
-</html>
-```
+双语政策统一维护在 [根目录 privacy.html](../privacy.html)。不要复制旧版模板。提审前核对线上页面、实际 Safari 构建与 App Store Connect 隐私标签一致，特别是各 AI 功能的发送范围、第三方处理与可能留存。首次和后续发送均在界面告知具体服务商和数据范围，并由用户确认。
 
 ---
 
 ## 四、隐私政策 URL 发布方案（用 GitHub Pages，免费）
 
 1. 登录 GitHub，新建一个公开仓库，例如 `readbuddy`；
-2. 把上面的 `privacy.html` 上传到仓库根目录；
+2. 使用仓库根目录的 `privacy.html`；
 3. 进入仓库 **Settings → Pages**，在「Build and deployment」里 Source 选 **Deploy from a branch**，分支选 `main`，目录选 `/ (root)`，保存；
 4. 等待 1–2 分钟，隐私政策地址即为：`https://<你的用户名>.github.io/readbuddy/privacy.html`；
 5. 把这个 URL 填到 App Store Connect 的「隐私政策网址」。

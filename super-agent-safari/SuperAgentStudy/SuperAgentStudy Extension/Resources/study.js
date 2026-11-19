@@ -3164,14 +3164,38 @@
     $("#tocTog").setAttribute("aria-expanded", f ? "false" : "true");
   });
 
-  function pdfWorkerSrc(){
+  // Both modules ship in the extension. Supply a dedicated port so PDF.js never
+  // constructs a blob/CDN fallback for extension-origin URLs.
+  async function openPdfTask(arrayBuffer){
+    var pdfjs = await import("./lib/pdf.min.mjs");
+    var workerURL = new URL("lib/pdf.worker.min.mjs", window.location.href);
+    var port = new Worker(workerURL.href, { type: "module" });
+    var pdfWorker, onError;
     try {
-      if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getURL) return chrome.runtime.getURL("lib/pdf.worker.min.js");
-    } catch(e){}
-    try {
-      if (typeof browser !== "undefined" && browser.runtime && browser.runtime.getURL) return browser.runtime.getURL("lib/pdf.worker.min.js");
-    } catch(e){}
-    return "lib/pdf.worker.min.js";
+      pdfWorker = new pdfjs.PDFWorker({ port: port });
+      var task = pdfjs.getDocument({ data: arrayBuffer, worker: pdfWorker, isEvalSupported: false, disableFontFace: true });
+      var failure = new Promise(function(_, reject){
+        onError = function(){
+          reject(new Error(window.__LANG__ === "en" ? "The bundled PDF parser could not start." : "内置 PDF 解析组件无法启动。"));
+        };
+        port.addEventListener("error", onError);
+      });
+      return { promise: Promise.race([task.promise, failure]), destroy: async function(){
+        port.removeEventListener("error", onError);
+        var cleanupTimer;
+        try {
+          // A dead worker cannot answer PDF.js' termination message.
+          await Promise.race([task.destroy(), new Promise(function(resolve){ cleanupTimer = setTimeout(resolve, 1000); })]);
+        } finally {
+          clearTimeout(cleanupTimer);
+          try { pdfWorker.destroy(); } finally { port.terminate(); }
+        }
+      }};
+    } catch(e){
+      if (onError) port.removeEventListener("error", onError);
+      try { if (pdfWorker) pdfWorker.destroy(); } finally { port.terminate(); }
+      throw e;
+    }
   }
   // PDF → 纯文本（逐页提取，页与页之间空行分隔）
   // 中英文智能拼接：两端都是英文/数字时补空格，否则直接拼接（中文无需空格）
@@ -3226,10 +3250,8 @@
   var PDF_MAX_PAGES = 300;
   var PDF_MAX_TEXT = 1000000;
   var PDF_TIMEOUT_MS = 30000;
-  function extractPdfText(arrayBuffer){
-    if (typeof pdfjsLib === "undefined") return Promise.reject(new Error(window.t("PDF 组件未加载")));
-    if (!pdfjsLib.GlobalWorkerOptions.workerSrc) pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorkerSrc();
-    var loading = pdfjsLib.getDocument({ data: arrayBuffer, isEvalSupported: false, disableFontFace: true });
+  async function extractPdfText(arrayBuffer){
+    var loading = await openPdfTask(arrayBuffer);
     var timeout;
     var cancelled = false;
     var parse = loading.promise.then(async function(pdf){

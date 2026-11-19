@@ -8,12 +8,9 @@ const helper = code.slice(code.indexOf('  var IMPORT_MAX_BYTES'), code.indexOf('
 function load(pdfPromise) {
   let destroyed = 0;
   const ctx = vm.createContext({
-    window:{__LANG__:'en',t:s=>s}, setTimeout, clearTimeout, pdfWorkerSrc:()=> 'test-worker',
+    window:{__LANG__:'en',t:s=>s}, setTimeout, clearTimeout,
     pdfPageText:items=>items.join(' '),
-    pdfjsLib:{GlobalWorkerOptions:{},getDocument(options){
-      assert.equal(options.isEvalSupported,false);
-      return {promise:pdfPromise,destroy:async()=>{destroyed++;}};
-    }}
+    openPdfTask:async()=>({promise:pdfPromise,destroy:async()=>{destroyed++;}})
   });
   vm.runInContext(helper,ctx);
   ctx.PDF_TIMEOUT_MS=15;

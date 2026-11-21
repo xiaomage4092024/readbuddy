@@ -2,6 +2,7 @@
    英文模式下 t(s) 返回英译，中文模式返回原文（零成本）。 */
 (function () {
   var DICT = {
+    "隐私政策": "Privacy Policy",
     /* ---- 顶栏 ---- */
     "跟随模式": "Follow",
     "导出": "Export",

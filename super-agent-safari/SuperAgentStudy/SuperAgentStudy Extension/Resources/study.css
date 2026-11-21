@@ -556,11 +556,14 @@
   .wsstat-item span{font-size:10px;color:var(--side-dim)}
   .wsstat-time{margin-top:8px;padding-top:7px;border-top:1px solid var(--side-line);font-size:10px;color:var(--side-dim);text-align:center;font-family:var(--font-num)}
 
-  /* 底部：两个低调入口，撑起导出与说明 */
+  /* 底部：导出、说明和隐私政策 */
   .sbfoot{flex:0 0 auto;display:flex;align-items:center;gap:2px;padding:7px 8px;border-top:1px solid var(--side-line)}
-  .sbfoot button{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:0;border-radius:8px;background:none;font-family:inherit;font-size:11px;color:var(--side-dim);cursor:pointer}
-  .sbfoot button:hover{background:var(--side-hover);color:var(--side-text)}
+  .sbfoot button,.sbfoot .privacy-link{display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border:0;border-radius:8px;background:none;font-family:inherit;font-size:11px;color:var(--side-dim);cursor:pointer}
+  .sbfoot button:hover,.sbfoot .privacy-link:hover{background:var(--side-hover);color:var(--side-text)}
   .side button:focus-visible,.side a:focus-visible,.side [tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:8px}
+
+  .sbfoot{flex-wrap:wrap}
+  .sbfoot .privacy-link{text-decoration:underline;text-underline-offset:2px}
 
   /* 说明浮层 */
   .helpbox{position:absolute;left:8px;right:8px;bottom:46px;z-index:150;display:none;background:var(--bg-card);border:1px solid var(--border-strong);border-radius:12px;box-shadow:var(--sh-lg);padding:11px 12px}
@@ -731,7 +734,8 @@
   @media (max-width:860px){
     .shell{grid-template-columns:minmax(0,1fr)}
     .side{position:static;height:auto;border-right:0;border-bottom:1px solid var(--border);padding:6px 10px 8px;overflow:visible}
-    .sbhead,.sbsearch,.sblist,.sbfoot{display:none}
+    .sbhead,.sbsearch,.sblist{display:none}
+    .sbfoot button{display:none}
     .sbtoc{display:block;border-top:0;margin:0;overflow:visible}
     .sbtoc .sbgh{display:none}
     .sbtoc .nav{display:flex;flex-direction:row;gap:5px;overflow:auto;max-height:none;padding:0}

@@ -43,8 +43,23 @@ class ViewController: NSViewController, WKNavigationDelegate, WKScriptMessageHan
     }
 
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
-        if (message.body as! String != "open-preferences") {
-            return;
+        guard message.frameInfo.isMainFrame, let action = message.body as? String else {
+            return
+        }
+
+        if action == "open-privacy" {
+            guard let url = URL(string: "https://readbuddy-privacy.xiaomage4092024.chatgpt.site/") else { return }
+            if !NSWorkspace.shared.open(url) {
+                let alert = NSAlert()
+                alert.messageText = "无法打开隐私政策 / Unable to open Privacy Policy"
+                alert.informativeText = "请在浏览器中打开 / Open in your browser: https://readbuddy-privacy.xiaomage4092024.chatgpt.site/"
+                alert.runModal()
+            }
+            return
+        }
+
+        guard action == "open-preferences" else {
+            return
         }
 
         SFSafariApplication.showPreferencesForExtension(withIdentifier: extensionBundleIdentifier) { error in

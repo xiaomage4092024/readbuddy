@@ -16,14 +16,14 @@
 
 标注、笔记和阅读资料默认保存在本机浏览器，无需注册。选择使用 AI 功能并确认后，对应内容会直接发给你选择的服务商，不经过 Readbuddy 自营服务器。打开第三方文档、图片或加载字体时，浏览器也可能与相应网站通信。
 
-- [隐私政策](https://xiaomage4092024.github.io/readbuddy/privacy.html)
+- [隐私政策](https://readbuddy-privacy.xiaomage4092024.chatgpt.site/)
 
 ## 目录结构
 
 ```
 super-agent-extension/   Chrome MV3 扩展
 super-agent-safari/      Safari Xcode 工程（App 名「伴读·Readbuddy」）
-privacy.html             隐私政策（GitHub Pages）
+privacy.html             隐私政策源文件（线上地址见上文）
 ```
 
 ## 技术栈

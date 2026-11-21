@@ -20,3 +20,8 @@ function openPreferences() {
 }
 
 document.querySelector("button.open-preferences").addEventListener("click", openPreferences);
+
+// Open the policy in the default browser without changing extension state.
+document.querySelector("button.open-privacy").addEventListener("click", function () {
+    webkit.messageHandlers.controller.postMessage("open-privacy");
+});
